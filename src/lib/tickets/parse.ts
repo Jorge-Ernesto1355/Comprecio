@@ -375,7 +375,7 @@ export function parseBoxes(boxes: TextBox[]): Reading {
     // El precio normal no entra en la suma: solo el ahorro impreso lo puede comprobar.
     const offers = items.filter((i) => i.regularPrice !== null)
     const saved = offers.reduce((s, i) => s + (i.regularPrice! - i.unitPrice) * i.quantity, 0)
-    const savingsMatch = amountsFor(rows, (t) => /AH[O0]RR/.test(t)).some(
+    const savingsMatch = amountsFor(rows, (t) => /AH[O0]?RR/.test(t)).some(
         // Cada renglón puede redondear un centavo.
         (v) => Math.abs(Math.abs(v) - saved) <= offers.length * 0.01 + 0.001,
     )

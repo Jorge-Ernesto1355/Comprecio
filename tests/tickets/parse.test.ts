@@ -100,6 +100,11 @@ describe('intérprete de tickets', () => {
         }
     })
 
+    it('lee el ahorro aunque la etiqueta pierda una letra', () => {
+        const { items } = parse(replace(oneLine, 'USTED AHORRA', 'USTEDAHRRA'))
+        expect(items[1].needsReview).toBe(false)
+    })
+
     it('corrige un centavo del total solo si otro importe impreso cuadra', () => {
         const lines: Line[] = [
             ...replace(oneLine.slice(0, 6), '64.65', '64.64'),
