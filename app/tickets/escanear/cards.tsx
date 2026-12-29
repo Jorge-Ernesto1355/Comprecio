@@ -18,7 +18,7 @@ import {
     type ProblemKey,
 } from '@/src/lib/tickets/problems'
 import { ItemEditor } from './item-editor'
-import { button, Crop, Field, primary, secondary } from './ui'
+import { button, Crop, Field, primary, secondary, Suggestions, tertiary } from './ui'
 
 /** Toque que resuelve algo: la pantalla decide si fue un toque repetido. */
 export type Act = (event: React.MouseEvent, run: () => void) => void
@@ -113,6 +113,8 @@ export function ItemCard({
     onRemove,
     photo,
     onZoom,
+    suggestions,
+    onSuggest,
 }: {
     item: DraftItem
     number: number
@@ -129,9 +131,14 @@ export function ItemCard({
     onRemove: () => void
     photo?: File
     onZoom: () => void
+    suggestions: string[]
+    onSuggest: (name: string) => void
 }) {
     const causes = itemCauses(item)
     const name = item.name.trim() || 'Producto nuevo'
+    const fixes = causes.filter((c) => c.fix)
+    // "No, es «…»" deshace algo aprendido: no es lo que se invita a tocar.
+    const mainFix = suggestions.length ? undefined : fixes.find((c) => c.reason?.kind !== 'learned')
     return (
         <Card
             id={`item-${item.id}`}
@@ -160,47 +167,58 @@ export function ItemCard({
                 </p>
             )}
             <ItemEditor item={item} number={number} fields={fields} onChange={onChange} />
-            {causes.map(
-                (cause) =>
-                    cause.fix && (
-                        <button
-                            key={cause.message}
-                            type="button"
-                            className={secondary}
-                            onClick={(event) => act(event, () => onFix(cause))}
-                        >
-                            {cause.fix.label}
-                        </button>
-                    ),
-            )}
-            <button type="button" className={primary} onClick={(event) => act(event, onConfirm)}>
+            <Suggestions
+                names={suggestions}
+                main
+                onPick={(event, picked) => act(event, () => onSuggest(picked))}
+            />
+            {fixes.map((cause) => (
+                <button
+                    key={cause.message}
+                    type="button"
+                    className={cause === mainFix ? primary : secondary}
+                    onClick={(event) => act(event, () => onFix(cause))}
+                >
+                    {cause.fix!.label}
+                </button>
+            ))}
+            <button
+                type="button"
+                className={suggestions.length || mainFix ? secondary : primary}
+                onClick={(event) => act(event, onConfirm)}
+            >
                 <Check aria-hidden className="size-5" />
                 Está correcto
             </button>
-            <div className="flex flex-wrap items-center gap-2">
-                {!showAll && (
-                    <button type="button" className={secondary} onClick={onShowAll}>
-                        Ver todos los datos
-                    </button>
-                )}
-                {onOffer && (
-                    <button
-                        type="button"
-                        className={secondary}
-                        aria-label={`Oferta: agregar precio normal del producto ${number}`}
-                        onClick={onOffer}
-                    >
-                        + Oferta
-                    </button>
-                )}
+            {(!showAll || onOffer) && (
+                <div className="flex flex-wrap items-center gap-x-2">
+                    {!showAll && (
+                        <button type="button" className={tertiary} onClick={onShowAll}>
+                            Ver todos los datos
+                        </button>
+                    )}
+                    {onOffer && (
+                        <button
+                            type="button"
+                            className={tertiary}
+                            aria-label={`Oferta: agregar precio normal del producto ${number}`}
+                            onClick={onOffer}
+                        >
+                            + Oferta
+                        </button>
+                    )}
+                </div>
+            )}
+            {/* Lo que borra va aparte, lejos de los demás toques. */}
+            <div className="mt-1 flex justify-end border-t border-line pt-1">
                 <button
                     type="button"
-                    className={`${button} ml-auto min-w-11 text-danger`}
+                    className={`${button} min-w-11 px-2 text-sm text-danger`}
                     aria-label={`Quitar producto ${number}: ${item.name}`}
                     title="Quitar producto"
                     onClick={(event) => act(event, onRemove)}
                 >
-                    <Trash2 aria-hidden className="size-5" />
+                    <Trash2 aria-hidden className="size-4" />
                     Quitar
                 </button>
             </div>
@@ -318,7 +336,7 @@ export function SumCard({
                     Continuar
                 </button>
             ) : (
-                <button type="button" className={secondary} onClick={onShowList}>
+                <button type="button" className={primary} onClick={onShowList}>
                     Comparar todos los productos
                 </button>
             )}
@@ -389,6 +407,8 @@ export function GroupCard({
     onOpen,
     onConfirm,
     onEdit,
+    suggest,
+    onSuggest,
 }: {
     kind: 'list' | 'savings'
     items: DraftItem[]
@@ -398,6 +418,8 @@ export function GroupCard({
     onOpen: () => void
     onConfirm: () => void
     onEdit: (item: DraftItem) => void
+    suggest: (name: string) => string[]
+    onSuggest: (item: DraftItem, name: string) => void
 }) {
     const savings = kind === 'savings'
     const { shifted } = draft
@@ -431,7 +453,7 @@ export function GroupCard({
             </p>
             <ul className="divide-y divide-line">
                 {items.map((item) => (
-                    <li key={item.id} className="flex items-center gap-2 py-1">
+                    <li key={item.id} className="flex flex-wrap items-center gap-2 py-1">
                         <span className="min-w-0 flex-1 break-words">
                             {item.name}
                             {/* Un toque los da por revisados: se ve todo lo que cubre. */}
@@ -455,6 +477,12 @@ export function GroupCard({
                         >
                             Corregir
                         </button>
+                        {active && (
+                            <Suggestions
+                                names={suggest(item.name)}
+                                onPick={(event, name) => act(event, () => onSuggest(item, name))}
+                            />
+                        )}
                     </li>
                 ))}
             </ul>

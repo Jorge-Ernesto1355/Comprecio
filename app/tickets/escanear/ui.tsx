@@ -7,6 +7,8 @@ export const button =
     'flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold transition-transform motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 export const primary = `${button} bg-primary text-white hover:bg-primary-deep`
 export const secondary = `${button} border border-edge bg-surface text-primary-deep hover:bg-primary-soft`
+/** Lo opcional: sigue siendo un botón, pero sin caja que compita. */
+export const tertiary = `${button} px-2 text-primary-deep underline hover:bg-primary-soft`
 
 const input =
     'min-h-11 w-full min-w-0 rounded-lg border border-edge bg-surface px-2 text-base focus-visible:outline-2 focus-visible:outline-primary'
@@ -35,6 +37,29 @@ export function Field({
             />
         </label>
     )
+}
+
+/** Nombres adivinados: se preguntan, no se afirman. */
+export function Suggestions({
+    names,
+    main,
+    onPick,
+}: {
+    names: string[]
+    /** La primera es la acción principal de su tarjeta. */
+    main?: boolean
+    onPick: (event: React.MouseEvent, name: string) => void
+}) {
+    return names.map((name, i) => (
+        <button
+            key={name}
+            type="button"
+            className={`${main && i === 0 ? primary : secondary} py-2 break-words`}
+            onClick={(event) => onPick(event, name)}
+        >
+            <span className="min-w-0">¿Es «{name}»?</span>
+        </button>
+    ))
 }
 
 /** Imagen local de un archivo; su URL se libera cuando la imagen sale de la pantalla. */

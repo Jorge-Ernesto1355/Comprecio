@@ -30,10 +30,12 @@ import {
     type FieldName,
     type ProblemKey,
 } from '@/src/lib/tickets/problems'
-import { saveTicket, StorageError } from '@/src/lib/tickets/storage'
+import { storeNames } from '@/src/lib/tickets/learning'
+import { loadLearned, saveTicket, StorageError } from '@/src/lib/tickets/storage'
+import { suggestNames } from '@/src/lib/tickets/suggest'
 import { cardId, DateCard, EmptyCard, GroupCard, ItemCard, SumCard, type Act } from './cards'
 import { ItemEditor } from './item-editor'
-import { button, Field, primary, secondary, useObjectUrl } from './ui'
+import { button, Field, primary, secondary, Suggestions, tertiary, useObjectUrl } from './ui'
 
 /** La foto se muestra desde el teléfono; su URL local se libera al salir de la revisión. */
 function Photo({ file, zoom }: { file: File; zoom: Region | null }) {
@@ -57,9 +59,13 @@ function Photo({ file, zoom }: { file: File; zoom: Region | null }) {
         details.current!.scrollIntoView?.()
     }, [zoom])
     return (
-        <details ref={details} className="rounded-xl border border-edge bg-surface">
-            <summary className="flex min-h-11 cursor-pointer items-center justify-center px-3 font-semibold text-primary-deep">
+        <details ref={details} className="group">
+            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 text-primary-deep">
                 Ver la foto del ticket
+                <ChevronDown
+                    aria-hidden
+                    className="size-5 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                />
             </summary>
             <div className="enter flex flex-col gap-2 p-2">
                 <button type="button" className={secondary} onClick={() => setBig(!big)}>
@@ -90,6 +96,8 @@ interface Undo {
     added?: number
     /** Se quitó desde la lista de abajo: ahí se ofrece deshacer. */
     fromList?: boolean
+    /** A dónde vuelve el foco al deshacer, si no es la tarjeta del producto. */
+    back?: string
 }
 
 const ALL: FieldName[] = ['name', 'quantity', 'unitPrice', 'total']
@@ -125,6 +133,7 @@ export function Review({
     const [announce, setAnnounce] = useState('')
     const [discarding, setDiscarding] = useState(false)
     const [zoom, setZoom] = useState<Region | null>(null)
+    const [learned] = useState(() => Object.values(storeNames(storeKeys, loadLearned())))
     const heading = useRef<HTMLHeadingElement>(null)
     const nextId = useRef(initial.items.length)
     const wanted = useRef<string | null>(null)
@@ -258,17 +267,32 @@ export function Review({
         })
     }
 
+    const suggest = (name: string) => suggestNames(name, learned)
+
+    /** Solo cambia el nombre y resuelve su duda; las de números siguen pendientes. */
+    function rename(item: DraftItem, name: string) {
+        const reasons = item.reasons.filter((r) => r.kind !== 'name' && r.kind !== 'learned')
+        apply(item, { name }, reasons)
+    }
+
     /** La acción sugerida quita su motivo; si no queda ninguno, el producto está resuelto. */
-    function fix(item: DraftItem, cause: Cause) {
+    function apply(item: DraftItem, values: Partial<DraftItem>, reasons: DraftItem['reasons']) {
         const key = `item-${item.id}` as const
-        const reasons = item.reasons.filter((r) => r !== cause.reason)
-        const next = { ...item, ...cause.fix!.apply, reasons }
+        const next = { ...item, ...values, reasons }
         // Se mira el producto de antes: el precio normal que pone el botón ya lo vio la persona.
-        if (cause.reason && reasons.length === 0)
+        if (reasons.length < item.reasons.length && reasons.length === 0)
             next.needsReview = ticketDoubts(item, draft).length > 0
         if (next.regularPrice) setOffers((set) => new Set(set).add(item.id))
         const items = patch(item.id, next)
-        const undo = { label: `Corregiste ${next.name}`, items: snapshot([item]) }
+        const undo: Undo = { label: `Corregiste ${next.name}`, items: snapshot([item]) }
+        // Desde un grupo o desde la lista no hay tarjeta propia: el foco se queda donde estaba.
+        if (!cards.includes(key)) {
+            undo.back = editing === item.id || !current ? key : cardId(current)
+            wanted.current = undo.back
+            setUndos((stack) => [...stack, undo])
+            setAnnounce(`Corregido: ${next.name}`)
+            return change({ items })
+        }
         if (!hasItemProblem(next, draft)) {
             return resolve(key, items, `Corregido: ${next.name}`, undo)
         }
@@ -278,6 +302,7 @@ export function Review({
             return new Map(map).set(key, { fields })
         })
         change({ items })
+        setAnnounce(`Corregido: ${next.name}. Este producto todavía tiene dudas.`)
         open(key)
     }
 
@@ -343,7 +368,8 @@ export function Review({
         change({ items })
         setAnnounce(`Se deshizo: ${last.label}`)
         const back = last.items[0]?.item.id
-        if (back === undefined) wanted.current = 'add'
+        if (last.back) wanted.current = last.back
+        else if (back === undefined) wanted.current = 'add'
         else {
             setActive(`item-${back}`)
             wanted.current = `item-${back}`
@@ -486,6 +512,8 @@ export function Review({
                     onOpen={onOpen}
                     onConfirm={() => confirmGroup(key)}
                     onEdit={edit}
+                    suggest={suggest}
+                    onSuggest={rename}
                 />
             )
         const item = draft.items.find((i) => `item-${i.id}` === key)!
@@ -502,7 +530,15 @@ export function Review({
                 onOpen={onOpen}
                 onChange={(next) => changeItem(item, next, true)}
                 onConfirm={() => confirmItem(item)}
-                onFix={(cause) => fix(item, cause)}
+                onFix={(cause: Cause) =>
+                    apply(
+                        item,
+                        cause.fix!.apply,
+                        item.reasons.filter((r) => r !== cause.reason),
+                    )
+                }
+                suggestions={shown ? suggest(item.name) : []}
+                onSuggest={(name) => rename(item, name)}
                 onShowAll={() => hold(key, [...fields, ...ALL])}
                 onOffer={
                     offers.has(item.id)
@@ -674,151 +710,181 @@ export function Review({
             <button
                 id="save"
                 type="submit"
-                className={cards.length || pending ? secondary : primary}
+                // La única acción principal; con tarjetas pendientes o al descartar, no es esta.
+                className={
+                    cards.length || pending || discarding
+                        ? secondary
+                        : `${primary} min-h-14 text-lg`
+                }
                 onClick={(event) => act(event, () => {})}
             >
                 {confirmed ? 'Guardar de todos modos' : 'Guardar ticket'}
             </button>
 
-            {photo && <Photo file={photo} zoom={zoom} />}
-            {last?.fromList && undoRow}
-
-            {listed.length > 0 && (
-                <section className="flex flex-col gap-2">
-                    <button
-                        id="list"
-                        type="button"
-                        aria-expanded={listOpen}
-                        className={`${secondary} justify-between`}
-                        onClick={() => {
-                            setListOpen(!listOpen)
-                            setEditing(null)
-                        }}
-                    >
-                        <span>
-                            {listed.length === 1 ? '1 producto' : `${listed.length} productos`}
-                            {unchecked ? ` (${unchecked} sin comprobar)` : ' sin problemas'}
-                        </span>
-                        <ChevronDown
-                            aria-hidden
-                            className={`size-5 transition-transform motion-reduce:transition-none ${listOpen ? 'rotate-180' : ''}`}
-                        />
-                    </button>
-                    {listOpen && (
-                        <ol className="enter divide-y divide-line rounded-2xl border border-line bg-surface">
-                            {listed.map((item) => {
-                                const number = numberOf(item.id)
-                                const isOpen = item.id === editing
-                                return (
-                                    <li
-                                        key={item.id}
-                                        id={`item-${item.id}`}
-                                        tabIndex={-1}
-                                        aria-label={`Producto ${number}${item.needsReview ? ', sin comprobar' : ''}`}
-                                        className="flex flex-col gap-2 px-3 py-1 outline-none focus-visible:outline-2 focus-visible:outline-primary"
-                                    >
-                                        <div className="flex items-center gap-2">
-                                            <p className="min-w-0 flex-1 break-words">
-                                                {item.name || 'Producto nuevo'}
-                                                <span className="block text-sm text-muted">
-                                                    {item.quantity} ×{' '}
-                                                    {money(parseAmount(item.unitPrice) ?? 0)}
-                                                    {item.needsReview && ' · sin comprobar'}
-                                                </span>
-                                            </p>
-                                            <p className="shrink-0 font-semibold">
-                                                {money(parseAmount(item.total) ?? 0)}
-                                            </p>
-                                            <button
-                                                type="button"
-                                                aria-expanded={isOpen}
-                                                aria-label={`${isOpen ? 'Cerrar' : 'Editar'} producto ${number}: ${item.name}`}
-                                                className={`${button} min-w-11 px-2 text-primary-deep underline`}
-                                                onClick={() =>
-                                                    isOpen ? setEditing(null) : edit(item)
-                                                }
+            {/* Para consultar: juntos y más quietos que lo que resuelve o guarda. */}
+            {(photo || listed.length > 0) && (
+                <div className="rounded-2xl border border-line bg-surface [&>*+*]:border-t [&>*+*]:border-line">
+                    {listed.length > 0 && (
+                        <section>
+                            <button
+                                id="list"
+                                type="button"
+                                aria-expanded={listOpen}
+                                className="flex min-h-12 w-full items-center justify-between gap-2 rounded-t-2xl px-3 text-left font-semibold text-primary-deep focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                                onClick={() => {
+                                    setListOpen(!listOpen)
+                                    setEditing(null)
+                                }}
+                            >
+                                <span>
+                                    {listed.length === 1
+                                        ? '1 producto'
+                                        : `${listed.length} productos`}
+                                    {unchecked ? ` (${unchecked} sin comprobar)` : ' sin problemas'}
+                                </span>
+                                <ChevronDown
+                                    aria-hidden
+                                    className={`size-5 transition-transform motion-reduce:transition-none ${listOpen ? 'rotate-180' : ''}`}
+                                />
+                            </button>
+                            {listOpen && (
+                                <ol className="enter divide-y divide-line border-t border-line">
+                                    {listed.map((item) => {
+                                        const number = numberOf(item.id)
+                                        const isOpen = item.id === editing
+                                        return (
+                                            <li
+                                                key={item.id}
+                                                id={`item-${item.id}`}
+                                                tabIndex={-1}
+                                                aria-label={`Producto ${number}${item.needsReview ? ', sin comprobar' : ''}`}
+                                                className="flex flex-col gap-2 px-3 py-1 outline-none focus-visible:outline-2 focus-visible:outline-primary"
                                             >
-                                                {isOpen ? 'Listo' : 'Editar'}
-                                            </button>
-                                        </div>
-                                        {isOpen && (
-                                            <div className="enter flex flex-col gap-2 pb-2">
-                                                {messagesOf(item).map((message) => (
-                                                    <p key={message} className="text-sm">
-                                                        {message}
+                                                <div className="flex items-center gap-2">
+                                                    <p className="min-w-0 flex-1 break-words">
+                                                        {item.name || 'Producto nuevo'}
+                                                        <span className="block text-sm text-muted">
+                                                            {item.quantity} ×{' '}
+                                                            {money(
+                                                                parseAmount(item.unitPrice) ?? 0,
+                                                            )}
+                                                            {item.needsReview && ' · sin comprobar'}
+                                                        </span>
                                                     </p>
-                                                ))}
-                                                <ItemEditor
-                                                    item={item}
-                                                    number={number}
-                                                    fields={
-                                                        new Set<FieldName>(
-                                                            offers.has(item.id)
-                                                                ? [...ALL, 'regularPrice']
-                                                                : ALL,
-                                                        )
-                                                    }
-                                                    onChange={(next) =>
-                                                        changeItem(item, next, false)
-                                                    }
-                                                />
-                                                <div className="flex flex-wrap gap-2">
-                                                    {item.needsReview && (
-                                                        <button
-                                                            type="button"
-                                                            className={secondary}
-                                                            onClick={(event) =>
-                                                                act(event, () => {
-                                                                    setEditing(null)
-                                                                    confirmItem(item, true)
-                                                                })
-                                                            }
-                                                        >
-                                                            <Check aria-hidden className="size-5" />
-                                                            Está correcto
-                                                        </button>
-                                                    )}
-                                                    {!offers.has(item.id) && (
-                                                        <button
-                                                            type="button"
-                                                            className={secondary}
-                                                            aria-label={`Oferta: agregar precio normal del producto ${number}`}
-                                                            onClick={() => {
-                                                                setOffers(
-                                                                    new Set(offers).add(item.id),
-                                                                )
-                                                                wanted.current = `regularPrice-${item.id}`
-                                                            }}
-                                                        >
-                                                            <Plus aria-hidden className="size-5" />
-                                                            Oferta
-                                                        </button>
-                                                    )}
+                                                    <p className="shrink-0 font-semibold">
+                                                        {money(parseAmount(item.total) ?? 0)}
+                                                    </p>
                                                     <button
                                                         type="button"
-                                                        className={`${button} ml-auto text-danger`}
-                                                        aria-label={`Quitar producto ${number}: ${item.name}`}
-                                                        onClick={(event) =>
-                                                            act(event, () => remove(item))
+                                                        aria-expanded={isOpen}
+                                                        aria-label={`${isOpen ? 'Cerrar' : 'Editar'} producto ${number}: ${item.name}`}
+                                                        className={`${button} min-w-11 px-2 text-primary-deep underline`}
+                                                        onClick={() =>
+                                                            isOpen ? setEditing(null) : edit(item)
                                                         }
                                                     >
-                                                        <Trash2 aria-hidden className="size-5" />
-                                                        Quitar
+                                                        {isOpen ? 'Listo' : 'Editar'}
                                                     </button>
                                                 </div>
-                                            </div>
-                                        )}
-                                    </li>
-                                )
-                            })}
-                        </ol>
+                                                {isOpen && (
+                                                    <div className="enter flex flex-col gap-2 pb-2">
+                                                        {messagesOf(item).map((message) => (
+                                                            <p key={message} className="text-sm">
+                                                                {message}
+                                                            </p>
+                                                        ))}
+                                                        <Suggestions
+                                                            names={suggest(item.name)}
+                                                            onPick={(event, name) =>
+                                                                act(event, () => rename(item, name))
+                                                            }
+                                                        />
+                                                        <ItemEditor
+                                                            item={item}
+                                                            number={number}
+                                                            fields={
+                                                                new Set<FieldName>(
+                                                                    offers.has(item.id)
+                                                                        ? [...ALL, 'regularPrice']
+                                                                        : ALL,
+                                                                )
+                                                            }
+                                                            onChange={(next) =>
+                                                                changeItem(item, next, false)
+                                                            }
+                                                        />
+                                                        <div className="flex flex-wrap gap-2">
+                                                            {item.needsReview && (
+                                                                <button
+                                                                    type="button"
+                                                                    className={secondary}
+                                                                    onClick={(event) =>
+                                                                        act(event, () => {
+                                                                            setEditing(null)
+                                                                            confirmItem(item, true)
+                                                                        })
+                                                                    }
+                                                                >
+                                                                    <Check
+                                                                        aria-hidden
+                                                                        className="size-5"
+                                                                    />
+                                                                    Está correcto
+                                                                </button>
+                                                            )}
+                                                            {!offers.has(item.id) && (
+                                                                <button
+                                                                    type="button"
+                                                                    className={tertiary}
+                                                                    aria-label={`Oferta: agregar precio normal del producto ${number}`}
+                                                                    onClick={() => {
+                                                                        setOffers(
+                                                                            new Set(offers).add(
+                                                                                item.id,
+                                                                            ),
+                                                                        )
+                                                                        wanted.current = `regularPrice-${item.id}`
+                                                                    }}
+                                                                >
+                                                                    <Plus
+                                                                        aria-hidden
+                                                                        className="size-5"
+                                                                    />
+                                                                    Oferta
+                                                                </button>
+                                                            )}
+                                                            <button
+                                                                type="button"
+                                                                className={`${button} ml-auto px-2 text-sm text-danger`}
+                                                                aria-label={`Quitar producto ${number}: ${item.name}`}
+                                                                onClick={(event) =>
+                                                                    act(event, () => remove(item))
+                                                                }
+                                                            >
+                                                                <Trash2
+                                                                    aria-hidden
+                                                                    className="size-5"
+                                                                />
+                                                                Quitar
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </li>
+                                        )
+                                    })}
+                                </ol>
+                            )}
+                        </section>
                     )}
-                </section>
+                    {photo && <Photo file={photo} zoom={zoom} />}
+                </div>
             )}
+            {last?.fromList && undoRow}
             <button
                 id="add"
                 type="button"
-                className={secondary}
+                className={draft.items.length ? `${tertiary} self-center` : primary}
                 onClick={(event) => act(event, () => add())}
             >
                 <Plus aria-hidden className="size-5" />
@@ -827,7 +893,7 @@ export function Review({
             <button
                 id="discard"
                 type="button"
-                className={secondary}
+                className={`${button} mt-4 rounded-none border-t border-line px-2 text-sm font-normal text-muted underline`}
                 onClick={() => (draft === initial ? onDiscard() : setDiscarding(true))}
             >
                 Descartar y escanear otro

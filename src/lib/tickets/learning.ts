@@ -73,6 +73,15 @@ function findName(read: string, names: Record<string, string>) {
     return matches.size === 1 ? { name: [...matches][0], exact: false } : null
 }
 
+/** Los nombres que la persona ya corrigió en esta tienda: leído -> corregido. */
+export const storeNames = (keys: string[], learned: Learned): Record<string, string> =>
+    Object.assign(
+        {},
+        ...knownKeys(keys, learned.names)
+            .toReversed()
+            .map((key) => learned.names[key]),
+    )
+
 export function applyLearning(
     ticket: ParsedTicket,
     keys: string[],
@@ -81,12 +90,7 @@ export function applyLearning(
     onSimilar?: (index: number) => void,
 ): ParsedTicket {
     const storeKey = knownKeys(keys, learned.stores)[0]
-    const names = Object.assign(
-        {},
-        ...knownKeys(keys, learned.names)
-            .toReversed()
-            .map((key) => learned.names[key]),
-    ) as Record<string, string>
+    const names = storeNames(keys, learned)
     return {
         ...ticket,
         store: storeKey ? learned.stores[storeKey] : ticket.store,
