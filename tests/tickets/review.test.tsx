@@ -72,6 +72,14 @@ describe('revisión', () => {
         expect(localStorage.length).toBe(0)
     })
 
+    it('corregir un número no quita el aviso; "Está correcto" sí', async () => {
+        const { user } = setup()
+        await user.type(screen.getByLabelText('Importe'), '5')
+        expect(screen.getByText('Revisar')).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Está correcto' }))
+        expect(screen.queryByText('Revisar')).not.toBeInTheDocument()
+    })
+
     it('permite agregar un producto y no guarda precios vacíos', async () => {
         const { onSaved, user } = setup()
         await user.click(screen.getByRole('button', { name: 'Agregar producto' }))

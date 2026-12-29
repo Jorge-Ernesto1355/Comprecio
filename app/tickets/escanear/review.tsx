@@ -233,10 +233,8 @@ export function Review({
                                     label={label}
                                     inputMode="decimal"
                                     value={item[key]}
-                                    // Tocar un número cuenta como haberlo revisado.
-                                    onChange={(value) =>
-                                        changeItem(item.id, { [key]: value, needsReview: false })
-                                    }
+                                    // El aviso solo se quita con "Está correcto".
+                                    onChange={(value) => changeItem(item.id, { [key]: value })}
                                 />
                             ))}
                         </div>
