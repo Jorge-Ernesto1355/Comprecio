@@ -893,7 +893,7 @@ export function Review({
             <button
                 id="discard"
                 type="button"
-                className={`${button} mt-4 rounded-none border-t border-line px-2 text-sm font-normal text-muted underline`}
+                className={`${button} mt-4 rounded-none! border-t border-line px-2 text-sm font-normal text-muted underline`}
                 onClick={() => (draft === initial ? onDiscard() : setDiscarding(true))}
             >
                 Descartar y escanear otro
