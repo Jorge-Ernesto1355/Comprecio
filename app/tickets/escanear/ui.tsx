@@ -76,6 +76,12 @@ export function Crop({ file, region, onZoom }: { file: File; region: Region; onZ
                     transform: `translate(${-cx}%, ${-cy}%) rotate(${angle}deg)`,
                 }}
             />
+            {/* Atenúa los renglones vecinos para que se sepa cuál es. */}
+            <span
+                aria-hidden
+                className="absolute inset-x-0 top-1/2 -translate-y-1/2 shadow-[0_0_0_100px] shadow-background/70"
+                style={{ height: `${Math.min(96, (height / (width / ratio)) * 100)}%` }}
+            />
         </button>
     )
 }
