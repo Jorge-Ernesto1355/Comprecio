@@ -1,7 +1,7 @@
 /** El ticket mientras la persona lo corrige: los números son texto para poder teclear a medias. */
 import { cents, fitsArithmetic, sumOf } from './math'
 import { isRealDate } from './header'
-import type { Reading, Reason } from './parse'
+import type { Reading, Reason, Region } from './parse'
 import type { ParsedTicket } from './types'
 
 export interface DraftItem {
@@ -17,6 +17,7 @@ export interface DraftItem {
     total: string
     needsReview: boolean
     reasons: Reason[]
+    region?: Region | null
     /** Las cifras que la persona dio por buenas aunque la cuenta no dé. */
     accepted?: string
 }
@@ -47,7 +48,8 @@ const showMoney = (value: number | null) => (value === null ? '' : value.toFixed
 export function toDraft(
     read: ParsedTicket,
     shown: ParsedTicket,
-    doubts?: Pick<Reading, 'reasons' | 'shifted' | 'savingsDoubt'>,
+    doubts?: Pick<Reading, 'reasons' | 'shifted' | 'savingsDoubt'> &
+        Partial<Pick<Reading, 'regions'>>,
 ): Draft {
     return {
         unmatched: !shown.totalMatches,
@@ -67,6 +69,7 @@ export function toDraft(
             total: showMoney(item.total),
             needsReview: item.needsReview,
             reasons: doubts?.reasons[id] ?? [],
+            region: doubts?.regions?.[id],
         })),
     }
 }

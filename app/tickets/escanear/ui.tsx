@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback } from 'react'
+import type { Region } from '@/src/lib/tickets/parse'
 
 export const button =
     'flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold transition-transform motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
@@ -49,37 +50,32 @@ export function useObjectUrl(file: File | undefined) {
     )
 }
 
-/**
- * Lo que sale de la pantalla se despide con una copia que no estorba ni se puede tocar: el
- * cambio de verdad ya ocurrió, así que nada espera a la animación.
- */
-export function leave(id: string, x: number) {
-    const node = document.getElementById(id)
-    if (!node?.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    const box = node.getBoundingClientRect()
-    const ghost = node.cloneNode(true) as HTMLElement
-    for (const element of [ghost, ...ghost.querySelectorAll('[id]')]) element.removeAttribute('id')
-    ghost.inert = true
-    ghost.setAttribute('aria-hidden', 'true')
-    ghost.classList.remove('enter')
-    Object.assign(ghost.style, {
-        position: 'fixed',
-        top: `${box.top}px`,
-        left: `${box.left}px`,
-        width: `${box.width}px`,
-        margin: '0',
-        pointerEvents: 'none',
-        zIndex: '10',
-    })
-    document.body.append(ghost)
-    const remove = () => ghost.remove()
-    ghost
-        .animate(
-            [
-                { opacity: 0.6, transform: 'none' },
-                { opacity: 0, transform: `translateX(${x}px)` },
-            ],
-            { duration: 180, easing: 'ease-out' },
-        )
-        .finished.then(remove, remove)
+/** El renglón del producto, recortado y enderezado con CSS sobre la misma foto. */
+export function Crop({ file, region, onZoom }: { file: File; region: Region; onZoom: () => void }) {
+    const show = useObjectUrl(file)
+    const { x, y, width, height, angle, frameWidth, frameHeight } = region
+    // Muy alargado, el recorte queda ilegible de bajo: se deja ver un poco de los vecinos.
+    const ratio = Math.min(width / height, 7)
+    const [cx, cy] = [(x / frameWidth) * 100, (y / frameHeight) * 100]
+    return (
+        <button
+            type="button"
+            aria-label="Ampliar la foto en este producto"
+            onClick={onZoom}
+            className="relative min-h-11 w-full shrink-0 overflow-hidden rounded-lg border border-edge bg-background focus-visible:outline-2 focus-visible:outline-primary"
+            style={{ aspectRatio: ratio }}
+        >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+                ref={show}
+                alt=""
+                className="absolute top-1/2 left-1/2 h-auto max-w-none"
+                style={{
+                    width: `${(frameWidth / width) * 100}%`,
+                    transformOrigin: `${cx}% ${cy}%`,
+                    transform: `translate(${-cx}%, ${-cy}%) rotate(${angle}deg)`,
+                }}
+            />
+        </button>
+    )
 }

@@ -10,10 +10,11 @@ import type { Reason } from '@/src/lib/tickets/parse'
 import { loadLearned } from '@/src/lib/tickets/storage'
 import { Reading } from './reading'
 import { Review } from './review'
+import { money } from '@/src/lib/tickets/problems'
 import { primary, secondary } from './ui'
 
 type State =
-    | { step: 'start'; error?: string; saved?: boolean }
+    | { step: 'start'; error?: string; saved?: { items: number; total: number | null } }
     | { step: 'reading'; file: File; progress: Progress }
     | {
           step: 'review'
@@ -70,9 +71,9 @@ export function Scanner() {
                     photo={state.photo}
                     readStore={state.readStore}
                     storeKeys={state.storeKeys}
-                    onSaved={() => {
+                    onSaved={(saved) => {
                         window.scrollTo?.(0, 0)
-                        setState({ step: 'start', saved: true })
+                        setState({ step: 'start', saved })
                     }}
                     onDiscard={() => setState({ step: 'start' })}
                 />
@@ -114,17 +115,23 @@ export function Scanner() {
                 </p>
             )}
             {state.saved && (
-                <p
+                <div
                     ref={(node) => node?.focus()}
                     tabIndex={-1}
                     role="status"
-                    className="flex items-center gap-3 rounded-xl border-2 border-success bg-surface p-3 font-semibold text-success"
+                    className="flex flex-col items-center gap-2 rounded-2xl border-2 border-success bg-surface p-4 text-center"
                 >
-                    <span className="pop-late flex size-10 shrink-0 items-center justify-center rounded-full bg-success text-white">
-                        <Check aria-hidden className="size-6" />
+                    <span className="pop-late flex size-14 items-center justify-center rounded-full bg-success text-white">
+                        <Check aria-hidden className="size-8" />
                     </span>
-                    Ticket guardado en este dispositivo.
-                </p>
+                    <p className="font-semibold text-success">
+                        Ticket guardado en este dispositivo.
+                    </p>
+                    <p className="enter tabular-nums">
+                        {state.saved.items} {state.saved.items === 1 ? 'producto' : 'productos'}
+                        {state.saved.total !== null && ` · ${money(state.saved.total)}`}
+                    </p>
+                </div>
             )}
             <p className="text-muted">
                 Toma la foto de frente, con buena luz y con todo el ticket dentro. La foto se lee en

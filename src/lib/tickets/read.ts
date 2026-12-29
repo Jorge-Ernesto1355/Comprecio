@@ -1,6 +1,6 @@
 /** Lectura completa de una foto ya decodificada. La usan igual el navegador y Node. */
-import { enhance, findSkew, rotate, type Gray } from './image'
-import { parseBoxes, type Reading, type Reason, type TextBox } from './parse'
+import { enhance, findSkew, rotate, unrotate, type Gray } from './image'
+import { parseBoxes, type Reading, type Reason, type Region, type TextBox } from './parse'
 
 export type Recognize = (image: Gray) => Promise<TextBox[]>
 
@@ -21,21 +21,25 @@ export async function readTicket(photo: Gray, recognize: Recognize) {
     const attempt = async (turn: number) => {
         const turned = rotate(clean, turn)
         const skew = findSkew(turned)
-        const image = Math.abs(skew) >= 1 ? rotate(turned, skew) : turned
-        const next = await read(image, turn)
+        const tilt = Math.abs(skew) >= 1 ? skew : 0
+        const image = tilt ? rotate(turned, tilt) : turned
+        const next = await read(image, turn, tilt, 1)
         next.level = image === turned ? null : turned
         return next
     }
-    const read = async (image: Gray, turn: number) => {
-        const boxes = await recognize(image)
+    const read = async (image: Gray, turn: number, tilt: number, size: number) => {
+        const boxes = await recognize(size === 1 ? image : scale(image, size))
         const confidence = boxes.reduce((s, b) => s + b.confidence, 0) / (boxes.length || 1)
         const tall = boxes.filter((b) => b.box.height > b.box.width * 1.5).length
+        const reading = parseBoxes(boxes)
+        reading.regions = reading.regions.map((r) => r && toPhoto(r, clean, turn, tilt, size))
         return {
             image,
             /** La foto sin enderezar, si se enderezó. */
             level: null as Gray | null,
             turn,
-            reading: parseBoxes(boxes),
+            tilt,
+            reading,
             confidence,
             boxes: boxes.length,
             sideways: tall > boxes.length * 0.4,
@@ -66,13 +70,13 @@ export async function readTicket(photo: Gray, recognize: Recognize) {
     let { reading } = best
     if (!reading.ticket.totalMatches) {
         // Segundo intento a otra escala: a veces recupera un dígito que no se leyó bien.
-        const retry = await read(scale(best.image, 0.75), best.turn)
+        const retry = await read(best.image, best.turn, best.tilt, 0.75)
         if (score(retry.reading, retry.confidence) > score(best.reading, best.confidence))
             reading = crossCheck(retry.reading, best.reading)
     }
     if (reading.ticket.date === null && best.level) {
         // En papel curvo, enderezar puede estropear el renglón de la fecha.
-        const { date } = (await read(best.level, best.turn)).reading.ticket
+        const { date } = (await read(best.level, best.turn, 0, 1)).reading.ticket
         reading = { ...reading, ticket: { ...reading.ticket, date } }
     }
     return reading
@@ -93,6 +97,22 @@ function crossCheck(chosen: Reading, other: Reading): Reading {
         return { ...item, needsReview: true }
     })
     return { ...chosen, reasons, ticket: { ...chosen.ticket, items } }
+}
+
+/** Regresa la caja de la imagen leída (girada, enderezada, reducida) a la foto de la persona. */
+function toPhoto(region: Region, photo: Gray, turn: number, tilt: number, size: number): Region {
+    const turned = turn % 180 === 0 ? photo : { width: photo.height, height: photo.width }
+    const straight = unrotate([region.x / size, region.y / size], tilt, turned)
+    const [x, y] = unrotate(straight, turn, photo)
+    return {
+        x,
+        y,
+        width: region.width / size,
+        height: region.height / size,
+        angle: turn - tilt,
+        frameWidth: photo.width,
+        frameHeight: photo.height,
+    }
 }
 
 function scale({ data, width, height }: Gray, factor: number): Gray {

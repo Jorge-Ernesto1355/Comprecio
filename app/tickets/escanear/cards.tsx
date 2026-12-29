@@ -17,7 +17,7 @@ import {
     type ProblemKey,
 } from '@/src/lib/tickets/problems'
 import { ItemEditor } from './item-editor'
-import { button, Field, primary, secondary } from './ui'
+import { button, Crop, Field, primary, secondary } from './ui'
 
 /** Toque que resuelve algo: la pantalla decide si fue un toque repetido. */
 export type Act = (event: React.MouseEvent, run: () => void) => void
@@ -62,7 +62,7 @@ function Card({
             }`}
         >
             {active ? (
-                <div className="flex flex-col gap-3 p-3">
+                <div className="enter flex flex-col gap-3 p-3">
                     <h4 className="flex items-start gap-2 font-semibold break-words">
                         <Icon aria-hidden className={`mt-0.5 size-5 shrink-0 ${tone}`} />
                         <span className="min-w-0">{title}</span>
@@ -107,6 +107,8 @@ export function ItemCard({
     onShowAll,
     onOffer,
     onRemove,
+    photo,
+    onZoom,
 }: {
     item: DraftItem
     number: number
@@ -121,6 +123,8 @@ export function ItemCard({
     onShowAll: () => void
     onOffer?: () => void
     onRemove: () => void
+    photo?: File
+    onZoom: () => void
 }) {
     const causes = itemCauses(item)
     const name = item.name.trim() || 'Producto nuevo'
@@ -141,6 +145,7 @@ export function ItemCard({
                 ))}
                 {causes.length === 0 && <li>Ya quedó bien. Confírmalo para seguir.</li>}
             </ul>
+            {photo && item.region && <Crop file={photo} region={item.region} onZoom={onZoom} />}
             <p className="text-sm text-muted">
                 Producto {number}: {item.quantity || '?'} × {amountOf(item.unitPrice)} ={' '}
                 {amountOf(item.total)}

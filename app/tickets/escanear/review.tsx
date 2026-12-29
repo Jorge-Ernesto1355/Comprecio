@@ -16,6 +16,7 @@ import {
     type DraftItem,
 } from '@/src/lib/tickets/draft'
 import { isRealDate } from '@/src/lib/tickets/header'
+import type { Region } from '@/src/lib/tickets/parse'
 import {
     findProblems,
     hasItemProblem,
@@ -30,22 +31,39 @@ import {
 import { saveTicket, StorageError } from '@/src/lib/tickets/storage'
 import { cardId, DateCard, EmptyCard, GroupCard, ItemCard, SumCard, type Act } from './cards'
 import { ItemEditor } from './item-editor'
-import { button, Field, leave, primary, secondary, useObjectUrl } from './ui'
+import { button, Field, primary, secondary, useObjectUrl } from './ui'
 
 /** La foto se muestra desde el teléfono; su URL local se libera al salir de la revisión. */
-function Photo({ file }: { file: File }) {
+function Photo({ file, zoom }: { file: File; zoom: Region | null }) {
     const [big, setBig] = useState(false)
     const show = useObjectUrl(file)
+    const details = useRef<HTMLDetailsElement>(null)
+    const view = useRef<HTMLDivElement>(null)
+    // Tocar un recorte abre la foto ya ampliada en ese renglón.
+    const [seen, setSeen] = useState(zoom)
+    if (zoom !== seen) {
+        setSeen(zoom)
+        setBig(true)
+    }
+    useEffect(() => {
+        const box = view.current
+        if (!zoom || !box) return
+        details.current!.open = true
+        box.scrollTop = (zoom.y / zoom.frameHeight) * box.scrollHeight - box.clientHeight / 2
+        box.scrollLeft = (zoom.x / zoom.frameWidth) * box.scrollWidth - box.clientWidth / 2
+        box.focus({ preventScroll: true })
+        details.current!.scrollIntoView?.()
+    }, [zoom])
     return (
-        <details className="rounded-xl border border-edge bg-surface">
+        <details ref={details} className="rounded-xl border border-edge bg-surface">
             <summary className="flex min-h-11 cursor-pointer items-center px-3 font-semibold text-primary-deep">
                 Ver la foto del ticket
             </summary>
-            <div className="flex flex-col gap-2 p-2">
+            <div className="enter flex flex-col gap-2 p-2">
                 <button type="button" className={secondary} onClick={() => setBig(!big)}>
                     {big ? 'Reducir foto' : 'Ampliar foto'}
                 </button>
-                <div tabIndex={0} className="max-h-[60vh] overflow-auto">
+                <div ref={view} tabIndex={0} className="max-h-[60vh] overflow-auto">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                         ref={show}
@@ -84,7 +102,7 @@ export function Review({
     photo?: File
     readStore: string | null
     storeKeys: string[]
-    onSaved: () => void
+    onSaved: (saved: { items: number; total: number | null }) => void
     onDiscard: () => void
 }) {
     const [draft, setDraft] = useState(initial)
@@ -102,6 +120,7 @@ export function Review({
     const [undos, setUndos] = useState<Undo[]>([])
     const [announce, setAnnounce] = useState('')
     const [discarding, setDiscarding] = useState(false)
+    const [zoom, setZoom] = useState<Region | null>(null)
     const heading = useRef<HTMLHeadingElement>(null)
     const nextId = useRef(initial.items.length)
     const wanted = useRef<string | null>(null)
@@ -223,7 +242,6 @@ export function Review({
             wanted.current = `${bad.field}-${item.id}`
             return
         }
-        leave(key, 60)
         const next = { needsReview: false, accepted: figures(item) }
         resolve(key, patch(item.id, next), `Resuelto: ${item.name}`, {
             label: `Confirmaste ${item.name}`,
@@ -241,7 +259,6 @@ export function Review({
         const items = patch(item.id, next)
         const undo = { label: `Corregiste ${next.name}`, items: snapshot([item]) }
         if (!hasItemProblem(next, draft)) {
-            leave(key, 60)
             return resolve(key, items, `Corregido: ${next.name}`, undo)
         }
         setUndos((stack) => [...stack, undo])
@@ -257,7 +274,6 @@ export function Review({
         const key = `item-${item.id}` as const
         const items = draft.items.filter((i) => i.id !== item.id)
         const undo = { label: `Quitaste ${item.name || 'un producto'}`, items: snapshot([item]) }
-        leave(key, -60)
         if (editing === item.id) setEditing(null)
         if (problems.includes(key)) return resolve(key, items, undo.label, undo)
         const index = draft.items.indexOf(item)
@@ -288,7 +304,6 @@ export function Review({
             group.length === 1
                 ? `Confirmaste ${group[0].name}`
                 : `Confirmaste ${group.length} productos`
-        leave(`p-${key}`, 60)
         resolve(key, items, label, { label, items: snapshot(group) })
     }
 
@@ -364,7 +379,7 @@ export function Review({
                         : [{ read: i.readName, final: i.name }],
                 ),
             })
-            onSaved()
+            onSaved({ items: result.items.length, total: result.total })
         } catch (cause) {
             console.error(cause)
             setError(
@@ -401,7 +416,6 @@ export function Review({
                     onRemove={(item) => {
                         hold('sum', [])
                         setActive('sum')
-                        leave(`item-${item.id}`, -60)
                         forget(item.id)
                         const undo = {
                             label: `Quitaste ${item.name}`,
@@ -476,6 +490,8 @@ export function Review({
                           }
                 }
                 onRemove={() => remove(item)}
+                photo={photo}
+                onZoom={() => setZoom({ ...item.region! })}
             />
         )
     }
@@ -516,27 +532,37 @@ export function Review({
 
             <section
                 aria-label="Resumen"
-                className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
+                className="flex flex-col gap-2 rounded-2xl border border-line bg-surface px-4 pt-3 pb-1"
             >
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex items-end justify-between gap-3">
                     <p className="min-w-0 break-words">
                         <span className="block font-semibold">
                             {draft.store.trim() || 'Tienda sin nombre'}
                         </span>
                         <span className="text-sm text-muted">
-                            {draft.date || 'Fecha: no se ve en la foto'}
+                            {draft.date
+                                ? draft.date.split('-').reverse().join('/')
+                                : 'Sin fecha en la foto'}
                         </span>
                     </p>
-                    <p className="shrink-0 text-right font-display text-2xl font-semibold">
-                        <span className="block font-sans text-sm font-normal text-muted">
-                            Total
-                        </span>
-                        {total === null ? 'sin leer' : money(total)}
+                    <p className="shrink-0 font-display text-3xl font-bold tabular-nums">
+                        <span className="sr-only">Total </span>
+                        {total === null ? '$ ?' : money(total)}
                     </p>
                 </div>
-                <p className="text-sm">
-                    {ready} de {draft.items.length} productos listos
-                </p>
+                <div>
+                    <p className="text-sm">
+                        {ready} de {draft.items.length} productos listos
+                    </p>
+                    <div aria-hidden className="mt-1 h-2 overflow-hidden rounded-full bg-line">
+                        <div
+                            className="h-full origin-left bg-success transition-transform duration-300 motion-reduce:transition-none"
+                            style={{
+                                transform: `scaleX(${draft.items.length ? ready / draft.items.length : 0})`,
+                            }}
+                        />
+                    </div>
+                </div>
                 <p
                     key={summary}
                     role="status"
@@ -547,19 +573,22 @@ export function Review({
                     )}
                     {summary}
                 </p>
-                <p key={String(matches)} className="pop text-sm text-muted">
-                    {matches
-                        ? 'La suma de los productos cuadra con el total.'
-                        : `Los productos suman ${money(draftSum(draft))}.`}
-                </p>
-                <button
-                    type="button"
-                    aria-expanded={dataOpen}
-                    className={`${button} -ml-4 self-start text-primary-deep underline`}
-                    onClick={() => setDataOpen(!dataOpen)}
-                >
-                    Cambiar tienda, fecha o total
-                </button>
+                <div className="flex items-center justify-between gap-2">
+                    <p key={String(matches)} className="pop text-sm text-muted">
+                        {matches
+                            ? 'La suma cuadra con el total.'
+                            : `Los productos suman ${money(draftSum(draft))}.`}
+                    </p>
+                    <button
+                        type="button"
+                        aria-expanded={dataOpen}
+                        aria-label="Cambiar tienda, fecha o total"
+                        className={`${button} -mr-3 min-w-11 shrink-0 px-3 text-primary-deep underline`}
+                        onClick={() => setDataOpen(!dataOpen)}
+                    >
+                        Editar
+                    </button>
+                </div>
                 {dataOpen && (
                     <div className="enter flex flex-col gap-2">
                         <Field
@@ -597,7 +626,7 @@ export function Review({
                     </div>
                 )}
             </section>
-            {photo && <Photo file={photo} />}
+            {photo && <Photo file={photo} zoom={zoom} />}
 
             {cards.length > 0 && (
                 <section aria-labelledby="pending" className="flex flex-col gap-2">

@@ -30,12 +30,25 @@ export type Reason =
     | { kind: 'differs'; field: NumberField; other: number | null }
     | { kind: 'learned'; read: string }
 
+/** Dónde está el renglón de un producto, en píxeles de la foto y con su inclinación. */
+export interface Region {
+    x: number
+    y: number
+    width: number
+    height: number
+    angle: number
+    frameWidth: number
+    frameHeight: number
+}
+
 export interface Reading {
     ticket: ParsedTicket
     /** Señas de la tienda (RFC de empresa, sucursal, nombre) para aplicar lo aprendido. */
     storeKeys: string[]
     /** Motivos propios de cada producto, en el orden de ticket.items. */
     reasons: Reason[][]
+    /** El renglón de cada producto en la foto; null si la posición no es fiable. */
+    regions: (Region | null)[]
     /** Los renglones pudieron recorrerse: la duda es de todo el ticket. */
     shifted: boolean
     /** El ahorro impreso no comprueba los precios normales. */
@@ -52,6 +65,8 @@ interface Word {
 export interface Row {
     words: Word[]
     text: string
+    top: number
+    bottom: number
 }
 
 const median = (values: number[]) => values.toSorted((a, b) => a - b)[values.length >> 1] ?? 0
@@ -106,7 +121,12 @@ export function toRows(boxes: TextBox[]): Row[] {
         .toSorted((a, b) => median(a.boxes.map(level)) - median(b.boxes.map(level)))
         .map(({ boxes: inRow }) => {
             const words = inRow.flatMap(toWords)
-            return { words, text: words.map((w) => w.text).join(' ') }
+            return {
+                words,
+                text: words.map((w) => w.text).join(' '),
+                top: Math.min(...inRow.map((b) => b.box.y)),
+                bottom: Math.max(...inRow.map((b) => b.box.y + b.box.height)),
+            }
         })
 }
 
@@ -228,7 +248,7 @@ function takeTimes(row: Row) {
     return {
         quantity: decimal(match[1]),
         price: decimal(match[2]),
-        rest: { words, text: words.map((w) => w.text).join(' ') },
+        rest: { ...row, words, text: words.map((w) => w.text).join(' ') },
     }
 }
 
@@ -262,6 +282,8 @@ interface Candidate {
     checked: boolean
     exact: boolean
     reasons: Reason[]
+    /** Renglones de la foto de donde salió. */
+    rows: Row[]
 }
 
 interface PriceRow {
@@ -367,6 +389,7 @@ function toCandidate(name: string, row: PriceRow, nameConfidence: number): Candi
         checked,
         exact: checked && Math.abs(quantity * unitPrice - total) < 0.011,
         reasons,
+        rows: [],
     }
 }
 
@@ -396,7 +419,7 @@ export function parseBoxes(boxes: TextBox[]): Reading {
 
     const headerAt = rows.findIndex((r) => HEADER.test(plain(r.text)))
     const candidates: Candidate[] = []
-    let name: { text: string; confidence: number } | null = null
+    let name: { text: string; confidence: number; row: Row } | null = null
     let end = rows.length
     /** Importes de la lista que no quedaron en ningún producto. */
     let orphan = false
@@ -446,7 +469,7 @@ export function parseBoxes(boxes: TextBox[]): Reading {
         if (!priceRow) {
             if (hasDescription(row.words)) {
                 const confidence = Math.min(...row.words.map((w) => w.confidence))
-                name = { text: cleanName(row.words), confidence }
+                name = { text: cleanName(row.words), confidence, row }
             }
             continue
         }
@@ -469,8 +492,9 @@ export function parseBoxes(boxes: TextBox[]): Reading {
                   text: cleanName(priceRow.lead),
                   confidence: Math.min(...priceRow.lead.map((w) => w.confidence)),
               }
-            : (name ?? { text: '', confidence: 0 })
+            : (name ?? { text: '', confidence: 0, row: null })
         const candidate = toCandidate(description.text, priceRow, description.confidence)
+        candidate.rows = !own && name?.row ? [name.row, rows[i]] : [rows[i]]
         // Si la columna de cantidad va después del nombre, no forma parte de él.
         const last = own ? priceRow.lead.at(-1) : undefined
         if (last && candidate.checked && parseQuantity(last.text) === candidate.item.quantity) {
@@ -558,8 +582,31 @@ export function parseBoxes(boxes: TextBox[]): Reading {
             store,
         ),
         reasons: candidates.map((c) => c.reasons),
+        regions: candidates.map((c) =>
+            shifted ? null : regionOf(c.rows, median(boxes.map((b) => b.box.height))),
+        ),
         shifted,
         savingsDoubt,
+    }
+}
+
+/** La caja del renglón en la imagen leída; `read.ts` la regresa a la foto original. */
+function regionOf(rows: Row[], line: number): Region | null {
+    const words = rows.flatMap((r) => r.words)
+    const top = Math.min(...rows.map((r) => r.top))
+    const bottom = Math.max(...rows.map((r) => r.bottom))
+    // Más alto que sus renglones: se juntó algo ajeno y el recorte confundiría.
+    if (words.length === 0 || bottom - top > line * (rows.length + 1.5)) return null
+    const left = Math.min(...words.map((w) => w.x))
+    const right = Math.max(...words.map((w) => w.right))
+    return {
+        x: (left + right) / 2,
+        y: (top + bottom) / 2,
+        width: right - left + line,
+        height: bottom - top + line * 0.6,
+        angle: 0,
+        frameWidth: 0,
+        frameHeight: 0,
     }
 }
 

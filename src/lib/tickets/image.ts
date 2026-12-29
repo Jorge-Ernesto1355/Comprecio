@@ -107,6 +107,27 @@ export function rotate(image: Gray, degrees: number): Gray {
     return { data: out, width: w, height: h }
 }
 
+/** Lleva un punto de `rotate(image, degrees)` de regreso a `image`. */
+export function unrotate(
+    [x, y]: [number, number],
+    degrees: number,
+    { width, height }: Pick<Gray, 'width' | 'height'>,
+): [number, number] {
+    const turn = ((degrees % 360) + 360) % 360
+    if (turn === 0) return [x, y]
+    if (turn === 90) return [y, height - x]
+    if (turn === 180) return [width - x, height - y]
+    if (turn === 270) return [width - y, x]
+    const angle = (degrees * Math.PI) / 180
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
+    const w = Math.ceil(width * Math.abs(cos) + height * Math.abs(sin))
+    const h = Math.ceil(width * Math.abs(sin) + height * Math.abs(cos))
+    return [
+        (x - w / 2) * cos - (y - h / 2) * sin + width / 2,
+        (x - w / 2) * sin + (y - h / 2) * cos + height / 2,
+    ]
+}
+
 /** Puntos de tinta (más oscuros que lo que los rodea) de una copia chica. */
 function inkPoints({ data, width, height }: Gray) {
     const step = Math.max(1, Math.round(Math.max(width, height) / 700))
