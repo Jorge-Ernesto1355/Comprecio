@@ -130,10 +130,11 @@ export function Review({
             return
         }
         // Guardar datos dudosos pide una segunda confirmación.
-        if ((pending > 0 || !draftMatches(draft)) && !confirmed) {
+        const doubts = pending > 0 || !draftMatches(draft) || draft.items.some(arithmeticFails)
+        if (doubts && !confirmed) {
             setConfirmed(true)
             setError(
-                'Todavía hay datos por revisar o la suma no cuadra. Si así está bien, toca "Guardar de todos modos".',
+                'Todavía hay datos por revisar o cuentas que no cuadran. Si así está bien, toca "Guardar de todos modos".',
             )
             return
         }

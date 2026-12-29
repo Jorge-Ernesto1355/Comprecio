@@ -80,6 +80,29 @@ describe('revisión', () => {
         expect(screen.queryByText('Revisar')).not.toBeInTheDocument()
     })
 
+    it('pide confirmar si cantidad por precio no da el importe, aunque la suma cuadre', async () => {
+        const odd = {
+            ...ticket,
+            totalMatches: true,
+            items: [{ ...ticket.items[0], quantity: 2, total: 25, needsReview: false }],
+        }
+        const onSaved = vi.fn()
+        render(
+            <Review
+                initial={toDraft(odd, odd)}
+                readStore={null}
+                storeKeys={[]}
+                onSaved={onSaved}
+                onDiscard={() => {}}
+            />,
+        )
+        const user = userEvent.setup()
+        await user.click(screen.getByRole('button', { name: 'Guardar ticket' }))
+        expect(onSaved).not.toHaveBeenCalled()
+        await user.click(screen.getByRole('button', { name: 'Guardar de todos modos' }))
+        expect(onSaved).toHaveBeenCalled()
+    })
+
     it('permite agregar un producto y no guarda precios vacíos', async () => {
         const { onSaved, user } = setup()
         await user.click(screen.getByRole('button', { name: 'Agregar producto' }))
