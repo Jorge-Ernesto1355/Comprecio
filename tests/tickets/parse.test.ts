@@ -100,9 +100,17 @@ describe('intérprete de tickets', () => {
         }
     })
 
-    it('lee el ahorro aunque la etiqueta pierda una letra', () => {
-        const { items } = parse(replace(oneLine, 'USTED AHORRA', 'USTEDAHRRA'))
-        expect(items[1].needsReview).toBe(false)
+    it.each(['USTEDAHRRA', 'USTED AORRA', 'USTED AHORA', 'SU AHORRO'])(
+        'lee el ahorro aunque la etiqueta salga como "%s"',
+        (label) => {
+            const { items } = parse(replace(oneLine, 'USTED AHORRA', label))
+            expect(items[1].needsReview).toBe(false)
+        },
+    )
+
+    it.each(['ARROZ', 'ZANAHORIA'])('no toma "%s" como el ahorro', (word) => {
+        const { items } = parse(replace(oneLine, 'USTED AHORRA', word))
+        expect(items[1].needsReview).toBe(true)
     })
 
     it('corrige un centavo del total solo si otro importe impreso cuadra', () => {

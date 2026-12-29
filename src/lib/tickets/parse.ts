@@ -125,6 +125,8 @@ const HEADER =
     /\bCANT(IDAD)?\b|DESCRIP|\bIMPORTE\b|P\.? ?UNIT|P\.? ?NETO|\bPRECIO\b.*\bIMPORTE\b|\bARTICULO\b.*\b(PRECIO|TOTAL)\b/
 const TOTAL = /(?<![A-Z])T[O0]TA[L1I](?![A-Z])/
 const SUBTOTAL = /SUB ?-?T[O0]TA/
+/** "AHORRA" en letra delgada suele perder una letra: AHRRA, AORRA, AHORA. */
+const SAVINGS = /(USTED ?|(?<![A-Z]))A(H[O0]?|[O0])RR?[AO]/
 const PAYMENT = /TARJETA|EFECTIVO|RECIBIDO|SU PAGO|CAMBIO|\bPAGO\b|VALES|DEBITO|CREDITO/
 const NOT_ITEM = /\bIVA\b|\bIEPS\b|AHORR|PUNTOS|DESCUENTO|CUPON|PROPINA|REDONDEO|SALDO|MONEDERO/
 const TOTAL_EXCLUDED = /ARTIC|\bARTS\b|AHORR|PUNTOS|\bIVA\b|\bIEPS\b|DESCUENTO/
@@ -375,7 +377,7 @@ export function parseBoxes(boxes: TextBox[]): Reading {
     // El precio normal no entra en la suma: solo el ahorro impreso lo puede comprobar.
     const offers = items.filter((i) => i.regularPrice !== null)
     const saved = offers.reduce((s, i) => s + (i.regularPrice! - i.unitPrice) * i.quantity, 0)
-    const savingsMatch = amountsFor(rows, (t) => /AH[O0]?RR/.test(t)).some(
+    const savingsMatch = amountsFor(rows, (t) => SAVINGS.test(t)).some(
         // Cada renglón puede redondear un centavo.
         (v) => Math.abs(Math.abs(v) - saved) <= offers.length * 0.01 + 0.001,
     )
