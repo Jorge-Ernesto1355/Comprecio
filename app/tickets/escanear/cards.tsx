@@ -12,6 +12,7 @@ import { cents } from '@/src/lib/tickets/math'
 import {
     itemCauses,
     money,
+    SHIFTED,
     type Cause,
     type FieldName,
     type ProblemKey,
@@ -286,6 +287,7 @@ export function SumCard({
                     )}
                 </>
             )}
+            {draft.shifted && <p className="font-semibold">{SHIFTED}</p>}
             <Field
                 id="total"
                 label="Total del ticket"
@@ -430,7 +432,13 @@ export function GroupCard({
             <ul className="divide-y divide-line">
                 {items.map((item) => (
                     <li key={item.id} className="flex items-center gap-2 py-1">
-                        <span className="min-w-0 flex-1 break-words">{item.name}</span>
+                        <span className="min-w-0 flex-1 break-words">
+                            {item.name}
+                            {/* Un toque los da por revisados: se ve todo lo que cubre. */}
+                            <span className="block text-sm text-muted">
+                                {item.quantity} × {amountOf(item.unitPrice)}
+                            </span>
+                        </span>
                         <span className="shrink-0 text-right">
                             {amountOf(item.total)}
                             {savings && (

@@ -24,10 +24,12 @@ export type Reason =
     | { kind: 'offer' }
     | { kind: 'maybeOffer'; price: number }
     | { kind: 'discount'; before: number }
-    | { kind: 'times'; quantity: number; price: number }
+    /** `loose`: venía en un renglón aparte y no se sabe de qué producto es. */
+    | { kind: 'times'; quantity: number; price: number; loose?: true }
     | { kind: 'unclear' }
     | { kind: 'weight'; weight: number }
-    | { kind: 'differs'; field: NumberField; other: number | null }
+    /** Sin `other` no se supo cuál de los productos del mismo nombre es su pareja. */
+    | { kind: 'differs'; field: NumberField; other?: number | null }
     | { kind: 'learned'; read: string }
 
 /** Dónde está el renglón de un producto, en píxeles de la foto y con su inclinación. */
@@ -523,7 +525,7 @@ export function parseBoxes(boxes: TextBox[]): Reading {
         if (fits.length === 1) applyTimes(fits[0], times)
         else {
             const { quantity, price } = times
-            near.forEach((c) => c.reasons.push({ kind: 'times', quantity, price }))
+            near.forEach((c) => c.reasons.push({ kind: 'times', quantity, price, loose: true }))
         }
     }
 
@@ -596,7 +598,7 @@ function regionOf(rows: Row[], line: number): Region | null {
     const top = Math.min(...rows.map((r) => r.top))
     const bottom = Math.max(...rows.map((r) => r.bottom))
     // Más alto que sus renglones: se juntó algo ajeno y el recorte confundiría.
-    if (words.length === 0 || bottom - top > line * (rows.length + 1.5)) return null
+    if (words.length === 0 || bottom - top > line * Math.min(rows.length + 1.5, 3)) return null
     const left = Math.min(...words.map((w) => w.x))
     const right = Math.max(...words.map((w) => w.right))
     return {

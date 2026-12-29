@@ -29,6 +29,8 @@ export const LABELS: Record<FieldName, string> = {
     regularPrice: 'Precio normal',
 }
 
+export const SHIFTED = 'El papel se ve corrido: los precios pueden estar en otro producto.'
+
 /** La cuenta no da y la persona todavía no la dio por buena. */
 export const arithmeticWarns = (item: DraftItem) =>
     arithmeticFails(item) && item.accepted !== figures(item)
@@ -145,6 +147,12 @@ function describe(reason: Reason, item: DraftItem): Omit<Cause, 'reason'> {
                 fields: ['total', 'regularPrice'],
             }
         case 'times': {
+            if (reason.loose)
+                return {
+                    short: 'Renglón sin dueño',
+                    message: `Hay un renglón «${reason.quantity} × ${money(reason.price)}» y no se sabe de qué producto es.`,
+                    fields: ['quantity', 'unitPrice', 'total'],
+                }
             const result = Math.round(reason.quantity * reason.price * 100) / 100
             return {
                 short: 'La cuenta no da',
@@ -184,6 +192,12 @@ function describe(reason: Reason, item: DraftItem): Omit<Cause, 'reason'> {
                         : undefined,
             }
         case 'differs': {
+            if (reason.other === undefined)
+                return {
+                    short: 'Dos lecturas distintas',
+                    message: `Hay productos con este mismo nombre y las dos lecturas no coinciden: compara ${LABELS[reason.field].toLowerCase()} con tu ticket.`,
+                    fields: [reason.field],
+                }
             const other = reason.other === null ? '' : String(reason.other)
             const shown = reason.other === null ? 'sin dato' : other
             return {

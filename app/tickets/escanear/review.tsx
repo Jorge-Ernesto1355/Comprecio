@@ -24,6 +24,7 @@ import {
     listItems,
     money,
     savingsItems,
+    SHIFTED,
     ticketDoubts,
     type Cause,
     type FieldName,
@@ -57,7 +58,7 @@ function Photo({ file, zoom }: { file: File; zoom: Region | null }) {
     }, [zoom])
     return (
         <details ref={details} className="rounded-xl border border-edge bg-surface">
-            <summary className="flex min-h-11 cursor-pointer items-center px-3 font-semibold text-primary-deep">
+            <summary className="flex min-h-11 cursor-pointer items-center justify-center px-3 font-semibold text-primary-deep">
                 Ver la foto del ticket
             </summary>
             <div className="enter flex flex-col gap-2 p-2">
@@ -80,12 +81,12 @@ function Photo({ file, zoom }: { file: File; zoom: Region | null }) {
 /** Una tarjeta en uso: sus campos no cambian mientras se teclea y se puede volver a como estaba. */
 interface Held {
     fields: Set<FieldName>
-    before?: DraftItem
 }
 
 interface Undo {
     label: string
-    items: { item: DraftItem; index: number }[]
+    /** `held`: su tarjeta estaba abierta y al deshacer vuelve a estarlo. */
+    items: { item: DraftItem; index: number; held?: Held }[]
     added?: number
     /** Se quitó desde la lista de abajo: ahí se ofrece deshacer. */
     fromList?: boolean
@@ -140,7 +141,9 @@ export function Review({
     const problems = findProblems(draft, held)
     // Una tarjeta que sigue abierta ya resuelta no cuenta como pendiente.
     const pending = findProblems(draft, new Set<ProblemKey>()).length
-    const cards = problems.filter((key) => key !== `item-${editing}`)
+    // Con "Editar" abierto, total y fecha se quedan ahí: mudarlos a media captura tira el foco.
+    const inPanel = (key: ProblemKey) => dataOpen && (key === 'sum' || key === 'date')
+    const cards = problems.filter((key) => key !== `item-${editing}` && !inPanel(key))
     const current = active && cards.includes(active) ? active : cards[0]
     const listed = draft.items.filter((i) => i.id === editing || !problems.includes(`item-${i.id}`))
     const ready = draft.items.filter((i) => !i.needsReview && !hasItemProblem(i, draft)).length
@@ -186,19 +189,17 @@ export function Review({
         return fields
     }
 
-    function hold(key: ProblemKey, fields: Iterable<FieldName>, before?: DraftItem) {
-        setHeld((map) => {
-            const old = map.get(key)
-            return new Map(map).set(key, {
-                fields: new Set([...(old?.fields ?? []), ...fields]),
-                before: old?.before ?? before,
-            })
-        })
+    function hold(key: ProblemKey, fields: Iterable<FieldName>) {
+        setHeld((map) =>
+            new Map(map).set(key, {
+                fields: new Set([...(map.get(key)?.fields ?? []), ...fields]),
+            }),
+        )
     }
 
     function changeItem(item: DraftItem, next: Partial<DraftItem>, inCard: boolean) {
         if (inCard) {
-            hold(`item-${item.id}`, fieldsOf(item), item)
+            hold(`item-${item.id}`, fieldsOf(item))
             setActive(`item-${item.id}`)
         }
         forget(item.id)
@@ -218,7 +219,7 @@ export function Review({
         if (draftMatches({ ...draft, items })) rest.delete('sum')
         const left = findProblems({ ...draft, items }, rest)
         const at = Math.max(problems.indexOf(key), 0)
-        const others = left.filter((k) => k !== key)
+        const others = left.filter((k) => k !== key && !inPanel(k))
         const next = others[at] ?? others[0]
         setHeld(rest)
         change({ items })
@@ -232,8 +233,9 @@ export function Review({
 
     const snapshot = (items: DraftItem[]) =>
         items.map((item) => ({
-            item: held.get(`item-${item.id}`)?.before ?? item,
+            item,
             index: draft.items.findIndex((i) => i.id === item.id),
+            held: held.get(`item-${item.id}`),
         }))
 
     /** `shown`: las dudas de todo el ticket estaban escritas junto al botón. */
@@ -242,7 +244,7 @@ export function Review({
         const [bad] = invalidFields(item)
         if (bad) {
             setError(`Producto ${numberOf(item.id)}: ${bad.message}`)
-            hold(key, [...fieldsOf(item), bad.field], item)
+            hold(key, [...fieldsOf(item), bad.field])
             setActive(key)
             wanted.current = `${bad.field}-${item.id}`
             return
@@ -273,7 +275,7 @@ export function Review({
         setUndos((stack) => [...stack, undo])
         setHeld((map) => {
             const fields = new Set(itemCauses(next).flatMap((c) => c.fields))
-            return new Map(map).set(key, { fields, before: undo.items[0].item })
+            return new Map(map).set(key, { fields })
         })
         change({ items })
         open(key)
@@ -333,6 +335,7 @@ export function Review({
         setHeld((map) => {
             const next = new Map(map)
             touched.forEach((id) => next.delete(`item-${id}`))
+            last.items.forEach((s) => s.held && next.set(`item-${s.item.id}`, s.held))
             return next
         })
         setUndos(undos.slice(0, -1))
@@ -361,7 +364,7 @@ export function Review({
         if (name === 'total' && id === undefined) setActive('sum')
         const item = draft.items.find((i) => i.id === Number(id))
         if (!item || item.id === editing) return
-        hold(`item-${item.id}`, [...fieldsOf(item), name as FieldName], item)
+        hold(`item-${item.id}`, [...fieldsOf(item), name as FieldName])
         setActive(`item-${item.id}`)
     }
 
@@ -374,8 +377,9 @@ export function Review({
         }
         if (doubts && !confirmed) {
             setConfirmed(true)
+            const shifted = draft.shifted && draft.items.some((i) => i.needsReview)
             setError(
-                'Todavía hay datos por revisar o cuentas que no cuadran. Si así está bien, toca "Guardar de todos modos".',
+                `${shifted ? `${SHIFTED} ` : ''}Todavía hay datos por revisar o cuentas que no cuadran. Si así está bien, toca "Guardar de todos modos".`,
             )
             return
         }
@@ -499,12 +503,12 @@ export function Review({
                 onChange={(next) => changeItem(item, next, true)}
                 onConfirm={() => confirmItem(item)}
                 onFix={(cause) => fix(item, cause)}
-                onShowAll={() => hold(key, [...fields, ...ALL], item)}
+                onShowAll={() => hold(key, [...fields, ...ALL])}
                 onOffer={
                     offers.has(item.id)
                         ? undefined
                         : () => {
-                              hold(key, fields, item)
+                              hold(key, fields)
                               setOffers(new Set(offers).add(item.id))
                               wanted.current = `regularPrice-${item.id}`
                           }
@@ -628,30 +632,20 @@ export function Review({
                             maxLength={120}
                             onChange={(store) => change({ store })}
                         />
-                        {!cards.includes('date') && (
-                            <Field
-                                id="date"
-                                label="Fecha"
-                                type="date"
-                                value={draft.date}
-                                onChange={(date) => change({ date })}
-                            />
-                        )}
-                        {!cards.includes('sum') && (
-                            <Field
-                                id="total"
-                                label="Total del ticket"
-                                inputMode="decimal"
-                                value={draft.total}
-                                onChange={(value) => {
-                                    // Si deja de cuadrar, se sigue tecleando en su tarjeta.
-                                    hold('sum', [])
-                                    setActive('sum')
-                                    wanted.current = 'total'
-                                    change({ total: value })
-                                }}
-                            />
-                        )}
+                        <Field
+                            id="date"
+                            label="Fecha"
+                            type="date"
+                            value={draft.date}
+                            onChange={(date) => change({ date })}
+                        />
+                        <Field
+                            id="total"
+                            label="Total del ticket"
+                            inputMode="decimal"
+                            value={draft.total}
+                            onChange={(total) => change({ total })}
+                        />
                     </div>
                 )}
             </section>
@@ -680,7 +674,7 @@ export function Review({
             <button
                 id="save"
                 type="submit"
-                className={cards.length ? secondary : primary}
+                className={cards.length || pending ? secondary : primary}
                 onClick={(event) => act(event, () => {})}
             >
                 {confirmed ? 'Guardar de todos modos' : 'Guardar ticket'}

@@ -45,6 +45,8 @@ async function start() {
             V6_SMALL_MODEL.charactersDictionary,
         ] as string[]
         return await loadModel(urls, onBytes, async (files) => {
+            // Ya bajó todo: lo que sigue es arrancar el lector, no descargar.
+            send({ type: 'progress', stage: 'prepare' })
             const [detection, recognition, charactersDictionary] = files
             const service = new PaddleOcrService({
                 model: { detection, recognition, charactersDictionary },

@@ -86,11 +86,21 @@ export async function readTicket(photo: Gray, recognize: Recognize) {
 function crossCheck(chosen: Reading, other: Reading): Reading {
     const reasons = [...chosen.reasons]
     const items = chosen.ticket.items.map((item, index) => {
-        const twin = other.ticket.items.find((o) => o.name === item.name)
-        if (!twin) return item
+        const twins = other.ticket.items.filter((o) => o.name === item.name)
+        if (twins.length === 0) return item
+        // Con homónimos solo el orden dice cuál es cuál, y solo si ambas lecturas vieron igual número.
+        const mine = chosen.ticket.items.filter((o) => o.name === item.name)
+        const twin = twins.length === mine.length ? twins[mine.indexOf(item)] : null
         const differs = (['quantity', 'unitPrice', 'regularPrice', 'total'] as const).flatMap(
-            (field): Reason[] =>
-                twin[field] === item[field] ? [] : [{ kind: 'differs', field, other: twin[field] }],
+            (field): Reason[] => {
+                if (!twin)
+                    return twins.every((t) => t[field] === item[field])
+                        ? []
+                        : [{ kind: 'differs', field }]
+                return twin[field] === item[field]
+                    ? []
+                    : [{ kind: 'differs', field, other: twin[field] }]
+            },
         )
         if (differs.length === 0) return item
         reasons[index] = [...reasons[index], ...differs]
