@@ -253,3 +253,10 @@ describe('etiqueta de cierre contra nombre de producto', () => {
         expect(items.map((i) => i.name)).toEqual(['CREMA'])
     })
 })
+
+describe('nombres ilegibles', () => {
+    it.each(['0142W *VWV*', '8177W', 'XK7 QRT', 'AB12CD'])('marca "%s" para revisar', (name) => {
+        const [milk] = parse(replace(oneLine, 'LECHE ENTERA 1L', name)).items
+        expect(milk).toMatchObject({ total: 51, needsReview: true })
+    })
+})

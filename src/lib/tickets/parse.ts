@@ -154,6 +154,10 @@ const isDescription = (word: string) => {
     return bare.length >= 3 && !UNIT_WORDS.test(bare) && !/^\d+[A-Z]{1,2}\W*$/i.test(word)
 }
 
+/** Al menos una palabra con vocal y sin números: "0142W *VWV*" no le dice nada a nadie. */
+const isReadable = (name: string) =>
+    /(?<![A-Z0-9])(?=[A-Z]*[AEIOU])[A-Z]{3,}(?![A-Z0-9])/.test(plain(name))
+
 const hasDescription = (words: Word[]) => words.some((w) => isDescription(w.text))
 
 function cleanName(words: Word[]) {
@@ -252,7 +256,7 @@ function toCandidate(name: string, row: PriceRow, nameConfidence: number): Candi
         unitPrice <= 0 ||
         quantity <= 0 ||
         nameConfidence < 0.75 ||
-        !/\p{L}{2}/u.test(name) ||
+        !isReadable(name) ||
         used.some((m) => m.word.confidence < 0.85) ||
         (row.offer && (regular === null || regular <= unitPrice)) ||
         // Un precio mayor antes del pagado, sin la palabra OFERTA: puede ser una oferta mal leída.
