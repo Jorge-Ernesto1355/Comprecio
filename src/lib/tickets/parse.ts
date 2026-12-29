@@ -102,10 +102,10 @@ function toWords({ text, confidence, box }: TextBox): Word[] {
 const digitsOnly = (text: string) =>
     text.replace(/[Oo]/g, '0').replace(/(?<=\d)[lI|](?=[\d.,])/g, '1')
 
-/** Importe con dos decimales, con o sin signo de pesos (a veces leído como S). */
+/** Importe con dos decimales, con o sin signo de pesos (a veces leído como S) y letra de IVA. */
 export function parseMoney(text: string): number | null {
     const match = digitsOnly(text).match(
-        /^(-)?[$S§]?\s?(-)?((?:\d{1,3}(?:,\d{3})+|\d+)[.,]\d{2})[$]?(-)?$/,
+        /^(-)?[$S§]?\s?(-)?((?:\d{1,3}(?:,\d{3})+|\d+)[.,]\d{2})[$]?(-)?[ABDEGNT]?$/,
     )
     if (!match) return null
     const value = Number(match[3].replace(/,(?=\d{3})/g, '').replace(',', '.'))
@@ -150,6 +150,11 @@ const isLabel = (text: string, ...labels: RegExp[]) =>
                 [SUBTOTAL, TOTAL, PAYMENT, NOT_ITEM].some((other) => other.test(word)),
         )
     })
+/** "2 X $15.00", "0.455 kg X $39.90/kg" o "2@15.00": cantidad y precio por unidad. */
+const TIMES =
+    /(?<![\d.,A-Z])(\d{1,3}(?:[.,]\d{1,3})?) ?(?:KGS?|PZAS?|PZS?|LTS?)? ?(?:[X×]|@) ?[$S§]? ?(\d{1,6}[.,]\d{2})(?!\d)(?: ?\/ ?(?:KG|PZA?|LT))?/i
+/** Un peso impreso debe terminar siendo la cantidad. */
+const WEIGHT = /(\d{1,3}[.,]\d{3}) ?KG/i
 const UNIT_WORDS = /^(PZ|PZA|PZAS|PIEZA|PAQ|KG|KGS|GR|LT|LTS|ML|CJA|CAJA|BOL|UN|UNI|W|X|OFERTA)$/
 
 const isDescription = (word: string) => {
@@ -170,11 +175,56 @@ function cleanName(words: Word[]) {
         // Cantidad, clave o ruido antes de la descripción.
         .replace(/^(?:(?:\d+(?:[.,]\d+)?|[^\s\d]|[a-z])\s+)+(?=\S{2})/u, '')
         .replace(/^\d{5,}\s*/, '')
+        // Código de barras en cualquier parte.
+        .replace(/(?<![\p{L}\d/])\d{8,}(?![\p{L}\d])/gu, '')
         .replace(/^[A-Z]{1,4}\d{2,}\s*[-–—]\s*/i, '')
         .replace(/^[^\p{L}\d]+/u, '')
         .replace(/\s+/g, ' ')
         .trim()
     return name.slice(0, 80)
+}
+
+const decimal = (text: string) => Number(text.replace(',', '.'))
+
+/** Separa del renglón la "cantidad x precio", si la trae. */
+function takeTimes(row: Row) {
+    const match = row.text.match(TIMES)
+    if (!match) return null
+    const [from, to] = [match.index!, match.index! + match[0].length]
+    let at = 0
+    const words = row.words.filter((word) => {
+        const start = at
+        at += word.text.length + 1
+        return start + word.text.length <= from || start >= to
+    })
+    return {
+        quantity: decimal(match[1]),
+        price: decimal(match[2]),
+        rest: { words, text: words.map((w) => w.text).join(' ') },
+    }
+}
+
+type Times = NonNullable<ReturnType<typeof takeTimes>>
+
+/** Aplica la "cantidad x precio" impresa; si no da el importe, la persona lo revisa. */
+function applyTimes(candidate: Candidate, { quantity, price }: Times) {
+    if (!fitsArithmetic(quantity, price, candidate.item.total)) {
+        candidate.doubtful = true
+        return
+    }
+    Object.assign(candidate.item, { quantity, unitPrice: price })
+    Object.assign(candidate, { checked: true, prices: 2 })
+}
+
+/** Si el descuento deja el importe en cero o menos no se aplica: la suma no cuadrará. */
+function applyDiscount(candidate: Candidate, discount: number) {
+    const { item } = candidate
+    const total = (cents(item.total) + cents(discount)) / 100
+    if (total <= 0) return
+    item.regularPrice ??= item.unitPrice
+    item.unitPrice = Math.round((total / item.quantity) * 100) / 100
+    item.total = total
+    candidate.doubtful = true
 }
 
 interface Candidate {
@@ -192,6 +242,8 @@ interface PriceRow {
     money: { value: number; word: Word }[]
     /** Números sueltos a la izquierda del precio: pueden ser la cantidad. */
     numbers: number[]
+    /** Los que van antes de la descripción: los de "ETAPA 4" o "6 PACK" son del nombre. */
+    leading: number[]
     offer: boolean
 }
 
@@ -218,11 +270,17 @@ function asPriceRow(row: Row, rightEdge: number, width: number): PriceRow | null
     // Cantidad x precio es conmutativo: sin mirar la posición, se podrían invertir.
     const unitAt = prices.length > 1 ? prices[prices.length - 2].word.x : prices[0].word.x
     const firstPrice = row.words.indexOf(prices[0].word)
-    const numbers = row.words
-        .filter((w) => w.x < unitAt && (!priceWords.has(w) || w.x < prices[0].word.x))
-        .map((w) => parseQuantity(w.text.replace(/^[xX]|[xX]$/g, '')))
-        .filter((n): n is number => n !== null && n > 0)
-    return { lead: row.words.slice(0, firstPrice), money: prices, numbers, offer }
+    const quantities = (words: Word[]) =>
+        words
+            .map((w) => parseQuantity(w.text.replace(/^[xX]|[xX]$/g, '')))
+            .filter((n): n is number => n !== null && n > 0)
+    const numbers = quantities(
+        row.words.filter((w) => w.x < unitAt && (!priceWords.has(w) || w.x < prices[0].word.x)),
+    )
+    const leading = quantities(
+        row.words.slice(0, firstDescription < 0 ? firstPrice : firstDescription),
+    )
+    return { lead: row.words.slice(0, firstPrice), money: prices, numbers, leading, offer }
 }
 
 function toCandidate(name: string, row: PriceRow, nameConfidence: number): Candidate {
@@ -248,7 +306,7 @@ function toCandidate(name: string, row: PriceRow, nameConfidence: number): Candi
                 ? Math.round(inferred)
                 : inferred
         } else {
-            const read = row.numbers.at(-1)
+            const read = row.leading.at(-1)
             quantity = read !== undefined && Number.isInteger(read) && read < 100 ? read : 1
         }
     }
@@ -309,11 +367,36 @@ export function parseBoxes(boxes: TextBox[]): Reading {
     const candidates: Candidate[] = []
     let name: { text: string; confidence: number } | null = null
     let end = rows.length
+    /** "Cantidad x precio" en renglón aparte, con el número de productos leídos antes. */
+    const loose: (Times & { at: number })[] = []
     for (let i = headerAt + 1; i < rows.length; i++) {
-        const row = rows[i]
+        let row = rows[i]
+        let times = takeTimes(row)
+        let unclear = false
+        if (times) {
+            const ownAmount = times.rest.words.some((w) => parseMoney(w.text) !== null)
+            // "REFRESCO 2X 25.00" con el precio en la columna del importe: no se sabe qué es.
+            if (!ownAmount && hasDescription(times.rest.words) && asPriceRow(row, rightEdge, width))
+                [times, unclear] = [null, true]
+            else {
+                row = times.rest
+                if (!ownAmount) {
+                    loose.push({ ...times, at: candidates.length })
+                    times = null
+                }
+            }
+        }
         const text = plain(row.text)
         const priceRow = asPriceRow(row, rightEdge, width)
         const isTotal = isLabel(text, SUBTOTAL, TOTAL, PAYMENT)
+        // Un importe negativo es un descuento del producto de arriba.
+        const discount = priceRow?.money.at(-1)!.value ?? 0
+        if (discount < 0 && !isTotal && !SAVINGS.test(text)) {
+            const previous = candidates.at(-1)
+            if (previous) applyDiscount(previous, discount)
+            name = null
+            continue
+        }
         // Sin encabezado, palabras como "TOTAL" antes del primer producto no cierran la lista.
         if (isTotal && candidates.length > 0) {
             end = i
@@ -339,7 +422,7 @@ export function parseBoxes(boxes: TextBox[]): Reading {
                 end = i
                 break
             }
-            if (priceRow.money.length < 2) continue
+            if (priceRow.money.length < 2 && !times) continue
         }
         const description = own
             ? {
@@ -355,8 +438,25 @@ export function parseBoxes(boxes: TextBox[]): Reading {
             if (full.endsWith(` ${last.text}`))
                 candidate.item.name = full.slice(0, -last.text.length - 1)
         }
+        if (times) applyTimes(candidate, times)
+        const weight = `${candidate.item.name} ${row.text}`.match(WEIGHT)
+        if (unclear || (weight && decimal(weight[1]) !== candidate.item.quantity))
+            candidate.doubtful = true
         candidates.push(candidate)
         name = null
+    }
+
+    // El renglón aparte es del producto de arriba o del de abajo: del único donde cuadre.
+    for (const times of loose) {
+        const near = candidates.slice(Math.max(times.at - 1, 0), times.at + 1)
+        const said = (c: Candidate) =>
+            c.item.quantity === times.quantity && c.item.unitPrice === times.price
+        if (near.some((c) => c.checked && said(c))) continue
+        const fits = near.filter(
+            (c) => !c.checked && fitsArithmetic(times.quantity, times.price, c.item.total),
+        )
+        if (fits.length === 1) applyTimes(fits[0], times)
+        else near.forEach((c) => (c.doubtful = true))
     }
 
     const footer = rows.slice(Math.min(end, rows.length))
@@ -379,8 +479,9 @@ export function parseBoxes(boxes: TextBox[]): Reading {
         )
     const unitColumn = candidates.filter((c) => c.prices >= 2).length > candidates.length / 2
     const items = candidates.map((c) => {
-        // Con un solo importe por renglón, la suma del ticket es la única comprobación posible.
-        const trusted = c.checked || (!unitColumn && c.prices === 1)
+        // Con un solo importe por renglón, la suma del ticket es la única comprobación posible,
+        // y no dice nada de cuántas piezas fueron.
+        const trusted = c.checked || (!unitColumn && c.prices === 1 && c.item.quantity === 1)
         // Si la suma no cuadra no se sabe cuál está mal: se revisan todos.
         return { ...c.item, needsReview: c.doubtful || !trusted || !totalMatches || shifted }
     })
