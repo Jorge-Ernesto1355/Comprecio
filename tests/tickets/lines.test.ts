@@ -97,3 +97,25 @@ describe('descuentos, letra de IVA y código de barras', () => {
         expect(parse([line], '26.50').items[0].name).toBe('LECHE LALA 1L')
     })
 })
+
+describe('ajustes de todo el ticket', () => {
+    const body = [row('PAN BIMBO', '45.00'), row('ARROZ VERDE', '30.00')]
+
+    it.each([
+        'REDONDEO',
+        'DESCUENTO EMPLEADO',
+        'CUPON',
+        'MONEDERO',
+        'DESCUENTO GENERAL',
+        'DESC TOTAL',
+    ])('no le resta "%s" al último producto', (label) => {
+        const ticket = parse([...body, row(label, '-5.00')], '70.00')
+        expect(ticket.items.map((i) => i.total)).toEqual([45, 30])
+        expect(ticket.totalMatches).toBe(false)
+    })
+
+    it('tampoco si la etiqueta viene en el renglón de arriba', () => {
+        const ticket = parse([...body, [[100, 'CUPON']], [[1100, '-5.00']]], '70.00')
+        expect(ticket.items.map((i) => i.total)).toEqual([45, 30])
+    })
+})

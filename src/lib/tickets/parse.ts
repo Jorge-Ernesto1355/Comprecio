@@ -156,6 +156,10 @@ const TIMES =
     /(?<![\d.,A-Z])(\d{1,3}(?:[.,]\d{1,3})?) ?(?:KGS?|PZAS?|PZS?|LTS?)? ?(?:[X×]|@) ?[$S§]? ?(\d{1,6}[.,]\d{2})(?!\d)(?: ?\/ ?(?:KG|PZA?|LT))?/i
 /** Un peso impreso debe terminar siendo la cantidad. */
 const WEIGHT = /(\d{1,3}[.,]\d{3}) ?KG/i
+/** La etiqueta sola en su renglón: "TOTAL DE ARTICULOS" o "PAGO EN UNA EXHIBICION" no lo son. */
+const BARE_LABEL = /^(GRAN |SU )?(T[O0]TA[L1I]|PAGO|TARJETA|EFECTIVO|CAMBIO)\W*$/
+/** Ajustes de todo el ticket: no son el descuento de un producto. */
+const TICKET_WIDE = /REDONDEO|EMPLEADO|CUPON|MONEDERO|GENERAL|TOTAL/
 const UNIT_WORDS = /^(PZ|PZA|PZAS|PIEZA|PAQ|KG|KGS|GR|LT|LTS|ML|CJA|CAJA|BOL|UN|UNI|W|X|OFERTA)$/
 
 const isDescription = (word: string) => {
@@ -368,6 +372,8 @@ export function parseBoxes(boxes: TextBox[]): Reading {
     const candidates: Candidate[] = []
     let name: { text: string; confidence: number } | null = null
     let end = rows.length
+    /** Importes de la lista que no quedaron en ningún producto. */
+    let orphan = false
     /** "Cantidad x precio" en renglón aparte, con el número de productos leídos antes. */
     const loose: (Times & { at: number })[] = []
     for (let i = headerAt + 1; i < rows.length; i++) {
@@ -394,7 +400,11 @@ export function parseBoxes(boxes: TextBox[]): Reading {
         const discount = priceRow?.money.at(-1)!.value ?? 0
         if (discount < 0 && !isTotal && !SAVINGS.test(text)) {
             const previous = candidates.at(-1)
-            if (previous) applyDiscount(previous, discount)
+            // La etiqueta del ajuste puede venir en el renglón de arriba.
+            const label = hasDescription(priceRow!.lead)
+                ? text
+                : `${plain(rows[i - 1].text)} ${text}`
+            if (previous && !TICKET_WIDE.test(label)) applyDiscount(previous, discount)
             name = null
             continue
         }
@@ -423,7 +433,10 @@ export function parseBoxes(boxes: TextBox[]): Reading {
                 end = i
                 break
             }
-            if (priceRow.money.length < 2 && !times) continue
+            if (priceRow.money.length < 2 && !times) {
+                orphan ||= candidates.length > 0 && amount > 0
+                continue
+            }
         }
         const description = own
             ? {
@@ -473,10 +486,10 @@ export function parseBoxes(boxes: TextBox[]): Reading {
     // código de barras de un producto. La suma puede cuadrar igual, así que se revisa todo.
     const paid = (row: Row | undefined) => !!row?.words.some((w) => parseMoney(w.text) !== null)
     const shifted =
+        orphan ||
         /\d{8}/.test(footer[0]?.text ?? '') ||
         footer.some(
-            (row, i) =>
-                isLabel(plain(row.text), TOTAL, PAYMENT) && !paid(row) && !paid(footer[i + 1]),
+            (row, i) => BARE_LABEL.test(plain(row.text)) && !paid(row) && !paid(footer[i + 1]),
         )
     const unitColumn = candidates.filter((c) => c.prices >= 2).length > candidates.length / 2
     const items = candidates.map((c) => {

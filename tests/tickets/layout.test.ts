@@ -3,6 +3,14 @@ import { parseBoxes } from '@/src/lib/tickets/parse'
 import { ticketBoxes, type Line } from './boxes'
 
 const NAMES = ['LECHE ALPURA', 'PAN BIMBO', 'ARROZ VERDE', 'ATUN DOLORES', 'FRIJOL NEGRO']
+/** Textos de pie que no deben marcar ningún producto. */
+const NOTES = [
+    ['GRACIAS POR SU COMPRA'],
+    ['TOTAL DE ARTICULOS 3', 'GRACIAS POR SU COMPRA'],
+    ['CAMBIOS Y DEVOLUCIONES CON TICKET'],
+    ['PAGO EN UNA SOLA EXHIBICION'],
+    ['TARJETA DE DEBITO', 'AUTORIZACION 123456'],
+]
 const HEAD = ['SORIANA HIPER', 'TIENDA CENTRO', 'AV JUAREZ CENTRO', 'RFC XXX010101AB1']
 
 /** Tickets al azar, con semilla fija: renglones parejos, de una y dos líneas. */
@@ -37,7 +45,8 @@ function tickets(count: number) {
             [700, label],
             [1100, sum],
         ])
-        const lines = [...head, ...body, ...foot, [[100, 'GRACIAS POR SU COMPRA']] as Line]
+        const notes = NOTES[Math.floor(rnd() * NOTES.length)].map((text): Line => [[100, text]])
+        const lines = [...head, ...body, ...foot, ...notes]
         return { lines, want, slope: (rnd() - 0.5) * 0.2, bend: (rnd() - 0.5) * 40 }
     })
 }
@@ -56,6 +65,17 @@ function silent(
 }
 
 describe('ningún precio en el producto equivocado sin avisar', () => {
+    it('no pide revisar casi nada en un ticket derecho bien leído', () => {
+        const right = tickets(500).flatMap(({ lines, want }) => {
+            const { items } = parseBoxes(ticketBoxes(lines)).ticket
+            const read = JSON.stringify(items.map((i) => [i.name, i.total]))
+            return read === JSON.stringify(want) ? [items] : []
+        })
+        const unflagged = right.filter((items) => items.every((i) => !i.needsReview))
+        expect(right.length).toBeGreaterThanOrEqual(475)
+        expect(unflagged.length / right.length).toBeGreaterThanOrEqual(0.95)
+    })
+
     it('con el ticket derecho', () => {
         expect(silent(({ lines }) => ticketBoxes(lines))).toBe(0)
     })

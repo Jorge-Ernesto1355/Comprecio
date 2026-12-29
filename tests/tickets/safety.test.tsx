@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Review } from '@/app/tickets/escanear/review'
-import { toDraft } from '@/src/lib/tickets/draft'
+import { parseAmount, toDraft } from '@/src/lib/tickets/draft'
 import { findStore, storeKeys } from '@/src/lib/tickets/header'
 import { applyLearning, emptyLearned, learn, UNNAMED } from '@/src/lib/tickets/learning'
 import { loadLearned, loadTickets, saveTicket } from '@/src/lib/tickets/storage'
@@ -30,6 +30,14 @@ const applied = (read: string, known: ReturnType<typeof learned>) =>
 
 beforeEach(() => localStorage.clear())
 afterEach(cleanup)
+
+describe('comas', () => {
+    it('distingue la coma decimal de la de miles', () => {
+        expect(['0,455', '1,234', '1,234.50', '1,234,567', '12,5'].map(parseAmount)).toEqual([
+            0.455, 1234, 1234.5, 1234567, 12.5,
+        ])
+    })
+})
 
 describe('nombres aprendidos', () => {
     it('pide revisar un nombre aplicado solo por parecido', () => {
@@ -108,6 +116,16 @@ describe('revisión sin accidentes', () => {
         const t = ticket(...names)
         return { ...t, items: t.items.map((i) => ({ ...i, needsReview: true })) }
     }
+
+    it('"1,250" en cantidad no se guarda sin confirmar si la cuenta no da', async () => {
+        const { onSaved, user } = setup(ticket('JITOMATE'))
+        const quantity = screen.getByLabelText('Cantidad')
+        await user.clear(quantity)
+        await user.type(quantity, '1,250')
+        await user.click(screen.getByRole('button', { name: 'Guardar ticket' }))
+        expect(onSaved).not.toHaveBeenCalled()
+        expect(screen.getByText('Cantidad por precio no da el importe.')).toBeInTheDocument()
+    })
 
     it('Enter en un campo no guarda; en el botón sí', async () => {
         const { onSaved, user } = setup(ticket('PAN'))
