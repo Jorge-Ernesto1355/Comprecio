@@ -3,6 +3,7 @@ import { env } from 'onnxruntime-web'
 import { PaddleOcrService, V6_SMALL_MODEL } from 'ppu-paddle-ocr/web'
 import type { ScanErrorCode } from './errors'
 import { fromRgba, toRgba, workingSize, type Gray } from './image'
+import { loadModel } from './model'
 import type { Reading, TextBox } from './parse'
 import { isTicket, readTicket } from './read'
 
@@ -15,34 +16,12 @@ const send = (message: WorkerMessage) => self.postMessage(message)
 // El motor se sirve desde la propia página, no desde un CDN ajeno.
 env.wasm.wasmPaths = undefined
 
-const CACHE = 'comprecio-lector-v1'
 const MAX_PIXELS = 80_000_000
 
 class ScanError extends Error {
     constructor(readonly code: ScanErrorCode) {
         super(code)
     }
-}
-
-/** Descarga un archivo del lector y lo conserva en el navegador para las siguientes veces. */
-async function download(url: string, onBytes: (bytes: number) => void) {
-    // Sin caché (modo privado, sin espacio) se sigue funcionando: solo se vuelve a descargar.
-    const cache = await caches.open(CACHE).catch(() => null)
-    const hit = await cache?.match(url).catch(() => undefined)
-    if (hit) return hit.arrayBuffer()
-    const response = await fetch(url)
-    if (!response.ok || !response.body) throw new ScanError('model')
-    const chunks: Uint8Array<ArrayBuffer>[] = []
-    const reader = response.body.getReader()
-    for (;;) {
-        const { done, value } = await reader.read()
-        if (done) break
-        chunks.push(value)
-        onBytes(value.length)
-    }
-    const blob = new Blob(chunks)
-    await cache?.put(url, new Response(blob)).catch(() => undefined)
-    return blob.arrayBuffer()
 }
 
 async function start() {
@@ -61,24 +40,23 @@ async function start() {
         })
     }
     try {
-        const [detection, recognition, charactersDictionary] = await Promise.all(
-            [
-                V6_SMALL_MODEL.detection,
-                V6_SMALL_MODEL.recognition,
-                V6_SMALL_MODEL.charactersDictionary,
-            ].map((url) => download(url as string, onBytes)),
-        )
-        const service = new PaddleOcrService({
-            model: { detection, recognition, charactersDictionary },
-            // wasm da el mismo resultado en todos los teléfonos.
-            session: { executionProviders: ['wasm'] },
+        const urls = [
+            V6_SMALL_MODEL.detection,
+            V6_SMALL_MODEL.recognition,
+            V6_SMALL_MODEL.charactersDictionary,
+        ] as string[]
+        return await loadModel(urls, onBytes, async (files) => {
+            const [detection, recognition, charactersDictionary] = files
+            const service = new PaddleOcrService({
+                model: { detection, recognition, charactersDictionary },
+                // wasm da el mismo resultado en todos los teléfonos.
+                session: { executionProviders: ['wasm'] },
+            })
+            await service.initialize()
+            return service
         })
-        await service.initialize()
-        return service
     } catch (error) {
         console.error(error)
-        // Un archivo a medias no debe quedar guardado.
-        await caches.delete(CACHE).catch(() => undefined)
         throw new ScanError('model')
     }
 }
