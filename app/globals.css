@@ -9,6 +9,8 @@
     --color-primary-soft: #eaf0ff;
     --color-muted: #65738a;
     --color-line: #dce5f3;
+    /* Bordes de campos y botones: 3:1 o más sobre blanco y sobre el fondo. */
+    --color-edge: #6f83b0;
     --color-success: #23814c;
     --color-danger: #b42318;
     --font-sans: var(--font-inter-tight);

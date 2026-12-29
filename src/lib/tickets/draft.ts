@@ -34,21 +34,22 @@ export function parseAmount(text: string): number | null {
 }
 
 const show = (value: number | null) => (value === null ? '' : String(value))
+const showMoney = (value: number | null) => (value === null ? '' : value.toFixed(2))
 
 export function toDraft(read: ParsedTicket, shown: ParsedTicket): Draft {
     return {
         store: shown.store ?? '',
         date: shown.date ?? '',
-        total: show(shown.total),
+        total: showMoney(shown.total),
         items: shown.items.map((item, id) => ({
             id,
             readName: read.items[id]?.name ?? null,
             shownName: item.name,
             name: item.name,
             quantity: show(item.quantity),
-            unitPrice: show(item.unitPrice),
-            regularPrice: show(item.regularPrice),
-            total: show(item.total),
+            unitPrice: showMoney(item.unitPrice),
+            regularPrice: showMoney(item.regularPrice),
+            total: showMoney(item.total),
             needsReview: item.needsReview,
         })),
     }

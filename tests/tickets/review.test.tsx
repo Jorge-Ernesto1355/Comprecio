@@ -103,6 +103,17 @@ describe('revisión', () => {
         expect(onSaved).toHaveBeenCalled()
     })
 
+    it('muestra el dinero con dos decimales y el precio normal solo si se pide', async () => {
+        const { user } = setup()
+        expect(screen.getByLabelText('Importe')).toHaveValue('20.00')
+        expect(screen.getByLabelText('Total del ticket')).toHaveValue('25.00')
+        expect(screen.queryByLabelText('Precio normal')).not.toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: /agregar precio normal/ }))
+        await user.type(screen.getByLabelText('Precio normal'), '21.90')
+        await user.clear(screen.getByLabelText('Precio normal'))
+        expect(screen.getByLabelText('Precio normal')).toBeInTheDocument()
+    })
+
     it('permite agregar un producto y no guarda precios vacíos', async () => {
         const { onSaved, user } = setup()
         await user.click(screen.getByRole('button', { name: 'Agregar producto' }))

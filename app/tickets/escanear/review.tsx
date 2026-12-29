@@ -18,10 +18,10 @@ import { saveTicket, StorageError } from '@/src/lib/tickets/storage'
 export const button =
     'flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 export const primary = `${button} bg-primary text-white hover:bg-primary-deep`
-export const secondary = `${button} border border-line bg-surface text-primary-deep hover:bg-primary-soft`
+export const secondary = `${button} border border-edge bg-surface text-primary-deep hover:bg-primary-soft`
 
 const input =
-    'min-h-11 w-full min-w-0 rounded-lg border border-line bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-primary'
+    'min-h-11 w-full min-w-0 rounded-lg border border-edge bg-surface px-2 text-base focus-visible:outline-2 focus-visible:outline-primary'
 
 const money = (value: number) =>
     value.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })
@@ -65,7 +65,7 @@ function Photo({ file }: { file: File }) {
         [file],
     )
     return (
-        <details className="rounded-xl border border-line bg-surface">
+        <details className="rounded-xl border border-edge bg-surface">
             <summary className="flex min-h-11 cursor-pointer items-center px-3 font-semibold text-primary-deep">
                 Ver la foto del ticket
             </summary>
@@ -104,6 +104,10 @@ export function Review({
     const [draft, setDraft] = useState(initial)
     const [error, setError] = useState('')
     const [confirmed, setConfirmed] = useState(false)
+    // El precio normal solo ocupa espacio si hubo oferta o la persona lo pide.
+    const [offers, setOffers] = useState(
+        () => new Set(initial.items.filter((i) => i.regularPrice).map((i) => i.id)),
+    )
     const heading = useRef<HTMLHeadingElement>(null)
     const nextId = useRef(initial.items.length)
 
@@ -200,7 +204,7 @@ export function Review({
                     <li
                         key={item.id}
                         aria-label={`Producto ${index + 1}${item.needsReview ? ', por revisar' : ''}`}
-                        className={`flex flex-col gap-3 rounded-2xl bg-surface p-3 ${
+                        className={`flex flex-col gap-2 rounded-2xl bg-surface p-3 ${
                             item.needsReview
                                 ? 'border-2 border-dashed border-danger'
                                 : 'border border-line'
@@ -219,33 +223,44 @@ export function Review({
                             maxLength={120}
                             onChange={(name) => changeItem(item.id, { name })}
                         />
-                        <div className="grid grid-cols-2 items-end gap-3">
+                        <div className="grid grid-cols-[3fr_4fr_4fr] items-end gap-2">
                             {(
                                 [
                                     ['quantity', 'Cantidad'],
                                     ['unitPrice', 'Precio pagado'],
-                                    ['regularPrice', 'Precio normal (si hubo oferta)'],
                                     ['total', 'Importe'],
+                                    ['regularPrice', 'Precio normal'],
                                 ] as const
-                            ).map(([key, label]) => (
-                                <Field
-                                    key={key}
-                                    id={`${key}-${item.id}`}
-                                    label={label}
-                                    inputMode="decimal"
-                                    value={item[key]}
-                                    // El aviso solo se quita con "Está correcto".
-                                    onChange={(value) => changeItem(item.id, { [key]: value })}
-                                />
-                            ))}
+                            )
+                                .filter(([key]) => key !== 'regularPrice' || offers.has(item.id))
+                                .map(([key, label]) => (
+                                    <div
+                                        key={key}
+                                        className={key === 'regularPrice' ? 'col-span-2' : ''}
+                                    >
+                                        <Field
+                                            id={`${key}-${item.id}`}
+                                            label={label}
+                                            inputMode="decimal"
+                                            value={item[key]}
+                                            // Recién agregado: se escribe ahí mismo.
+                                            autoFocus={key === 'regularPrice' && !item[key]}
+                                            // El aviso solo se quita con "Está correcto".
+                                            onChange={(value) =>
+                                                changeItem(item.id, { [key]: value })
+                                            }
+                                        />
+                                    </div>
+                                ))}
                         </div>
                         {arithmeticFails(item) && (
-                            <p className="text-sm text-danger">
+                            <p className="flex items-center gap-2 text-sm text-danger">
+                                <TriangleAlert aria-hidden className="size-4 shrink-0" />
                                 Cantidad por precio no da el importe.
                             </p>
                         )}
-                        <div className="flex flex-wrap justify-between gap-2">
-                            {item.needsReview ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                            {item.needsReview && (
                                 <button
                                     type="button"
                                     className={secondary}
@@ -254,19 +269,28 @@ export function Review({
                                     <Check aria-hidden className="size-5" />
                                     Está correcto
                                 </button>
-                            ) : (
-                                <span />
+                            )}
+                            {!offers.has(item.id) && (
+                                <button
+                                    type="button"
+                                    className={secondary}
+                                    aria-label={`Oferta: agregar precio normal del producto ${index + 1}`}
+                                    onClick={() => setOffers(new Set(offers).add(item.id))}
+                                >
+                                    <Plus aria-hidden className="size-5" />
+                                    Oferta
+                                </button>
                             )}
                             <button
                                 type="button"
-                                className={`${button} text-danger`}
+                                className={`${button} ml-auto min-w-11 text-danger`}
                                 aria-label={`Quitar producto ${index + 1}: ${item.name}`}
+                                title="Quitar producto"
                                 onClick={() =>
                                     change({ items: draft.items.filter((i) => i.id !== item.id) })
                                 }
                             >
                                 <Trash2 aria-hidden className="size-5" />
-                                Quitar
                             </button>
                         </div>
                     </li>
