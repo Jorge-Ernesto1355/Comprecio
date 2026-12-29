@@ -1,0 +1,100 @@
+/** Tienda y fecha, a partir de los renglones del encabezado. */
+
+const plain = (text: string) =>
+    text
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toUpperCase()
+
+/** Cadenas comunes en México; las demás se reconocen por el giro ("Abarrotes ...") o se aprenden. */
+const CHAINS: [RegExp, string][] = [
+    [/WAL ?-? ?MART/, 'Walmart'],
+    [/BODEGA ?AURRERA|\bAURRERA\b/, 'Bodega Aurrera'],
+    [/\bSORIANA\b/, 'Soriana'],
+    [/\bCHEDRAUI\b/, 'Chedraui'],
+    [/\b(CASA|SUPER) ?LEY\b|\bLEY EXPRESS\b/, 'Ley'],
+    [/\bOXXO\b/, 'Oxxo'],
+    [/\b7 ?- ?ELEVEN\b/, '7-Eleven'],
+    [/\bLA COMER\b|\bCITY MARKET\b|\bFRESKO\b/, 'La Comer'],
+    [/\bCOSTCO\b/, 'Costco'],
+    [/SAM'?S CLUB/, "Sam's Club"],
+    [/\bCALIMAX\b/, 'Calimax'],
+    [/\bH-?E-?B\b/, 'HEB'],
+    [/\bSMART ?& ?FINAL\b|SMART AND FINAL/, 'Smart & Final'],
+    [/\bMERZA\b/, 'Merza'],
+    [/\bALSUPER\b/, 'Alsuper'],
+    [/\bSUPERAMA\b/, 'Superama'],
+    [/TIENDAS 3B|\bTIENDA 3B\b/, 'Tiendas 3B'],
+]
+
+const TRADES = [
+    'ABARROTERA',
+    'ABARROTES',
+    'SUPERMERCADO',
+    'MINISUPER',
+    'MERCADO',
+    'COMERCIAL',
+    'MAYORISTA',
+    'FARMACIA',
+    'FRUTERIA',
+    'CARNICERIA',
+    'PANADERIA',
+    'MISCELANEA',
+    'TIENDA',
+    'SUPER',
+]
+
+// El régimen fiscal dice "General de Ley Personas Morales": no es la tienda Ley.
+const NOT_STORE = /REGIMEN|PERSONAS|GENERAL DE LEY|CLIENTE|ATENDI|CAJER|GRACIAS|HTTP|WWW|FACTUR/
+
+const titleCase = (text: string) =>
+    text.toLowerCase().replace(/(^|\s)\p{L}/gu, (letter) => letter.toUpperCase())
+
+export function findStore(lines: string[]): string | null {
+    const usable = lines.map(plain).filter((line) => !NOT_STORE.test(line))
+    for (const [pattern, name] of CHAINS) {
+        if (usable.some((line) => pattern.test(line))) return name
+    }
+    for (const line of usable) {
+        const words = line.replace(/[^A-Z0-9Ñ ]/g, ' ').match(/\S+/g) ?? []
+        for (let i = 0; i < words.length; i++) {
+            // La impresora puede cortar el margen: "ROTERA" es el final de "ABARROTERA".
+            const trade = TRADES.find(
+                (t) => t === words[i] || (i === 0 && words[i].length >= 5 && t.endsWith(words[i])),
+            )
+            const rest = words.slice(i + 1, i + 4).filter((w) => w.length > 1 && !/\d/.test(w))
+            if (trade && rest.length > 0) return titleCase([trade, ...rest].join(' '))
+        }
+    }
+    return null
+}
+
+/** Solo RFC de empresa (3 letras) y sucursal: nunca datos de la persona que compra. */
+export function storeKeys(lines: string[], store: string | null) {
+    const keys: string[] = []
+    for (const line of lines.map(plain)) {
+        const rfc = line.match(/(?<![A-Z&Ñ])[A-Z&Ñ]{3}[ -]?\d{6}[ -]?[A-Z0-9]{3}(?![A-Z0-9])/)
+        if (rfc) keys.push(`rfc:${rfc[0].replace(/[ -]/g, '')}`)
+        const branch = line.match(/\bSUC(?:URSA[L1I]|\.)\s*:?\s*(.{3,40})/)
+        if (branch) keys.push(`suc:${branch[1].replace(/[^A-Z0-9]/g, '')}`)
+    }
+    if (store) keys.push(`nombre:${plain(store).replace(/[^A-Z0-9]/g, '')}`)
+    return [...new Set(keys)]
+}
+
+/** Exige día, mes y año completos: si el margen cortó el día, no hay fecha. */
+export function findDate(lines: string[]): string | null {
+    for (const line of lines) {
+        const dmy = line.match(/(?<![\d.:/-])(\d{2})([/-])(\d{2})\2(20\d{2})(?![\d/-])/)
+        const ymd = line.match(/(?<![\d.:/-])(20\d{2})-(\d{2})-(\d{2})(?![\d/-])/)
+        const parts = dmy ? [dmy[4], dmy[3], dmy[1]] : ymd ? [ymd[1], ymd[2], ymd[3]] : null
+        if (parts && isRealDate(parts.join('-'))) return parts.join('-')
+    }
+    return null
+}
+
+export function isRealDate(date: string) {
+    if (!/^20\d{2}-\d{2}-\d{2}$/.test(date)) return false
+    const parsed = new Date(`${date}T00:00:00Z`)
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(date)
+}

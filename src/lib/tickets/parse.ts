@@ -1,0 +1,383 @@
+/**
+ * Convierte las cajas de texto del lector en un ticket. Se guía por columnas, encabezados y
+ * aritmética (cantidad x precio = importe, suma = total), no por una plantilla de cada tienda.
+ */
+import { cents, sumMatches, fitsArithmetic } from './math'
+import { findDate, findStore, storeKeys } from './header'
+import type { ParsedTicket, TicketItem } from './types'
+
+export interface TextBox {
+    text: string
+    confidence: number
+    box: { x: number; y: number; width: number; height: number }
+}
+
+export interface Reading {
+    ticket: ParsedTicket
+    /** Señas de la tienda (RFC de empresa, sucursal, nombre) para aplicar lo aprendido. */
+    storeKeys: string[]
+}
+
+interface Word {
+    text: string
+    confidence: number
+    x: number
+    right: number
+}
+
+export interface Row {
+    words: Word[]
+    text: string
+}
+
+const median = (values: number[]) => values.toSorted((a, b) => a - b)[values.length >> 1] ?? 0
+
+/** Inclinación que mejor alinea las cajas en renglones. */
+function findSlope(boxes: TextBox[], height: number) {
+    let best = 0
+    let bestScore = 0
+    for (let step = -30; step <= 30; step++) {
+        const slope = step * 0.005
+        let score = -Math.abs(slope)
+        for (let i = 0; i < boxes.length; i++) {
+            for (let j = i + 1; j < boxes.length; j++) {
+                const [a, b] = [boxes[i].box, boxes[j].box]
+                const dx = b.x + b.width / 2 - a.x - a.width / 2
+                if (Math.abs(dx) < (a.width + b.width) / 2.5) continue
+                const dy = b.y + b.height / 2 - a.y - a.height / 2 - slope * dx
+                score += Math.max(0, 1 - Math.abs(dy) / (height * 0.4))
+            }
+        }
+        if (score > bestScore) [best, bestScore] = [slope, score]
+    }
+    return best
+}
+
+/** Agrupa las cajas en renglones encadenando vecinas, para aguantar papel curvo. */
+export function toRows(boxes: TextBox[]): Row[] {
+    const usable = boxes.filter((b) => b.text.trim() && b.box.width > 0 && b.box.height > 0)
+    if (usable.length === 0) return []
+    const height = median(usable.map((b) => b.box.height))
+    const slope = findSlope(usable, height)
+    const level = (b: TextBox) =>
+        b.box.y + b.box.height / 2 - slope * (b.box.x + b.box.width / 2)
+
+    const rows: { boxes: TextBox[] }[] = []
+    for (const box of usable.toSorted((a, b) => a.box.x - b.box.x)) {
+        let target: { boxes: TextBox[] } | undefined
+        let gap = height * 0.55
+        for (const row of rows) {
+            const last = row.boxes[row.boxes.length - 1]
+            const overlap = last.box.x + last.box.width - box.box.x
+            if (overlap > Math.min(last.box.width, box.box.width) * 0.5) continue
+            const distance = Math.abs(level(box) - level(last))
+            if (distance < gap) [target, gap] = [row, distance]
+        }
+        if (target) target.boxes.push(box)
+        else rows.push({ boxes: [box] })
+    }
+
+    return rows
+        .toSorted((a, b) => median(a.boxes.map(level)) - median(b.boxes.map(level)))
+        .map(({ boxes: inRow }) => {
+            const words = inRow.flatMap(toWords)
+            return { words, text: words.map((w) => w.text).join(' ') }
+        })
+}
+
+/** Una caja puede traer varias columnas ("39.90 OFERTA 21.90"): se reparte su ancho por letra. */
+function toWords({ text, confidence, box }: TextBox): Word[] {
+    // Los caracteres asiáticos sueltos son ruido del lector.
+    const clean = text.replace(/[^\u0020-\u024f]/g, ' ')
+    const perChar = box.width / Math.max(clean.length, 1)
+    return [...clean.matchAll(/\S+/g)].map((match) => ({
+        text: match[0],
+        confidence,
+        x: box.x + match.index * perChar,
+        right: box.x + (match.index + match[0].length) * perChar,
+    }))
+}
+
+const digitsOnly = (text: string) =>
+    text.replace(/[Oo]/g, '0').replace(/(?<=\d)[lI|](?=[\d.,])/g, '1')
+
+/** Importe con dos decimales, con o sin signo de pesos (a veces leído como S). */
+export function parseMoney(text: string): number | null {
+    const match = digitsOnly(text).match(
+        /^(-)?[$S§]?\s?(-)?((?:\d{1,3}(?:,\d{3})+|\d+)[.,]\d{2})[$]?(-)?$/,
+    )
+    if (!match) return null
+    const value = Number(match[3].replace(/,(?=\d{3})/g, '').replace(',', '.'))
+    return match[1] || match[2] || match[4] ? -value : value
+}
+
+const parseQuantity = (text: string) => {
+    const match = digitsOnly(text).match(/^(\d{1,4}(?:[.,]\d{1,4})?)$/)
+    return match ? Number(match[1].replace(',', '.')) : null
+}
+
+const plain = (text: string) =>
+    text
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toUpperCase()
+
+const HEADER =
+    /\bCANT(IDAD)?\b|DESCRIP|\bIMPORTE\b|P\.? ?UNIT|P\.? ?NETO|\bPRECIO\b.*\bIMPORTE\b|\bARTICULO\b.*\b(PRECIO|TOTAL)\b/
+const TOTAL = /(?<![A-Z])T[O0]TA[L1I](?![A-Z])/
+const SUBTOTAL = /SUB ?-?T[O0]TA/
+const PAYMENT = /TARJETA|EFECTIVO|RECIBIDO|SU PAGO|CAMBIO|\bPAGO\b|VALES|DEBITO|CREDITO/
+const NOT_ITEM = /\bIVA\b|\bIEPS\b|AHORR|PUNTOS|DESCUENTO|CUPON|PROPINA|REDONDEO|SALDO|MONEDERO/
+const TOTAL_EXCLUDED = /ARTIC|\bARTS\b|AHORR|PUNTOS|\bIVA\b|\bIEPS\b|DESCUENTO/
+const UNIT_WORDS = /^(PZ|PZA|PZAS|PIEZA|PAQ|KG|KGS|GR|LT|LTS|ML|CJA|CAJA|BOL|UN|UNI|W|X|OFERTA)$/
+
+const isDescription = (word: string) => {
+    const bare = plain(word).replace(/[^A-Z]/g, '')
+    // Un código como 8177W no es parte de la descripción.
+    return bare.length >= 3 && !UNIT_WORDS.test(bare) && !/^\d+[A-Z]{1,2}\W*$/i.test(word)
+}
+
+const hasDescription = (words: Word[]) => words.some((w) => isDescription(w.text))
+
+function cleanName(words: Word[]) {
+    let name = words.map((w) => w.text).join(' ')
+    name = name
+        // Cantidad, clave o ruido antes de la descripción.
+        .replace(/^(?:(?:\d+(?:[.,]\d+)?|[^\s\d]|[a-z])\s+)+(?=\S{2})/u, '')
+        .replace(/^\d{5,}\s*/, '')
+        .replace(/^[A-Z]{1,4}\d{2,}\s*[-–—]\s*/i, '')
+        .replace(/^[^\p{L}\d]+/u, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+    return name.slice(0, 80)
+}
+
+interface Candidate {
+    item: TicketItem
+    prices: number
+    /** Cantidad x precio coincide con lo leído. */
+    checked: boolean
+    exact: boolean
+    doubtful: boolean
+}
+
+interface PriceRow {
+    /** Palabras antes de la primera columna de precios. */
+    lead: Word[]
+    money: { value: number; word: Word }[]
+    /** Números sueltos que pueden ser la cantidad. */
+    numbers: number[]
+    offer: boolean
+}
+
+function asPriceRow(row: Row, rightEdge: number, width: number): PriceRow | null {
+    const money: PriceRow['money'] = []
+    row.words.forEach((word) => {
+        const value = parseMoney(word.text)
+        if (value !== null) money.push({ value, word })
+    })
+    const last = money.at(-1)
+    // El importe vive en la columna derecha; "2.50 LT" dentro de un nombre no cuenta.
+    if (!last || last.word.right < rightEdge - width * 0.3) return null
+    const after = row.words.slice(row.words.indexOf(last.word) + 1)
+    if (after.some((w) => w.text.length > 2)) return null
+
+    const offer = row.words.some((w) => /OFERT/i.test(w.text))
+    // Una cantidad como "13.54" tiene forma de dinero: a la izquierda de la descripción no es precio.
+    const firstDescription = row.words.findIndex((w) => isDescription(w.text))
+    const prices = money.filter(
+        ({ word }) => firstDescription < 0 || row.words.indexOf(word) > firstDescription,
+    )
+    if (prices.length === 0) return null
+    const priceWords = new Set(prices.map((m) => m.word))
+    const firstPrice = row.words.indexOf(prices[0].word)
+    const numbers = row.words
+        .filter((w) => !priceWords.has(w))
+        .map((w) => parseQuantity(w.text.replace(/^[xX]|[xX]$/g, '')))
+        .filter((n): n is number => n !== null && n > 0)
+    return { lead: row.words.slice(0, firstPrice), money: prices, numbers, offer }
+}
+
+function toCandidate(name: string, row: PriceRow, nameConfidence: number): Candidate {
+    const total = row.money.at(-1)!.value
+    const before = row.money.slice(0, -1)
+    const unit = before.at(-1)?.value ?? null
+    const regular =
+        row.offer && before.length >= 2 ? before[before.length - 2].value : (null as number | null)
+
+    let quantity: number | null = null
+    let checked = false
+    if (unit !== null && unit > 0) {
+        // De derecha a izquierda: la cantidad está más cerca de los precios que el código.
+        const fit = row.numbers.toReversed().find((n) => fitsArithmetic(n, unit, total))
+        if (fit !== undefined) [quantity, checked] = [fit, true]
+        else if (cents(unit) === cents(total)) [quantity, checked] = [1, true]
+    }
+    if (quantity === null) {
+        if (unit !== null && unit > 0) {
+            const inferred = Math.round((total / unit) * 1000) / 1000
+            // Sin cantidad legible solo se acepta una división exacta.
+            checked = fitsArithmetic(Math.round(inferred), unit, total)
+            quantity = checked ? Math.round(inferred) : inferred
+        } else {
+            const read = row.numbers.at(-1)
+            quantity = read !== undefined && Number.isInteger(read) && read < 100 ? read : 1
+        }
+    }
+
+    const unitPrice = unit ?? Math.round((total / quantity) * 100) / 100
+    const used = row.money.slice(-(regular === null ? 2 : 3))
+    const doubtful =
+        total <= 0 ||
+        unitPrice <= 0 ||
+        quantity <= 0 ||
+        nameConfidence < 0.75 ||
+        !/\p{L}{2}/u.test(name) ||
+        used.some((m) => m.word.confidence < 0.85) ||
+        (row.offer && (regular === null || regular <= unitPrice))
+    return {
+        item: {
+            name: name || 'Producto sin nombre',
+            quantity,
+            unitPrice,
+            regularPrice: regular,
+            total,
+            needsReview: false,
+        },
+        prices: row.money.length,
+        checked,
+        exact: checked && Math.abs(quantity * unitPrice - total) < 0.011,
+        doubtful,
+    }
+}
+
+/** Importes impresos junto a una etiqueta; el importe puede quedar en el renglón de al lado. */
+function amountsFor(rows: Row[], matches: (text: string) => boolean) {
+    return rows.flatMap((row, index) => {
+        if (!matches(plain(row.text))) return []
+        const read = (r: Row | undefined) =>
+            (r?.words ?? []).map((w) => parseMoney(w.text)).filter((v): v is number => v !== null)
+        let values = read(row)
+        const next = rows[index + 1]
+        if (values.length === 0 && next && !hasDescription(next.words)) values = read(next)
+        return values.length ? [values.at(-1)!] : []
+    })
+}
+
+export function parseBoxes(boxes: TextBox[]): Reading {
+    const rows = toRows(boxes)
+    const words = rows.flatMap((r) => r.words)
+    const rightEdge = words.map((w) => w.right).toSorted((a, b) => a - b)[
+        Math.floor(words.length * 0.97)
+    ]
+    const leftEdge = words.map((w) => w.x).toSorted((a, b) => a - b)[Math.floor(words.length * 0.03)]
+    const width = rightEdge - leftEdge
+
+    const headerAt = rows.findIndex((r) => HEADER.test(plain(r.text)))
+    const candidates: Candidate[] = []
+    let name: { text: string; confidence: number } | null = null
+    let end = rows.length
+    for (let i = headerAt + 1; i < rows.length; i++) {
+        const row = rows[i]
+        const text = plain(row.text)
+        const priceRow = asPriceRow(row, rightEdge, width)
+        const isTotal = SUBTOTAL.test(text) || TOTAL.test(text) || PAYMENT.test(text)
+        // Sin encabezado, palabras como "TOTAL" antes del primer producto no cierran la lista.
+        if (isTotal && candidates.length > 0) {
+            end = i
+            break
+        }
+        if (isTotal || NOT_ITEM.test(text)) {
+            name = null
+            continue
+        }
+        if (!priceRow) {
+            if (hasDescription(row.words)) {
+                const confidence = Math.min(...row.words.map((w) => w.confidence))
+                name = { text: cleanName(row.words), confidence }
+            }
+            continue
+        }
+        const own = hasDescription(priceRow.lead)
+        if (!own && !name) {
+            // Un importe suelto igual a la suma es el total con la etiqueta ilegible.
+            const amount = priceRow.money.at(-1)!.value
+            const sum = candidates.reduce((s, c) => s + c.item.total, 0)
+            if (candidates.length > 0 && Math.abs(amount - sum) < 0.02) {
+                end = i
+                break
+            }
+            if (priceRow.money.length < 2) continue
+        }
+        const description = own
+            ? {
+                  text: cleanName(priceRow.lead),
+                  confidence: Math.min(...priceRow.lead.map((w) => w.confidence)),
+              }
+            : (name ?? { text: '', confidence: 0 })
+        candidates.push(toCandidate(description.text, priceRow, description.confidence))
+        name = null
+    }
+
+    const footer = rows.slice(Math.min(end, rows.length))
+    const total = chooseTotal(
+        footer,
+        candidates.reduce((sum, c) => sum + c.item.total, 0),
+    )
+    const totalMatches = sumMatches(
+        candidates.map((c) => c.item),
+        total,
+    )
+    const unitColumn = candidates.filter((c) => c.prices >= 2).length > candidates.length / 2
+    const items = candidates.map((c) => {
+        // Con un solo importe por renglón, la suma del ticket es la única comprobación posible.
+        const trusted = c.checked || (!unitColumn && c.prices === 1)
+        // Si la suma no cuadra no se sabe cuál está mal: se revisan todos.
+        return { ...c.item, needsReview: c.doubtful || !trusted || !totalMatches }
+    })
+
+    const headerRows = rows.slice(0, headerAt >= 0 ? headerAt : Math.min(rows.length, 15))
+    const store = findStore(headerRows.map((r) => r.text))
+    return {
+        ticket: {
+            store,
+            date: findDate(rows.map((r) => r.text)),
+            items,
+            total,
+            totalMatches,
+        },
+        storeKeys: storeKeys(
+            headerRows.map((r) => r.text),
+            store,
+        ),
+    }
+}
+
+/**
+ * El total impreso manda. Solo se prefiere otro importe impreso (pago, subtotal más impuestos)
+ * cuando difiere por centavos y coincide con la suma: es un dígito mal leído en el total.
+ */
+function chooseTotal(footer: Row[], sum: number) {
+    const totals = amountsFor(
+        footer,
+        (t) => TOTAL.test(t) && !SUBTOTAL.test(t) && !TOTAL_EXCLUDED.test(t),
+    )
+    const paid = amountsFor(footer, (t) => /TARJETA|EFECTIVO|SU PAGO|\bPAGO\b|DEBITO/.test(t))
+    const [received] = amountsFor(footer, (t) => /RECIBIDO|EFECTIVO|SU PAGO/.test(t))
+    const [change] = amountsFor(footer, (t) => /CAMBIO/.test(t))
+    if (received !== undefined && change !== undefined) paid.push(received - change)
+
+    const printed = totals[0] ?? null
+    if (printed === null) {
+        // En papel curvo el importe cae un renglón abajo de su etiqueta; vale solo si cuadra.
+        const label = footer.findIndex((r) => TOTAL.test(plain(r.text)))
+        const below = label < 0 ? [] : (footer[label + 1]?.words ?? [])
+        if (below.some((w) => cents(parseMoney(w.text) ?? -1) === cents(sum))) paid.push(sum)
+    }
+    const matching = [...totals, ...paid].find(
+        (v) =>
+            Math.abs(v - sum) < 0.005 && (printed === null || Math.abs(v - printed) <= 0.051),
+    )
+    const chosen = matching ?? printed
+    return chosen === null ? null : cents(chosen) / 100
+}
