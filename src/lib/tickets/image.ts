@@ -17,7 +17,11 @@ export function workingSize(width: number, height: number) {
     }
 }
 
-export function fromRgba(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number): Gray {
+export function fromRgba(
+    rgba: Uint8Array | Uint8ClampedArray,
+    width: number,
+    height: number,
+): Gray {
     const data = new Uint8Array(width * height)
     for (let i = 0; i < data.length; i++) {
         const at = i * 4

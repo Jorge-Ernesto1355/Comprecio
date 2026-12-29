@@ -104,3 +104,13 @@ describe('almacenamiento', () => {
         expect(() => saveTicket(data, correction)).toThrow(/No hay espacio/)
     })
 })
+
+describe('sucursales', () => {
+    it('el nombre de una sucursal no se extiende a las demás', () => {
+        const learned = learn(emptyLearned(), {
+            ...correction,
+            keys: ['suc:CENTRO', 'rfc:XXX010101AB1'],
+        })
+        expect(learned.stores).toEqual({ 'suc:CENTRO': 'Tienda Don Pepe' })
+    })
+})

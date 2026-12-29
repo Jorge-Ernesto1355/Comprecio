@@ -140,3 +140,33 @@ describe('encabezado e importes', () => {
         expect(['48.255', '1/40gr', '12'].map(parseMoney)).toEqual([null, null, null])
     })
 })
+
+describe('productos que se llaman como una etiqueta', () => {
+    it('no corta la lista en un producto con la palabra TOTAL', () => {
+        const ticket = parse([
+            [[100, 'CANTIDAD PRECIO IMPORTE']],
+            [
+                [100, '1 PAN DE CAJA'],
+                [1100, '40.00'],
+            ],
+            [
+                [100, '1 PASTA COLGATE TOTAL'],
+                [1100, '35.00'],
+            ],
+            [
+                [100, '1 CREMA'],
+                [1100, '20.00'],
+            ],
+            [
+                [700, 'TOTAL'],
+                [1100, '95.00'],
+            ],
+        ])
+        expect(ticket.items.map((i) => i.name)).toEqual([
+            'PAN DE CAJA',
+            'PASTA COLGATE TOTAL',
+            'CREMA',
+        ])
+        expect(ticket.totalMatches).toBe(true)
+    })
+})

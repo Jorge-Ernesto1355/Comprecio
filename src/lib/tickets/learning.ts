@@ -64,7 +64,11 @@ function findName(read: string, names: Record<string, string>) {
     return matches.size === 1 ? [...matches][0] : null
 }
 
-export function applyLearning(ticket: ParsedTicket, keys: string[], learned: Learned): ParsedTicket {
+export function applyLearning(
+    ticket: ParsedTicket,
+    keys: string[],
+    learned: Learned,
+): ParsedTicket {
     const storeKey = knownKeys(keys, learned.stores)[0]
     const names = Object.assign(
         {},
@@ -92,8 +96,11 @@ export interface Correction {
 
 export function learn(learned: Learned, { keys, readStore, store, names }: Correction): Learned {
     const next: Learned = { stores: { ...learned.stores }, names: { ...learned.names } }
+    // Con sucursal, el nombre no se extiende a las demás tiendas de la misma empresa.
+    const branches = keys.filter((key) => key.startsWith('suc:'))
+    const storeTargets = branches.length ? branches : keys
     for (const key of keys) {
-        if (store && (store !== readStore || Object.hasOwn(next.stores, key)))
+        if (store && storeTargets.includes(key) && (store !== readStore || next.stores[key]))
             next.stores[key] = store
         const known = { ...next.names[key] }
         for (const { read, final } of names) {

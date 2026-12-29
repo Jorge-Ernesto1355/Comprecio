@@ -8,6 +8,7 @@ const MAX_BYTES = 30_000_000
 const SILENCE_MS = 120_000
 
 let worker: Worker | null = null
+let timer: ReturnType<typeof setTimeout> | undefined
 
 export function checkFile(file: File): ScanErrorCode | null {
     const image = file.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)
@@ -16,6 +17,8 @@ export function checkFile(file: File): ScanErrorCode | null {
 }
 
 export function cancelScan() {
+    // Sin esto, el reloj de una lectura cancelada mataría la siguiente.
+    clearTimeout(timer)
     worker?.terminate()
     worker = null
 }
@@ -27,9 +30,7 @@ export function scanPhoto(
     return new Promise((resolve, reject) => {
         const invalid = checkFile(file)
         if (invalid) return reject(new Error(SCAN_ERRORS[invalid]))
-        let timer: ReturnType<typeof setTimeout>
         const fail = (code: ScanErrorCode) => {
-            clearTimeout(timer)
             cancelScan()
             reject(new Error(SCAN_ERRORS[code]))
         }

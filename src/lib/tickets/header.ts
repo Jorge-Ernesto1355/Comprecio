@@ -83,7 +83,10 @@ export function storeKeys(lines: string[], store: string | null) {
         if (branch) keys.push(`suc:${branch[1].replace(/[^A-Z0-9]/g, '')}`)
     }
     if (store) keys.push(`nombre:${plain(store).replace(/[^A-Z0-9]/g, '')}`)
-    return [...new Set(keys)]
+    // La sucursal es la seña más precisa y va primero.
+    return [...new Set(keys)].sort(
+        (a, b) => Number(b.startsWith('suc:')) - Number(a.startsWith('suc:')),
+    )
 }
 
 /** Exige día, mes y año completos: si el margen cortó el día, no hay fecha. */

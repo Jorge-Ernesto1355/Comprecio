@@ -59,8 +59,7 @@ export function toRows(boxes: TextBox[]): Row[] {
     if (usable.length === 0) return []
     const height = median(usable.map((b) => b.box.height))
     const slope = findSlope(usable, height)
-    const level = (b: TextBox) =>
-        b.box.y + b.box.height / 2 - slope * (b.box.x + b.box.width / 2)
+    const level = (b: TextBox) => b.box.y + b.box.height / 2 - slope * (b.box.x + b.box.width / 2)
 
     const rows: { boxes: TextBox[] }[] = []
     for (const box of usable.toSorted((a, b) => a.box.x - b.box.x)) {
@@ -129,6 +128,12 @@ const SUBTOTAL = /SUB ?-?T[O0]TA/
 const PAYMENT = /TARJETA|EFECTIVO|RECIBIDO|SU PAGO|CAMBIO|\bPAGO\b|VALES|DEBITO|CREDITO/
 const NOT_ITEM = /\bIVA\b|\bIEPS\b|AHORR|PUNTOS|DESCUENTO|CUPON|PROPINA|REDONDEO|SALDO|MONEDERO/
 const TOTAL_EXCLUDED = /ARTIC|\bARTS\b|AHORR|PUNTOS|\bIVA\b|\bIEPS\b|DESCUENTO/
+/** La etiqueta va al principio: "PASTA COLGATE TOTAL" es un producto, no el total. */
+const isLabel = (text: string, ...labels: RegExp[]) =>
+    labels.some((label) => {
+        const at = text.search(label)
+        return at >= 0 && at <= 10
+    })
 const UNIT_WORDS = /^(PZ|PZA|PZAS|PIEZA|PAQ|KG|KGS|GR|LT|LTS|ML|CJA|CAJA|BOL|UN|UNI|W|X|OFERTA)$/
 
 const isDescription = (word: string) => {
@@ -275,7 +280,9 @@ export function parseBoxes(boxes: TextBox[]): Reading {
     const rightEdge = words.map((w) => w.right).toSorted((a, b) => a - b)[
         Math.floor(words.length * 0.97)
     ]
-    const leftEdge = words.map((w) => w.x).toSorted((a, b) => a - b)[Math.floor(words.length * 0.03)]
+    const leftEdge = words.map((w) => w.x).toSorted((a, b) => a - b)[
+        Math.floor(words.length * 0.03)
+    ]
     const width = rightEdge - leftEdge
 
     const headerAt = rows.findIndex((r) => HEADER.test(plain(r.text)))
@@ -286,13 +293,13 @@ export function parseBoxes(boxes: TextBox[]): Reading {
         const row = rows[i]
         const text = plain(row.text)
         const priceRow = asPriceRow(row, rightEdge, width)
-        const isTotal = SUBTOTAL.test(text) || TOTAL.test(text) || PAYMENT.test(text)
+        const isTotal = isLabel(text, SUBTOTAL, TOTAL, PAYMENT)
         // Sin encabezado, palabras como "TOTAL" antes del primer producto no cierran la lista.
         if (isTotal && candidates.length > 0) {
             end = i
             break
         }
-        if (isTotal || NOT_ITEM.test(text)) {
+        if (isTotal || isLabel(text, NOT_ITEM)) {
             name = null
             continue
         }
@@ -380,8 +387,7 @@ function chooseTotal(footer: Row[], sum: number) {
         if (below.some((w) => cents(parseMoney(w.text) ?? -1) === cents(sum))) paid.push(sum)
     }
     const matching = [...totals, ...paid].find(
-        (v) =>
-            Math.abs(v - sum) < 0.005 && (printed === null || Math.abs(v - printed) <= 0.051),
+        (v) => Math.abs(v - sum) < 0.005 && (printed === null || Math.abs(v - printed) <= 0.051),
     )
     const chosen = matching ?? printed
     return chosen === null ? null : cents(chosen) / 100

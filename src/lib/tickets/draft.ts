@@ -26,7 +26,10 @@ export interface Draft {
 
 export function parseAmount(text: string): number | null {
     // La coma seguida de tres dígitos separa miles; en otro caso es el punto decimal.
-    const clean = text.replace(/[$\s]/g, '').replace(/,(?=\d{3}(\D|$))/g, '').replace(',', '.')
+    const clean = text
+        .replace(/[$\s]/g, '')
+        .replace(/,(?=\d{3}(\D|$))/g, '')
+        .replace(',', '.')
     return /^(\d+\.?\d*|\.\d+)$/.test(clean) ? Number(clean) : null
 }
 

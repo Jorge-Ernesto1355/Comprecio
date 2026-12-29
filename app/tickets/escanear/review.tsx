@@ -163,7 +163,9 @@ export function Review({
                         key={item.id}
                         aria-label={`Producto ${index + 1}${item.needsReview ? ', por revisar' : ''}`}
                         className={`flex flex-col gap-3 rounded-2xl bg-surface p-3 ${
-                            item.needsReview ? 'border-2 border-dashed border-danger' : 'border border-line'
+                            item.needsReview
+                                ? 'border-2 border-dashed border-danger'
+                                : 'border border-line'
                         }`}
                     >
                         {item.needsReview && (
