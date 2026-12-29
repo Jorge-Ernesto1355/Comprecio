@@ -11,7 +11,13 @@ import { primary, Review, secondary } from './review'
 type State =
     | { step: 'start'; error?: string; saved?: boolean }
     | { step: 'reading'; label: string; percent: number | null }
-    | { step: 'review'; draft: Draft; readStore: string | null; storeKeys: string[] }
+    | {
+          step: 'review'
+          draft: Draft
+          photo: File
+          readStore: string | null
+          storeKeys: string[]
+      }
 
 export function Scanner() {
     const [state, setState] = useState<State>({ step: 'start' })
@@ -33,6 +39,7 @@ export function Scanner() {
             setState({
                 step: 'review',
                 draft: toDraft(ticket, known),
+                photo: file,
                 readStore: ticket.store,
                 storeKeys,
             })
@@ -51,6 +58,7 @@ export function Scanner() {
         return (
             <Review
                 initial={state.draft}
+                photo={state.photo}
                 readStore={state.readStore}
                 storeKeys={state.storeKeys}
                 onSaved={() => setState({ step: 'start', saved: true })}

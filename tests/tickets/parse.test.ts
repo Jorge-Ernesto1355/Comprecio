@@ -92,6 +92,14 @@ describe('intérprete de tickets', () => {
         expect(ticket.items[1]).toMatchObject({ regularPrice: null, needsReview: true })
     })
 
+    it('marca la oferta si el ahorro impreso no cuadra o no se lee', () => {
+        for (const printed of ['9.50', '4.S~']) {
+            const [milk, tomato] = parse(replace(oneLine, '4.50', printed)).items
+            expect(milk.needsReview).toBe(false)
+            expect(tomato.needsReview).toBe(true)
+        }
+    })
+
     it('corrige un centavo del total solo si otro importe impreso cuadra', () => {
         const lines: Line[] = [
             ...replace(oneLine.slice(0, 6), '64.65', '64.64'),

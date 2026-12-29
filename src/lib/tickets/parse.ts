@@ -356,6 +356,15 @@ export function parseBoxes(boxes: TextBox[]): Reading {
         return { ...c.item, needsReview: c.doubtful || !trusted || !totalMatches }
     })
 
+    // El precio normal no entra en la suma: solo el ahorro impreso lo puede comprobar.
+    const offers = items.filter((i) => i.regularPrice !== null)
+    const saved = offers.reduce((s, i) => s + (i.regularPrice! - i.unitPrice) * i.quantity, 0)
+    const savingsMatch = amountsFor(rows, (t) => /AH[O0]RR/.test(t)).some(
+        // Cada renglón puede redondear un centavo.
+        (v) => Math.abs(Math.abs(v) - saved) <= offers.length * 0.01 + 0.001,
+    )
+    if (!savingsMatch) offers.forEach((i) => (i.needsReview = true))
+
     const headerRows = rows.slice(0, headerAt >= 0 ? headerAt : Math.min(rows.length, 15))
     const store = findStore(headerRows.map((r) => r.text))
     return {

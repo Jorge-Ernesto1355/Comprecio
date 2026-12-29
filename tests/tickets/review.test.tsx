@@ -53,6 +53,25 @@ describe('revisión', () => {
         expect(loadTickets()[0].items[0].needsReview).toBe(true)
     })
 
+    it('muestra la foto y libera su URL al salir', () => {
+        URL.createObjectURL = vi.fn(() => 'blob:foto')
+        URL.revokeObjectURL = vi.fn()
+        const view = render(
+            <Review
+                initial={toDraft(ticket, ticket)}
+                photo={new File(['x'], 'foto.jpg', { type: 'image/jpeg' })}
+                readStore={null}
+                storeKeys={[]}
+                onSaved={() => {}}
+                onDiscard={() => {}}
+            />,
+        )
+        expect(screen.getByAltText('Foto de tu ticket')).toHaveAttribute('src', 'blob:foto')
+        view.unmount()
+        expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:foto')
+        expect(localStorage.length).toBe(0)
+    })
+
     it('permite agregar un producto y no guarda precios vacíos', async () => {
         const { onSaved, user } = setup()
         await user.click(screen.getByRole('button', { name: 'Agregar producto' }))

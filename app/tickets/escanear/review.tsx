@@ -1,7 +1,7 @@
 'use client'
 
 import { Check, Plus, Trash2, TriangleAlert } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
     arithmeticFails,
     draftMatches,
@@ -52,14 +52,50 @@ function Field({
     )
 }
 
+/** La foto se muestra desde el teléfono; su URL local se libera al salir de la revisión. */
+function Photo({ file }: { file: File }) {
+    const [big, setBig] = useState(false)
+    const show = useCallback(
+        (img: HTMLImageElement | null) => {
+            if (!img) return
+            const url = URL.createObjectURL(file)
+            img.src = url
+            return () => URL.revokeObjectURL(url)
+        },
+        [file],
+    )
+    return (
+        <details className="rounded-xl border border-line bg-surface">
+            <summary className="flex min-h-11 cursor-pointer items-center px-3 font-semibold text-primary-deep">
+                Ver la foto del ticket
+            </summary>
+            <div className="flex flex-col gap-2 p-2">
+                <button type="button" className={secondary} onClick={() => setBig(!big)}>
+                    {big ? 'Reducir foto' : 'Ampliar foto'}
+                </button>
+                <div tabIndex={0} className="max-h-[60vh] overflow-auto">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                        ref={show}
+                        alt="Foto de tu ticket"
+                        className={big ? 'w-[250%] max-w-none' : 'w-full'}
+                    />
+                </div>
+            </div>
+        </details>
+    )
+}
+
 export function Review({
     initial,
+    photo,
     readStore,
     storeKeys,
     onSaved,
     onDiscard,
 }: {
     initial: Draft
+    photo?: File
     readStore: string | null
     storeKeys: string[]
     onSaved: () => void
@@ -140,6 +176,7 @@ export function Review({
                     Compáralos con tu ticket.
                 </p>
             )}
+            {photo && <Photo file={photo} />}
 
             <Field
                 id="store"
