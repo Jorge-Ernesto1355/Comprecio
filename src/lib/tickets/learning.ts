@@ -4,6 +4,9 @@
  */
 import type { ParsedTicket } from './types'
 
+/** Nombre de relleno: no es un producto que se pueda aprender. */
+export const UNNAMED = 'Producto sin nombre'
+
 export interface Learned {
     /** seña de la tienda -> nombre corregido */
     stores: Record<string, string>
@@ -50,18 +53,24 @@ function knownKeys(keys: string[], saved: Record<string, unknown>) {
     })
 }
 
+/** El nombre aprendido para lo leído; exact es false si solo se le parece. */
 function findName(read: string, names: Record<string, string>) {
+    if (read === UNNAMED) return null
     const wanted = simplify(read)
-    if (Object.hasOwn(names, wanted)) return names[wanted]
+    if (Object.hasOwn(names, wanted)) return { name: names[wanted], exact: true }
     // Parecido y con los mismos números: "1/40gr" y "1/90gr" son productos distintos.
     const digits = wanted.replace(/\D/g, '')
-    const close = Object.keys(names).filter(
-        (other) =>
-            other.replace(/\D/g, '') === digits &&
-            1 - distance(wanted, other) / Math.max(wanted.length, other.length, 1) >= 0.88,
-    )
-    const matches = new Set(close.map((other) => names[other]))
-    return matches.size === 1 ? [...matches][0] : null
+    const close = Object.keys(names)
+        .filter((other) => other.replace(/\D/g, '') === digits)
+        .map((other) => ({
+            name: names[other],
+            score: 1 - distance(wanted, other) / Math.max(wanted.length, other.length, 1),
+        }))
+        .filter(({ score }) => score >= 0.88)
+    const best = Math.max(...close.map((c) => c.score))
+    const matches = new Set(close.filter((c) => c.score === best).map((c) => c.name))
+    // Dos nombres igual de cerca: no se adivina.
+    return matches.size === 1 ? { name: [...matches][0], exact: false } : null
 }
 
 export function applyLearning(
@@ -79,10 +88,13 @@ export function applyLearning(
     return {
         ...ticket,
         store: storeKey ? learned.stores[storeKey] : ticket.store,
-        items: ticket.items.map((item) => ({
-            ...item,
-            name: findName(item.name, names) ?? item.name,
-        })),
+        items: ticket.items.map((item) => {
+            const found = findName(item.name, names)
+            if (!found) return item
+            // Un parecido puede ser otro producto: la persona lo confirma.
+            const needsReview = item.needsReview || !found.exact
+            return { ...item, name: found.name, needsReview }
+        }),
     }
 }
 
@@ -105,7 +117,7 @@ export function learn(learned: Learned, { keys, readStore, store, names }: Corre
         const known = { ...next.names[key] }
         for (const { read, final } of names) {
             const wanted = simplify(read)
-            if (!wanted || !final.trim()) continue
+            if (!wanted || read === UNNAMED || !final.trim()) continue
             delete known[wanted]
             if (final.trim() !== read) known[wanted] = final.trim()
         }

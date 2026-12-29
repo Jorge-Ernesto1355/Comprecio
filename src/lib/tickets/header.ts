@@ -75,18 +75,27 @@ export function findStore(lines: string[]): string | null {
 
 /** Solo RFC de empresa (3 letras) y sucursal: nunca datos de la persona que compra. */
 export function storeKeys(lines: string[], store: string | null) {
-    const keys: string[] = []
+    const rfcs: string[] = []
+    const branches: string[] = []
     for (const line of lines.map(plain)) {
         const rfc = line.match(/(?<![A-Z&Ñ])[A-Z&Ñ]{3}[ -]?\d{6}[ -]?[A-Z0-9]{3}(?![A-Z0-9])/)
-        if (rfc) keys.push(`rfc:${rfc[0].replace(/[ -]/g, '')}`)
+        if (rfc) rfcs.push(rfc[0].replace(/[ -]/g, ''))
         const branch = line.match(/\bSUC(?:URSA[L1I]|\.)\s*:?\s*(.{3,40})/)
-        if (branch) keys.push(`suc:${branch[1].replace(/[^A-Z0-9]/g, '')}`)
+        if (branch) branches.push(branch[1].replace(/[^A-Z0-9]/g, ''))
     }
-    if (store) keys.push(`nombre:${plain(store).replace(/[^A-Z0-9]/g, '')}`)
-    // La sucursal es la seña más precisa y va primero.
-    return [...new Set(keys)].sort(
-        (a, b) => Number(b.startsWith('suc:')) - Number(a.startsWith('suc:')),
-    )
+    const name = store ? plain(store).replace(/[^A-Z0-9]/g, '') : null
+    // "Sucursal Centro" la tienen muchas cadenas: va con la tienda o el RFC. Sola solo sirve
+    // cuando el ticket no trae ninguno de los dos.
+    const owners = [...(name ? [name] : []), ...rfcs]
+    const keys = [
+        // La sucursal es la seña más precisa y va primero.
+        ...branches.flatMap((branch) =>
+            owners.length ? owners.map((owner) => `suc:${owner}:${branch}`) : [`suc:${branch}`],
+        ),
+        ...rfcs.map((rfc) => `rfc:${rfc}`),
+        ...(name ? [`nombre:${name}`] : []),
+    ]
+    return [...new Set(keys)]
 }
 
 /** Exige día, mes y año completos: si el margen cortó el día, no hay fecha. */

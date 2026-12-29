@@ -4,6 +4,7 @@
  */
 import { cents, sumMatches, fitsArithmetic } from './math'
 import { findDate, findStore, storeKeys } from './header'
+import { UNNAMED } from './learning'
 import type { ParsedTicket, TicketItem } from './types'
 
 export interface TextBox {
@@ -325,7 +326,7 @@ function toCandidate(name: string, row: PriceRow, nameConfidence: number): Candi
         (!row.offer && before.length >= 2 && before[before.length - 2].value > unitPrice)
     return {
         item: {
-            name: name || 'Producto sin nombre',
+            name: name || UNNAMED,
             quantity,
             unitPrice,
             regularPrice: regular,

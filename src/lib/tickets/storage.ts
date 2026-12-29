@@ -6,7 +6,6 @@ import { z } from 'zod'
 import { emptyLearned, learn, type Correction, type Learned } from './learning'
 
 const KEY = 'comprecio:tickets:v1'
-const MAX_TICKETS = 200
 
 const amount = z.number().finite().nonnegative()
 const itemSchema = z.object({
@@ -35,6 +34,12 @@ const dataSchema = z.object({
     names: z.record(z.string(), z.record(z.string(), z.string())).catch({}),
 })
 
+const intactSchema = z.object({
+    tickets: z.array(ticketSchema),
+    stores: z.record(z.string(), z.string()),
+    names: z.record(z.string(), z.record(z.string(), z.string())),
+})
+
 export class StorageError extends Error {}
 
 const FULL =
@@ -52,12 +57,14 @@ function read(): { tickets: SavedTicket[]; learned: Learned; damaged: string | n
     }
     if (raw === null) return empty
     try {
-        const data = dataSchema.parse(JSON.parse(raw))
+        const json: unknown = JSON.parse(raw)
+        const data = dataSchema.parse(json)
         const tickets = data.tickets.flatMap((t) => {
             const parsed = ticketSchema.safeParse(t)
             return parsed.success ? [parsed.data] : []
         })
-        const damaged = tickets.length < data.tickets.length ? raw : null
+        // Si algo se va a descartar, al guardar se respalda el original.
+        const damaged = intactSchema.safeParse(json).success ? null : raw
         return { tickets, learned: { stores: data.stores, names: data.names }, damaged }
     } catch {
         return { ...empty, damaged: raw }
@@ -78,21 +85,10 @@ export function saveTicket(
         savedAt: new Date().toISOString(),
     })
     const { stores, names } = learn(learned, correction)
-    // Copia de lo que no se pudo leer, por si se puede rescatar; si no cabe, se sigue.
-    if (damaged) {
-        try {
-            localStorage.setItem(`${KEY}:danado`, damaged)
-        } catch {}
-    }
     try {
-        localStorage.setItem(
-            KEY,
-            JSON.stringify({
-                tickets: [...tickets, saved].slice(-MAX_TICKETS),
-                stores,
-                names,
-            }),
-        )
+        // Primero la copia de lo que no se pudo leer: si no cabe, no se pisa el original.
+        if (damaged) localStorage.setItem(`${KEY}:danado`, damaged)
+        localStorage.setItem(KEY, JSON.stringify({ tickets: [...tickets, saved], stores, names }))
     } catch (error) {
         const full = error instanceof DOMException && /quota/i.test(error.name)
         throw new StorageError(full ? FULL : BLOCKED)

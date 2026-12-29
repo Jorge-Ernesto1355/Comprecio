@@ -86,6 +86,8 @@ function Photo({ file }: { file: File }) {
     )
 }
 
+const focus = (id: string) => document.getElementById(id)?.focus()
+
 export function Review({
     initial,
     photo,
@@ -108,6 +110,7 @@ export function Review({
     const [offers, setOffers] = useState(
         () => new Set(initial.items.filter((i) => i.regularPrice).map((i) => i.id)),
     )
+    const [discarding, setDiscarding] = useState(false)
     const heading = useRef<HTMLHeadingElement>(null)
     const nextId = useRef(initial.items.length)
 
@@ -130,7 +133,7 @@ export function Review({
         const problem = findProblem(draft)
         if (problem) {
             setError(problem.message)
-            document.getElementById(problem.field)?.focus()
+            focus(problem.field)
             return
         }
         // Guardar datos dudosos pide una segunda confirmación.
@@ -148,8 +151,11 @@ export function Review({
                 keys: storeKeys,
                 readStore,
                 store: result.store,
+                // Un nombre sin confirmar ni corregir no se aprende.
                 names: draft.items.flatMap((i) =>
-                    i.readName === null ? [] : [{ read: i.readName, final: i.name }],
+                    i.readName === null || (i.needsReview && i.name === i.shownName)
+                        ? []
+                        : [{ read: i.readName, final: i.name }],
                 ),
             })
             onSaved()
@@ -164,7 +170,16 @@ export function Review({
     }
 
     return (
-        <form onSubmit={save} noValidate className="flex flex-col gap-5">
+        <form
+            onSubmit={save}
+            onKeyDown={(event) => {
+                // Enter en un campo no guarda a medias, y dejarlo apretado no confirma solo.
+                const typing = event.target instanceof HTMLInputElement
+                if (event.key === 'Enter' && (typing || event.repeat)) event.preventDefault()
+            }}
+            noValidate
+            className="flex flex-col gap-5"
+        >
             <h2
                 ref={heading}
                 tabIndex={-1}
@@ -203,8 +218,10 @@ export function Review({
                 {draft.items.map((item, index) => (
                     <li
                         key={item.id}
+                        id={`item-${item.id}`}
+                        tabIndex={-1}
                         aria-label={`Producto ${index + 1}${item.needsReview ? ', por revisar' : ''}`}
-                        className={`flex flex-col gap-2 rounded-2xl bg-surface p-3 ${
+                        className={`flex flex-col gap-2 rounded-2xl bg-surface p-3 focus-visible:outline-2 focus-visible:outline-primary ${
                             item.needsReview
                                 ? 'border-2 border-dashed border-danger'
                                 : 'border border-line'
@@ -223,6 +240,11 @@ export function Review({
                             maxLength={120}
                             onChange={(name) => changeItem(item.id, { name })}
                         />
+                        {item.readName !== null && item.readName !== item.shownName && (
+                            <p className="text-sm text-muted">
+                                En la foto se leyó: {item.readName}
+                            </p>
+                        )}
                         <div className="grid grid-cols-[3fr_4fr_4fr] items-end gap-2">
                             {(
                                 [
@@ -264,7 +286,11 @@ export function Review({
                                 <button
                                     type="button"
                                     className={secondary}
-                                    onClick={() => changeItem(item.id, { needsReview: false })}
+                                    onClick={() => {
+                                        // El botón desaparece: el foco se queda en su producto.
+                                        focus(`item-${item.id}`)
+                                        changeItem(item.id, { needsReview: false })
+                                    }}
                                 >
                                     <Check aria-hidden className="size-5" />
                                     Está correcto
@@ -286,9 +312,11 @@ export function Review({
                                 className={`${button} ml-auto min-w-11 text-danger`}
                                 aria-label={`Quitar producto ${index + 1}: ${item.name}`}
                                 title="Quitar producto"
-                                onClick={() =>
+                                onClick={() => {
+                                    const near = draft.items[index + 1] ?? draft.items[index - 1]
+                                    focus(near ? `item-${near.id}` : 'add')
                                     change({ items: draft.items.filter((i) => i.id !== item.id) })
-                                }
+                                }}
                             >
                                 <Trash2 aria-hidden className="size-5" />
                             </button>
@@ -340,9 +368,33 @@ export function Review({
             <button type="submit" className={primary}>
                 {confirmed ? 'Guardar de todos modos' : 'Guardar ticket'}
             </button>
-            <button type="button" className={secondary} onClick={onDiscard}>
+            <button
+                id="discard"
+                type="button"
+                className={secondary}
+                onClick={() => (draft === initial ? onDiscard() : setDiscarding(true))}
+            >
                 Descartar y escanear otro
             </button>
+            {discarding && (
+                <div className="flex flex-col gap-2 rounded-xl border-2 border-danger p-3">
+                    <p role="alert">Se perderán los cambios que hiciste.</p>
+                    <button type="button" className={secondary} onClick={onDiscard}>
+                        Sí, descartar
+                    </button>
+                    <button
+                        type="button"
+                        autoFocus
+                        className={primary}
+                        onClick={() => {
+                            focus('discard')
+                            setDiscarding(false)
+                        }}
+                    >
+                        Seguir revisando
+                    </button>
+                </div>
+            )}
         </form>
     )
 }
