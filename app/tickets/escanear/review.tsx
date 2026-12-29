@@ -191,6 +191,8 @@ export function Review({
     function resolve(key: ProblemKey, items: DraftItem[], label: string, undo?: Undo) {
         const rest = new Map(held)
         rest.delete(key)
+        // La suma ya se vio cuadrar: su tarjeta no se queda estorbando.
+        if (draftMatches({ ...draft, items })) rest.delete('sum')
         const left = findProblems({ ...draft, items }, rest)
         const at = Math.max(problems.indexOf(key), 0)
         const others = left.filter((k) => k !== key)
@@ -550,7 +552,7 @@ export function Review({
                 <button
                     type="button"
                     aria-expanded={dataOpen}
-                    className={`${button} self-start px-0 text-primary-deep underline`}
+                    className={`${button} -ml-4 self-start text-primary-deep underline`}
                     onClick={() => setDataOpen(!dataOpen)}
                 >
                     Cambiar tienda, fecha o total
