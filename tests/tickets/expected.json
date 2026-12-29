@@ -1,0 +1,69 @@
+{
+    "IMG_1171": {
+        "store": "avila",
+        "date": null,
+        "total": 267.99,
+        "items": [
+            ["TANA KIUBO RE-MIX EXTREMO 1/38GR", 1, 4.77, null, 4.77],
+            ["URRITOS DE MAIZ BLANCAS 1/40gr", 1, 5.65, null, 5.65],
+            ["ZUCAR LA YARDITA 1/900gr", 6, 19.55, null, 117.3],
+            ["LATANO 1/1kg", 0.74, 19.78, null, 14.64],
+            ["RROZ PAISA BOLSA 1/1000gr", 1, 18.4, null, 18.4],
+            ["ANELA ENTERA GRANEL TUBO 1/1kg", 0.01, 610.2, null, 6.1],
+            ["EPINO 1/1kg", 6.07, 16.66, null, 101.13]
+        ]
+    },
+    "IMG_1540": {
+        "store": "ley",
+        "date": "2026-10-29",
+        "total": 546.26,
+        "items": [
+            ["CAFE LATA NESCA", 1, 215, null, 215],
+            ["GALLETA CANELIT", 1, 10, null, 10],
+            ["KIWI", 0.455, 99.9, 119.9, 45.45],
+            ["SANDIA RAYADA", 13.54, 18.9, 25.9, 255.91],
+            ["YERBABUENA", 1, 19.9, null, 19.9]
+        ]
+    },
+    "IMG_1541": {
+        "store": null,
+        "date": "2026-10-30",
+        "total": 820.01,
+        "items": [
+            ["VASO PLASTICO NO. 32 EU REYMA 20/25PZ", 12, 48.26, null, 579.07],
+            ["TAPA RAN PARA VASO 32EU POLIPRO 20/25S", 11, 19, null, 209.01],
+            ["TUBO TWISTERS QUESO CH TOTIS 40/100GR", 1, 10.99, null, 10.99],
+            ["CAMISETA ECO COLOR JUMBO 6 ANGUI 25/1KG", 0.07, 55.96, null, 3.91],
+            ["CHIPS AHOY REG 128.8GR 1/30P", 1, 17.03, null, 17.03]
+        ]
+    },
+    "IMG_1549": {
+        "store": "avila",
+        "date": null,
+        "total": 53.42,
+        "items": [
+            ["HILE EN POLVO TAJIN 1/142gr", 1, 37.05, null, 37.05],
+            ["HURRITOS DE MAIZ BLANCAS 1/40gr", 1, 5.65, null, 5.65],
+            ["GUA PURIFICADA CIEL 1/1000ml", 1, 10.72, null, 10.72]
+        ]
+    },
+    "IMG_1622": {
+        "store": "ley",
+        "date": "2026-11-19",
+        "total": 175.59,
+        "items": [
+            ["LECHUGA ROMANA", 5, 21.9, 39.9, 109.5],
+            ["QUESO COTIJA ST", 0.398, 135.9, 177.9, 54.09],
+            ["TOSTITOS ELOTE", 1, 12, null, 12]
+        ]
+    },
+    "IMG_4328": {
+        "store": "avila",
+        "date": null,
+        "total": 370.74,
+        "items": [
+            ["APA RUSSET 1/1kg", 18.62, 18.9, null, 351.92],
+            ["ALL PRINCIPES MARINELA 1/105gr", 1, 18.82, null, 18.82]
+        ]
+    }
+}
