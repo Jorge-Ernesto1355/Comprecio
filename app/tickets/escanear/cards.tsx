@@ -62,9 +62,12 @@ function Card({
             }`}
         >
             {active ? (
-                <div className="enter flex flex-col gap-3 p-3">
+                <div className="enter flex flex-col gap-2 p-3">
                     <h4 className="flex items-start gap-2 font-semibold break-words">
-                        <Icon aria-hidden className={`mt-0.5 size-5 shrink-0 ${tone}`} />
+                        <Icon
+                            aria-hidden
+                            className={`mt-0.5 size-5 shrink-0 ${tone} ${done ? 'pop' : ''}`}
+                        />
                         <span className="min-w-0">{title}</span>
                     </h4>
                     {children}
@@ -378,7 +381,7 @@ export function EmptyCard({ active, onOpen }: { active: boolean; onOpen: () => v
 export function GroupCard({
     kind,
     items,
-    shifted,
+    draft,
     active,
     act,
     onOpen,
@@ -387,7 +390,7 @@ export function GroupCard({
 }: {
     kind: 'list' | 'savings'
     items: DraftItem[]
-    shifted: boolean
+    draft: Draft
     active: boolean
     act: Act
     onOpen: () => void
@@ -395,6 +398,12 @@ export function GroupCard({
     onEdit: (item: DraftItem) => void
 }) {
     const savings = kind === 'savings'
+    const { shifted } = draft
+    // Confirmar los precios normales cubre también lo demás: tiene que estar dicho aquí.
+    const also = [
+        shifted && 'El papel se ve corrido: confirma que cada precio es de su producto.',
+        draft.unmatched && 'La suma no cuadraba al leer: compara también los importes.',
+    ].filter(Boolean)
     const title = savings
         ? 'Los precios normales no se pudieron comprobar'
         : shifted
@@ -416,7 +425,7 @@ export function GroupCard({
         >
             <p className="flex items-start gap-2">
                 <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-danger" />
-                {message}
+                {savings ? [message, ...also].join(' ') : message}
             </p>
             <ul className="divide-y divide-line">
                 {items.map((item) => (

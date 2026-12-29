@@ -1,11 +1,11 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Review } from '@/app/tickets/escanear/review'
 import { toDraft } from '@/src/lib/tickets/draft'
 import { applyLearning, emptyLearned, learn } from '@/src/lib/tickets/learning'
 import { parseBoxes, type Reading, type Reason } from '@/src/lib/tickets/parse'
-import { findProblems } from '@/src/lib/tickets/problems'
+import { findProblems, itemCauses } from '@/src/lib/tickets/problems'
 import { loadTickets } from '@/src/lib/tickets/storage'
 import { oneLine, ticketBoxes, twoLines, type Line } from './boxes'
 import { openItem } from './open'
@@ -83,12 +83,14 @@ function setup(
         total = names.length * 20,
         shifted = false,
         savingsDoubt = false,
+        offers = false,
     } = {},
 ) {
     const items = names.map((name, i) => ({
         ...item,
         name,
-        needsReview: !!reasons[i]?.length || total !== names.length * 20 || shifted,
+        regularPrice: offers ? 25 : null,
+        needsReview: !!reasons[i]?.length || total !== names.length * 20 || shifted || savingsDoubt,
     }))
     const ticket = {
         store: 'La Esquina',
@@ -231,5 +233,67 @@ describe('revisión por problemas', () => {
         tap()
         tap()
         expect(screen.getByText('Hay 1 cosa por resolver')).toBeInTheDocument()
+    })
+
+    it('corregir el nombre no borra la duda del precio normal', async () => {
+        const reasons: Reason[][] = [[{ kind: 'learned', read: 'PAM' }]]
+        const { user, onSaved } = setup(['PAN'], { reasons, savingsDoubt: true, offers: true })
+        await click(user, 'No, es «PAM»')
+        expect(screen.getByText(/ahorro impreso no coincide/)).toBeInTheDocument()
+        expect(screen.getByText('0 de 1 productos listos')).toBeInTheDocument()
+        await user.click(save())
+        expect(onSaved).not.toHaveBeenCalled()
+    })
+
+    it('"Está correcto" no cubre dudas del ticket que la tarjeta no dijo', async () => {
+        const reasons: Reason[][] = [[{ kind: 'name' }], []]
+        const { user } = setup(['PAN', 'SAL'], { reasons, shifted: true })
+        await click(user, 'Está correcto')
+        // Sigue pendiente, ahora dicho junto a su botón.
+        expect(screen.getByText(/papel se ve corrido/)).toBeInTheDocument()
+        await click(user, 'Los 2 están correctos')
+        expect(screen.getByText('Todo listo para guardar')).toBeInTheDocument()
+    })
+
+    it('el grupo de precios normales dice también las otras dudas que cubre', () => {
+        setup(['PAN'], { savingsDoubt: true, shifted: true, offers: true })
+        expect(screen.getByText(/ahorro impreso.*papel se ve corrido/)).toBeInTheDocument()
+    })
+
+    it('el botón del peso dice la cuenta completa', () => {
+        const [cause] = itemCauses({
+            ...toDraft(
+                { store: null, date: null, total: 30, totalMatches: true, items: [] },
+                {
+                    store: null,
+                    date: null,
+                    total: 30,
+                    totalMatches: true,
+                    items: [{ ...item, name: 'UVA', unitPrice: 30, total: 30, needsReview: true }],
+                },
+            ).items[0],
+            reasons: [{ kind: 'weight', weight: 1.5 }],
+        })
+        expect(cause.fix?.label).toBe('Usar 1.5 kg × $20.00 = $30.00')
+    })
+
+    it('Guardar es el botón principal solo sin problemas', async () => {
+        const { user } = setup(['PAN'], { reasons: [[{ kind: 'name' }]] })
+        expect(save().className).not.toContain('bg-primary ')
+        await click(user, 'Está correcto')
+        expect(save().className).toContain('bg-primary ')
+    })
+
+    it('pasado el instante de la transición, el mismo lugar sí responde', () => {
+        setup(['PAN', 'SAL'], { reasons: [[{ kind: 'name' }], [{ kind: 'name' }]] })
+        const tap = (at: number) => {
+            const button = screen.getByRole('button', { name: 'Está correcto' })
+            const event = createEvent.click(button, { clientX: 100, clientY: 300 })
+            Object.defineProperty(event, 'timeStamp', { value: at })
+            fireEvent(button, event)
+        }
+        tap(1000)
+        tap(1400)
+        expect(screen.getByText('Todo listo para guardar')).toBeInTheDocument()
     })
 })

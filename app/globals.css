@@ -17,15 +17,20 @@
     --font-display: var(--font-sora);
 }
 
-/* La barra de deshacer no debe tapar lo que recibe el foco. */
-html {
-    scroll-padding-bottom: 5rem;
-}
-
 /* Solo transform y opacity. Con movimiento reducido no hay animaciones y no se pierde nada. */
 @media (prefers-reduced-motion: no-preference) {
     .enter {
         animation: enter 240ms ease-out backwards;
+    }
+    /* Entrada escalonada de la revisión; va antes de .pop para que este gane. */
+    .stagger > * {
+        animation: enter 240ms ease-out backwards;
+    }
+    .stagger > :nth-child(n + 3) {
+        animation-delay: 60ms;
+    }
+    .stagger > :nth-child(n + 5) {
+        animation-delay: 110ms;
     }
     .pop {
         animation: pop 300ms ease-out backwards;

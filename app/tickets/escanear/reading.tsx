@@ -97,7 +97,9 @@ export function Reading({
                                 <span className="pulse size-2 rounded-full bg-primary" />
                             )}
                         </span>
-                        {index === at ? label : step}
+                        <span key={String(index === at)} className={index === at ? 'enter' : ''}>
+                            {index === at ? label : step}
+                        </span>
                         {index < at && <span className="sr-only"> (listo)</span>}
                     </li>
                 ))}

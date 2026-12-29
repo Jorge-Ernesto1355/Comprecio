@@ -14,7 +14,13 @@ import { money } from '@/src/lib/tickets/problems'
 import { primary, secondary } from './ui'
 
 type State =
-    | { step: 'start'; error?: string; saved?: { items: number; total: number | null } }
+    | {
+          step: 'start'
+          error?: string
+          saved?: { items: number; total: number | null }
+          /** Se volvió de otra pantalla: el foco necesita un lugar. */
+          back?: boolean
+      }
     | { step: 'reading'; file: File; progress: Progress }
     | {
           step: 'review'
@@ -53,19 +59,20 @@ export function Scanner() {
                 storeKeys,
             })
         } catch (error) {
-            if (mine === turn.current) setState({ step: 'start', error: (error as Error).message })
+            if (mine === turn.current)
+                setState({ step: 'start', error: (error as Error).message, back: true })
         }
     }
 
     function cancel() {
         turn.current++
         cancelScan()
-        setState({ step: 'start' })
+        setState({ step: 'start', back: true })
     }
 
     if (state.step === 'review')
         return (
-            <div className="enter">
+            <div>
                 <Review
                     initial={state.draft}
                     photo={state.photo}
@@ -75,7 +82,7 @@ export function Scanner() {
                         window.scrollTo?.(0, 0)
                         setState({ step: 'start', saved })
                     }}
-                    onDiscard={() => setState({ step: 'start' })}
+                    onDiscard={() => setState({ step: 'start', back: true })}
                 />
             </div>
         )
@@ -94,6 +101,7 @@ export function Scanner() {
             <Icon aria-hidden className="size-5" />
             {label}
             <input
+                ref={state.back && capture ? (node) => node?.focus() : undefined}
                 type="file"
                 accept="image/*"
                 capture={capture}

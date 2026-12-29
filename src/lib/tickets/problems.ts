@@ -45,6 +45,15 @@ export const hasItemProblem = (item: DraftItem, draft: Draft) =>
     // Marcado sin motivo conocido: se muestra, nunca se esconde.
     (item.needsReview && !onlyTicketDoubt(item, draft))
 
+/** Dudas de todo el ticket que alcanzan a este producto, dichas para la persona. */
+export const ticketDoubts = (item: DraftItem, draft: Draft) => [
+    ...(draft.unmatched ? ['La suma no cuadraba al leer: compara este producto.'] : []),
+    ...(draft.shifted ? ['El papel se ve corrido: confirma que este precio es suyo.'] : []),
+    ...(draft.savingsDoubt && item.regularPrice
+        ? ['El ahorro impreso no comprueba este precio normal.']
+        : []),
+]
+
 /** Productos cuyo precio normal no se pudo comprobar con el ahorro impreso. */
 export const savingsItems = (draft: Draft) =>
     draft.items.filter((i) => draft.savingsDoubt && i.regularPrice && onlyTicketDoubt(i, draft))
@@ -165,7 +174,8 @@ function describe(reason: Reason, item: DraftItem): Omit<Cause, 'reason'> {
                 fix:
                     reason.weight > 0 && total > 0
                         ? {
-                              label: `Usar ${reason.weight} kg`,
+                              // El botón dice todo lo que cambia: también el precio.
+                              label: `Usar ${reason.weight} kg × ${money(total / reason.weight)} = ${money(total)}`,
                               apply: {
                                   quantity: String(reason.weight),
                                   unitPrice: toMoney(total / reason.weight),
@@ -181,7 +191,10 @@ function describe(reason: Reason, item: DraftItem): Omit<Cause, 'reason'> {
                 message: `Leímos la foto dos veces y ${LABELS[reason.field].toLowerCase()} no coincide: ${item[reason.field] || 'sin dato'} o ${shown}.`,
                 fields: [reason.field],
                 fix: {
-                    label: `Usar ${shown}`,
+                    label:
+                        reason.other === null
+                            ? `Dejar ${LABELS[reason.field].toLowerCase()} vacío`
+                            : `Usar ${LABELS[reason.field].toLowerCase()} ${reason.field === 'quantity' ? other : money(reason.other)}`,
                     apply: {
                         [reason.field]:
                             reason.other === null || reason.field === 'quantity'

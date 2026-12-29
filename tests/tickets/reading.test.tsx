@@ -72,7 +72,7 @@ describe('pantalla de lectura', () => {
             fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
             expect(old.terminate).toHaveBeenCalled()
             act(() => old.onmessage!({ data: { type: 'progress', stage: 'read' } }))
-            expect(screen.getByLabelText('Subir una foto')).toBeInTheDocument()
+            expect(screen.getByLabelText('Tomar foto')).toHaveFocus()
             expect(screen.queryByRole('alert')).not.toBeInTheDocument()
         },
     )

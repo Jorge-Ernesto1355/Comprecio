@@ -24,6 +24,7 @@ import {
     listItems,
     money,
     savingsItems,
+    ticketDoubts,
     type Cause,
     type FieldName,
     type ProblemKey,
@@ -86,6 +87,8 @@ interface Undo {
     label: string
     items: { item: DraftItem; index: number }[]
     added?: number
+    /** Se quitó desde la lista de abajo: ahí se ofrece deshacer. */
+    fromList?: boolean
 }
 
 const ALL: FieldName[] = ['name', 'quantity', 'unitPrice', 'total']
@@ -153,10 +156,11 @@ export function Review({
      * cosa y la daría por buena sin que nadie la viera.
      */
     const act: Act = (event, run) => {
-        const { detail, clientX: x, clientY: y, timeStamp: at } = event
+        const { clientX: x, clientY: y, timeStamp: at } = event
         const last = lastTap.current
-        const samePlace = (x || y) && at - last.at < 450 && Math.hypot(x - last.x, y - last.y) < 30
-        if (detail > 1 || samePlace) return event.preventDefault()
+        // Lo que tarda en verse la tarjeta nueva; después, el toque es intencional.
+        const samePlace = (x || y) && at - last.at < 350 && Math.hypot(x - last.x, y - last.y) < 30
+        if (samePlace) return event.preventDefault()
         lastTap.current = { at, x, y }
         run()
     }
@@ -232,7 +236,8 @@ export function Review({
             index: draft.items.findIndex((i) => i.id === item.id),
         }))
 
-    function confirmItem(item: DraftItem) {
+    /** `shown`: las dudas de todo el ticket estaban escritas junto al botón. */
+    function confirmItem(item: DraftItem, shown = false) {
         const key = `item-${item.id}` as const
         const [bad] = invalidFields(item)
         if (bad) {
@@ -242,7 +247,9 @@ export function Review({
             wanted.current = `${bad.field}-${item.id}`
             return
         }
-        const next = { needsReview: false, accepted: figures(item) }
+        // Lo que la tarjeta no dijo sigue pendiente y se confirma aparte.
+        const needsReview = !shown && item.needsReview && ticketDoubts(item, draft).length > 0
+        const next = { needsReview, reasons: [], accepted: figures(item) }
         resolve(key, patch(item.id, next), `Resuelto: ${item.name}`, {
             label: `Confirmaste ${item.name}`,
             items: snapshot([item]),
@@ -254,7 +261,9 @@ export function Review({
         const key = `item-${item.id}` as const
         const reasons = item.reasons.filter((r) => r !== cause.reason)
         const next = { ...item, ...cause.fix!.apply, reasons }
-        if (cause.reason && reasons.length === 0) next.needsReview = false
+        // Se mira el producto de antes: el precio normal que pone el botón ya lo vio la persona.
+        if (cause.reason && reasons.length === 0)
+            next.needsReview = ticketDoubts(item, draft).length > 0
         if (next.regularPrice) setOffers((set) => new Set(set).add(item.id))
         const items = patch(item.id, next)
         const undo = { label: `Corregiste ${next.name}`, items: snapshot([item]) }
@@ -273,7 +282,11 @@ export function Review({
     function remove(item: DraftItem) {
         const key = `item-${item.id}` as const
         const items = draft.items.filter((i) => i.id !== item.id)
-        const undo = { label: `Quitaste ${item.name || 'un producto'}`, items: snapshot([item]) }
+        const undo = {
+            label: `Quitaste ${item.name || 'un producto'}`,
+            items: snapshot([item]),
+            fromList: !problems.includes(key),
+        }
         if (editing === item.id) setEditing(null)
         if (problems.includes(key)) return resolve(key, items, undo.label, undo)
         const index = draft.items.indexOf(item)
@@ -390,6 +403,13 @@ export function Review({
         }
     }
 
+    /** Lo que se dice en la lista antes de "Está correcto". */
+    function messagesOf(item: DraftItem) {
+        const whole = item.needsReview ? ticketDoubts(item, draft) : []
+        const own = itemCauses(item).map((cause) => cause.message)
+        return whole.length && !hasItemProblem(item, draft) ? whole : [...own, ...whole]
+    }
+
     function card(key: ProblemKey) {
         const shown = key === current
         const onOpen = () => open(key)
@@ -456,7 +476,7 @@ export function Review({
                     key={key}
                     kind={key}
                     items={key === 'list' ? listItems(draft) : savingsItems(draft)}
-                    shifted={draft.shifted}
+                    draft={draft}
                     active={shown}
                     act={act}
                     onOpen={onOpen}
@@ -505,6 +525,29 @@ export function Review({
               ? 'Ya no hay pendientes, pero quedan cuentas que no cuadran'
               : 'Todo listo para guardar'
 
+    const last = undos.at(-1)
+    // Al entrar es la señal de "resuelto"; no se encima con nada ni detiene el siguiente toque.
+    const undoRow = last && (
+        <div
+            key={undos.length}
+            className="enter flex items-center gap-2 rounded-xl bg-primary-soft py-1 pr-1 pl-3"
+        >
+            <Check aria-hidden className="pop size-5 shrink-0 text-success" />
+            <p id="undo-what" className="min-w-0 flex-1 text-sm break-words">
+                {last.label}
+            </p>
+            <button
+                type="button"
+                aria-describedby="undo-what"
+                className={`${secondary} shrink-0`}
+                onClick={(event) => act(event, undo)}
+            >
+                <Undo2 aria-hidden className="size-5" />
+                Deshacer
+            </button>
+        </div>
+    )
+
     return (
         <form
             onSubmit={(event) => {
@@ -517,13 +560,9 @@ export function Review({
                 if (event.key === 'Enter' && (typing || event.repeat)) event.preventDefault()
             }}
             noValidate
-            className="flex flex-col gap-4"
+            className="stagger flex flex-col gap-3"
         >
-            <h2
-                ref={heading}
-                tabIndex={-1}
-                className="font-display text-xl font-semibold outline-none"
-            >
+            <h2 ref={heading} tabIndex={-1} className="sr-only">
                 Revisa tu ticket
             </h2>
             <p aria-live="polite" className="sr-only">
@@ -563,16 +602,6 @@ export function Review({
                         />
                     </div>
                 </div>
-                <p
-                    key={summary}
-                    role="status"
-                    className={`pop flex items-start gap-2 font-semibold ${pending || doubts ? 'text-danger' : 'text-success'}`}
-                >
-                    {!pending && !doubts && (
-                        <Check aria-hidden className="mt-0.5 size-5 shrink-0" />
-                    )}
-                    {summary}
-                </p>
                 <div className="flex items-center justify-between gap-2">
                     <p key={String(matches)} className="pop text-sm text-muted">
                         {matches
@@ -626,15 +655,21 @@ export function Review({
                     </div>
                 )}
             </section>
-            {photo && <Photo file={photo} zoom={zoom} />}
 
+            {/* En el flujo de la página: no flota ni tapa la tarjeta ni sus botones. */}
+            <p
+                key={summary}
+                role="status"
+                className={`pop flex items-start gap-2 font-semibold ${pending || doubts ? 'text-danger' : 'text-success'}`}
+            >
+                {!pending && !doubts && <Check aria-hidden className="mt-0.5 size-5 shrink-0" />}
+                {summary}
+            </p>
+            {!last?.fromList && undoRow}
             {cards.length > 0 && (
-                <section aria-labelledby="pending" className="flex flex-col gap-2">
-                    <h3 id="pending" className="font-semibold">
-                        {pending ? `Por resolver (${pending})` : 'Resuelto'}
-                    </h3>
-                    <ol className="flex flex-col gap-2">{cards.map(card)}</ol>
-                </section>
+                <ol aria-label="Por resolver" className="flex flex-col gap-2">
+                    {cards.map(card)}
+                </ol>
             )}
 
             {error && (
@@ -645,11 +680,14 @@ export function Review({
             <button
                 id="save"
                 type="submit"
-                className={primary}
+                className={cards.length ? secondary : primary}
                 onClick={(event) => act(event, () => {})}
             >
                 {confirmed ? 'Guardar de todos modos' : 'Guardar ticket'}
             </button>
+
+            {photo && <Photo file={photo} zoom={zoom} />}
+            {last?.fromList && undoRow}
 
             {listed.length > 0 && (
                 <section className="flex flex-col gap-2">
@@ -711,9 +749,9 @@ export function Review({
                                         </div>
                                         {isOpen && (
                                             <div className="enter flex flex-col gap-2 pb-2">
-                                                {itemCauses(item).map((cause) => (
-                                                    <p key={cause.message} className="text-sm">
-                                                        {cause.message}
+                                                {messagesOf(item).map((message) => (
+                                                    <p key={message} className="text-sm">
+                                                        {message}
                                                     </p>
                                                 ))}
                                                 <ItemEditor
@@ -738,7 +776,7 @@ export function Review({
                                                             onClick={(event) =>
                                                                 act(event, () => {
                                                                     setEditing(null)
-                                                                    confirmItem(item)
+                                                                    confirmItem(item, true)
                                                                 })
                                                             }
                                                         >
@@ -816,22 +854,6 @@ export function Review({
                         }}
                     >
                         Seguir revisando
-                    </button>
-                </div>
-            )}
-            {undos.length > 0 && (
-                <div
-                    key={undos.length}
-                    className="enter sticky bottom-3 z-10 flex items-center gap-2 rounded-xl bg-foreground py-1 pr-1 pl-4 text-white"
-                >
-                    <p className="min-w-0 flex-1 truncate">{undos.at(-1)!.label}</p>
-                    <button
-                        type="button"
-                        className={`${button} shrink-0 bg-surface text-primary-deep`}
-                        onClick={(event) => act(event, undo)}
-                    >
-                        <Undo2 aria-hidden className="size-5" />
-                        Deshacer
                     </button>
                 </div>
             )}
