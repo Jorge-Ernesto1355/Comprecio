@@ -1,4 +1,5 @@
 /** Lee la foto fuera del hilo de la pantalla. La foto no sale del dispositivo. */
+import { env } from 'onnxruntime-web'
 import { PaddleOcrService, V6_SMALL_MODEL } from 'ppu-paddle-ocr/web'
 import type { ScanErrorCode } from './errors'
 import { fromRgba, toRgba, workingSize, type Gray } from './image'
@@ -11,6 +12,9 @@ export type WorkerMessage =
     | { type: 'error'; code: ScanErrorCode }
 
 const send = (message: WorkerMessage) => self.postMessage(message)
+// El motor se sirve desde la propia página, no desde un CDN ajeno.
+env.wasm.wasmPaths = undefined
+
 const CACHE = 'comprecio-lector-v1'
 const MAX_PIXELS = 80_000_000
 
@@ -96,8 +100,14 @@ async function decode(file: File): Promise<Gray> {
         if (!context) throw new ScanError('unsupported')
         context.fillStyle = '#fff'
         context.fillRect(0, 0, width, height)
-        context.imageSmoothingQuality = 'high'
-        context.drawImage(bitmap, 0, 0, width, height)
+        // Reducir así conserva mejor la letra chica que drawImage.
+        const resized = await createImageBitmap(bitmap, {
+            resizeWidth: width,
+            resizeHeight: height,
+            resizeQuality: 'high',
+        })
+        context.drawImage(resized, 0, 0)
+        resized.close()
         return fromRgba(context.getImageData(0, 0, width, height).data, width, height)
     } finally {
         bitmap.close()
