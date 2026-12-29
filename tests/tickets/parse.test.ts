@@ -193,3 +193,63 @@ describe('tienda desconocida con la cantidad después del nombre', () => {
         expect(item).toMatchObject({ name: 'JABON 400G', quantity: 3 })
     })
 })
+
+describe('etiqueta de cierre contra nombre de producto', () => {
+    const list = (name: string) =>
+        parse([
+            [[100, 'CANTIDAD PRECIO IMPORTE']],
+            [
+                [100, `1 ${name}`],
+                [1100, '35.00'],
+            ],
+            [
+                [100, '1 CREMA'],
+                [1100, '20.00'],
+            ],
+            [
+                [700, 'TOTAL'],
+                [1100, '55.00'],
+            ],
+        ])
+
+    it.each([
+        'COLGATE TOTAL 75ML',
+        'COLGATE TOTAL',
+        'TOTAL 90 JABON 150G',
+        'GEL EFECTIVO',
+        'PANAL RECAMBIO',
+        'GALLETA PUNTOS',
+        'CUBRE PUNTOS 3PZ',
+        'SERVILLETA AHORRO',
+    ])('"%s" es un producto', (name) => {
+        const ticket = list(name)
+        expect(ticket.items.map((i) => i.total)).toEqual([35, 20])
+        expect(ticket.totalMatches).toBe(true)
+    })
+
+    it.each([
+        'TOTAL',
+        'GRAN TOTAL',
+        'IMPORTE TOTAL',
+        'TOTAL A PAGAR',
+        'SUB TOTAL',
+        'SU PAGO CON TARJETA',
+        'SU CAMBIO',
+        'PUNTOS ACUMULADOS',
+        'USTED AHORRA',
+        'IVA 16%',
+    ])('"%s" no es un producto', (label) => {
+        const { items } = parse([
+            [[100, 'CANTIDAD PRECIO IMPORTE']],
+            [
+                [100, '1 CREMA'],
+                [1100, '20.00'],
+            ],
+            [
+                [100, label],
+                [1100, '20.00'],
+            ],
+        ])
+        expect(items.map((i) => i.name)).toEqual(['CREMA'])
+    })
+})

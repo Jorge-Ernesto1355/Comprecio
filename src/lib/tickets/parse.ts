@@ -128,11 +128,23 @@ const SUBTOTAL = /SUB ?-?T[O0]TA/
 const PAYMENT = /TARJETA|EFECTIVO|RECIBIDO|SU PAGO|CAMBIO|\bPAGO\b|VALES|DEBITO|CREDITO/
 const NOT_ITEM = /\bIVA\b|\bIEPS\b|AHORR|PUNTOS|DESCUENTO|CUPON|PROPINA|REDONDEO|SALDO|MONEDERO/
 const TOTAL_EXCLUDED = /ARTIC|\bARTS\b|AHORR|PUNTOS|\bIVA\b|\bIEPS\b|DESCUENTO/
-/** La etiqueta va al principio: "PASTA COLGATE TOTAL" es un producto, no el total. */
+/** Lo que puede ir antes de una etiqueta: "GRAN TOTAL", "SU PAGO", "IMPORTE TOTAL". */
+const LABEL_LEAD =
+    /^(SUS?|TUS?|MIS?|DEL?|LOS|LAS|CON|POR|GRAN|IMPORTE|IMP|VENTA|COMPRA|NETO|MONTO|VALOR|FORMA|USTED|UDS?|HOY|ESTE|DIA|INCLUYE)$/
+/** Un contenido como 75ML o 1.5L solo aparece en productos. */
+const SIZE = /(?<![A-Z0-9.,$])\d{1,4}([.,]\d)?(ML|G|GR|GRS|KG|L|LT|LTS)(?![A-Z0-9])/
+/** La etiqueta abre el renglón: en "COLGATE TOTAL" o "GEL EFECTIVO" es parte del producto. */
 const isLabel = (text: string, ...labels: RegExp[]) =>
+    !SIZE.test(text) &&
     labels.some((label) => {
         const at = text.search(label)
-        return at >= 0 && at <= 10
+        if (at < 0) return false
+        const before = text.slice(0, at).match(/[A-Z]{3,}/g) ?? []
+        return before.every(
+            (word) =>
+                LABEL_LEAD.test(word) ||
+                [SUBTOTAL, TOTAL, PAYMENT, NOT_ITEM].some((other) => other.test(word)),
+        )
     })
 const UNIT_WORDS = /^(PZ|PZA|PZAS|PIEZA|PAQ|KG|KGS|GR|LT|LTS|ML|CJA|CAJA|BOL|UN|UNI|W|X|OFERTA)$/
 
