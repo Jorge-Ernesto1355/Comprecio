@@ -3,7 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadModel, StartError } from '@/src/lib/tickets/model'
 
 const fakeCaches = () => {
-    const cache = { match: vi.fn(async () => undefined), put: vi.fn(async () => undefined) }
+    const cache = {
+        match: vi.fn(async () => undefined),
+        put: vi.fn(async () => undefined),
+        delete: vi.fn(async () => true),
+    }
     return { cache, open: vi.fn(async () => cache), delete: vi.fn(async () => true) }
 }
 const serve = (broken = '') =>
@@ -31,20 +35,35 @@ describe('descarga del lector', () => {
         expect(caches.delete).not.toHaveBeenCalled()
     })
 
-    const startWith = async (message: string) => {
+    const failStart = async (length: (url: string) => string | null, online = true) => {
         const caches = fakeCaches()
         vi.stubGlobal('caches', caches)
-        serve()
-        const create = () => Promise.reject(new Error(message))
-        await expect(loadModel(['uno'], () => {}, create)).rejects.toBeInstanceOf(StartError)
-        return caches.delete
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (url: string, init?: RequestInit) => {
+                if (init?.method !== 'HEAD') return new Response(url)
+                if (!online) throw new TypeError('sin red')
+                const size = length(url)
+                return new Response(null, { headers: size ? { 'content-length': size } : {} })
+            }),
+        )
+        const create = () => Promise.reject(new Error('Can not create a session'))
+        await expect(loadModel(['uno', 'dos2'], () => {}, create)).rejects.toBeInstanceOf(
+            StartError,
+        )
+        expect(caches.delete).not.toHaveBeenCalled()
+        return caches.cache.delete.mock.calls.flat()
     }
 
-    it('borra lo guardado si un archivo está dañado', async () => {
-        expect(await startWith('ERROR_CODE: 7, protobuf parsing failed')).toHaveBeenCalled()
+    it('si no arranca por memoria no borra lo que tiene el tamaño correcto', async () => {
+        expect(await failStart((url) => String(url.length))).toEqual([])
     })
 
-    it('no borra lo guardado si el lector no arranca por memoria', async () => {
-        expect(await startWith('RangeError: Out of memory')).not.toHaveBeenCalled()
+    it('borra el archivo cuyo tamaño no coincide con el del servidor', async () => {
+        expect(await failStart((url) => (url === 'uno' ? '9999' : '4'))).toEqual(['uno'])
+    })
+
+    it('sin conexión conserva todo', async () => {
+        expect(await failStart(() => null, false)).toEqual([])
     })
 })

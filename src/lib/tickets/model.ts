@@ -23,8 +23,21 @@ async function download(url: string, onBytes: (bytes: number) => void) {
 
 /** Los archivos llegaron, pero el lector no arrancó con ellos. */
 export class StartError extends Error {}
-/** Así se queja el motor de un archivo dañado; la falta de memoria dice otra cosa. */
-const BAD_FILE = /protobuf|invalid model|ERROR_CODE: 7\b/i
+
+/**
+ * El motor no dice si falló por memoria o por un archivo dañado. Se borran solo los guardados
+ * cuyo tamaño el servidor no confirma; sin respuesta del servidor se conservan.
+ */
+async function dropDamaged(urls: string[], sizes: number[]) {
+    const cache = await globalThis.caches?.open(CACHE).catch(() => null)
+    await Promise.all(
+        urls.map(async (url, i) => {
+            const head = await fetch(url, { method: 'HEAD' }).catch(() => null)
+            if (head?.ok && Number(head.headers.get('content-length')) !== sizes[i])
+                await cache?.delete(url).catch(() => false)
+        }),
+    )
+}
 
 export async function loadModel<T>(
     urls: string[],
@@ -33,12 +46,11 @@ export async function loadModel<T>(
 ): Promise<T> {
     // Si un archivo falla, los que llegaron completos se quedan guardados.
     const files = await Promise.all(urls.map((url) => download(url, onBytes)))
+    const sizes = files.map((file) => file.byteLength)
     try {
         return await create(files)
     } catch (error) {
-        // Solo un archivo dañado se vuelve a bajar.
-        if (BAD_FILE.test(String(error)))
-            await globalThis.caches?.delete(CACHE).catch(() => undefined)
+        await dropDamaged(urls, sizes)
         throw new StartError(String(error))
     }
 }
