@@ -91,6 +91,7 @@ describe('sugerencias de nombre', () => {
             'ZUCAR LA YARDITA 1/900gr -> AZUCAR LA YARDITA 1/900gr',
             'LATANO 1/1kg -> PLATANO 1/1kg',
             'RROZ PAISA BOLSA 1/1000gr -> ARROZ PAISA BOLSA 1/1000gr',
+            'ANELA ENTERA GRANEL TUBO 1/1kg -> CANELA ENTERA GRANEL TUBO 1/1kg',
             'EPINO 1/1kg -> PEPINO 1/1kg',
             'HILE EN POLVO TAJIN 1/142gr -> CHILE EN POLVO TAJIN 1/142gr',
             'HURRITOS DE MAIZ BLANCAS 1/40gr -> CHURRITOS DE MAIZ BLANCAS 1/40gr',
@@ -105,14 +106,51 @@ describe('sugerencias de nombre', () => {
         expect(suggestNames('Epino  (1/1kg)')).toEqual(['Pepino  (1/1kg)'])
     })
 
-    it('con empate no sugiere', () => {
-        // CANELA y PANELA quedan igual de cerca.
-        expect(suggestNames('ANELA')).toEqual([])
+    it('en un empate de dos comunes ofrece ambas; de tres, ninguna', () => {
+        expect(suggestNames('ANELA')).toEqual(['CANELA', 'PANELA'])
+        expect(suggestNames('ANELA', ['Danela'])).toEqual([])
+    })
+
+    it('desempata con las palabras vecinas', () => {
+        expect(suggestNames('ANELA MOLIDA')).toEqual(['CANELA MOLIDA'])
+        expect(suggestNames('ANELA ENTERA')).toEqual(['CANELA ENTERA'])
+        expect(suggestNames('QUESO ANELA')).toEqual(['QUESO PANELA'])
+        expect(suggestNames('JITOMAT BOLA')).toEqual(['JITOMATE BOLA'])
+    })
+
+    it('prefiere el singular que mejor se parece y sabe el plural con ES', () => {
+        expect(suggestNames('MAYONES')).toEqual(['MAYONESA'])
+        expect(suggestNames('ANALES ETAPA 3')).toEqual(['PAÑALES ETAPA 3'])
+    })
+
+    it('decide las mayúsculas por la mayoría de las letras', () => {
+        expect(suggestNames('BlMBO')).toEqual(['BIMBO'])
+        expect(suggestNames('Epino')).toEqual(['Pepino'])
+    })
+
+    it('no corrige palabras válidas de otros pasillos', () => {
+        const fine = [
+            ...['SILLA', 'CORDON', 'MECATE', 'JICARA', 'SIDRA', 'GRAPAS', 'MARTILLO', 'MARTES'],
+            ...['HILO DENTAL', 'ENERO', 'TAQUETE', 'CRAYOLA', 'ELASTICO', 'BOCINA', 'CARRITO'],
+            ...['DOMINO', 'MORADO', 'REBANADO', 'TROZO', 'CHAROL', 'MUÑECA', 'MUÑECAS', 'CONDON'],
+        ]
+        expect(fine.filter((name) => suggestNames(name).length)).toEqual([])
+    })
+
+    it('nunca propone CONDON', () => {
+        expect(['ONDON', 'C0ND0N', 'CONDN'].flatMap((n) => suggestNames(n))).not.toContain('CONDON')
+    })
+
+    it('la caché con nombres aprendidos no mezcla tiendas', () => {
+        const learned = ['Tepachin Doña Mela']
+        expect(suggestNames('TEPACHI', learned)).toEqual(['TEPACHIN'])
+        expect(suggestNames('TEPACHI', learned)).toEqual(['TEPACHIN'])
+        expect(suggestNames('TEPACHI', [])).toEqual([])
     })
 
     it('usa los nombres que la persona ya corrigió en la tienda', () => {
-        expect(suggestNames('HOCHATA', ['Horchata Doña Mela'])).toEqual(['HORCHATA'])
-        expect(suggestNames('HOCHATA')).toEqual([])
+        expect(suggestNames('TEPACHI', ['Tepachin Doña Mela'])).toEqual(['TEPACHIN'])
+        expect(suggestNames('TEPACHI')).toEqual([])
     })
 
     it('60 nombres distintos se calculan sin que se note', () => {

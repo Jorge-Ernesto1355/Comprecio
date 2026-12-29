@@ -138,7 +138,19 @@ export function ItemCard({
     const name = item.name.trim() || 'Producto nuevo'
     const fixes = causes.filter((c) => c.fix)
     // "No, es «…»" deshace algo aprendido: no es lo que se invita a tocar.
-    const mainFix = suggestions.length ? undefined : fixes.find((c) => c.reason?.kind !== 'learned')
+    const numeric = fixes.filter((c) => c.reason?.kind !== 'learned')
+    // Lo que la persona ya tecleó pesa más que una adivinanza.
+    const guessFirst = !numeric.length && suggestions.length > 0 && item.name === item.shownName
+    const fixButton = (cause: Cause) => (
+        <button
+            key={cause.message}
+            type="button"
+            className={cause === numeric[0] ? primary : secondary}
+            onClick={(event) => act(event, () => onFix(cause))}
+        >
+            {cause.fix!.label}
+        </button>
+    )
     return (
         <Card
             id={`item-${item.id}`}
@@ -167,24 +179,16 @@ export function ItemCard({
                 </p>
             )}
             <ItemEditor item={item} number={number} fields={fields} onChange={onChange} />
+            {numeric.map(fixButton)}
             <Suggestions
                 names={suggestions}
-                main
+                main={guessFirst}
                 onPick={(event, picked) => act(event, () => onSuggest(picked))}
             />
-            {fixes.map((cause) => (
-                <button
-                    key={cause.message}
-                    type="button"
-                    className={cause === mainFix ? primary : secondary}
-                    onClick={(event) => act(event, () => onFix(cause))}
-                >
-                    {cause.fix!.label}
-                </button>
-            ))}
+            {fixes.filter((c) => !numeric.includes(c)).map(fixButton)}
             <button
                 type="button"
-                className={suggestions.length || mainFix ? secondary : primary}
+                className={numeric.length || guessFirst ? secondary : primary}
                 onClick={(event) => act(event, onConfirm)}
             >
                 <Check aria-hidden className="size-5" />

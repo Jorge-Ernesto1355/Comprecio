@@ -793,12 +793,6 @@ export function Review({
                                                                 {message}
                                                             </p>
                                                         ))}
-                                                        <Suggestions
-                                                            names={suggest(item.name)}
-                                                            onPick={(event, name) =>
-                                                                act(event, () => rename(item, name))
-                                                            }
-                                                        />
                                                         <ItemEditor
                                                             item={item}
                                                             number={number}
@@ -811,6 +805,12 @@ export function Review({
                                                             }
                                                             onChange={(next) =>
                                                                 changeItem(item, next, false)
+                                                            }
+                                                        />
+                                                        <Suggestions
+                                                            names={suggest(item.name)}
+                                                            onPick={(event, name) =>
+                                                                act(event, () => rename(item, name))
                                                             }
                                                         />
                                                         <div className="flex flex-wrap gap-2">

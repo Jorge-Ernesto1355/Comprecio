@@ -100,4 +100,27 @@ describe('jerarquía de botones', () => {
         await user.click(suggestion()!)
         expect(primaries()).toEqual(['Guardar ticket'])
     })
+
+    it('con arreglo numérico, ese es el principal y va antes que la sugerencia', () => {
+        setup('EPINO 1KG', [{ kind: 'name' }, { kind: 'maybeOffer', price: 25 }])
+        const fix = screen.getByRole('button', { name: 'Sí, el precio normal era $25.00' })
+        expect(primaries()).toEqual([fix.textContent])
+        expect(fix.compareDocumentPosition(suggestion()!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it('si la persona ya tecleó el nombre, la principal es "Está correcto"', async () => {
+        const user = setup('EPINO 1KG', [{ kind: 'name' }])
+        const field = screen.getByRole('textbox', { name: 'Producto 1' })
+        await user.clear(field)
+        await user.type(field, 'CHE LALA')
+        expect(screen.getByRole('button', { name: '¿Es «LECHE LALA»?' })).toBeInTheDocument()
+        expect(primaries()).toEqual(['Está correcto'])
+    })
+
+    it('en la lista la sugerencia va después de los campos', async () => {
+        const user = setup('EPINO 1KG', [])
+        await openItem(user)
+        const field = screen.getByRole('textbox', { name: 'Producto 1' })
+        expect(field.compareDocumentPosition(suggestion()!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
 })

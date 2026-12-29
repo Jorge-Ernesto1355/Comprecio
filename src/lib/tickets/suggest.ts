@@ -12,7 +12,14 @@ const words = (list: string) => list.trim().split(/\s+/)
 const targets = new Map<string, { word: string; extra: number }>()
 for (const word of words(OTHER)) targets.set(simplify(word), { word, extra: RARE })
 for (const word of words(COMMON)) targets.set(simplify(word), { word, extra: 0 })
-const valid = new Set([...targets.keys(), ...words(KNOWN)])
+const valid = new Set([...targets.keys(), ...words(KNOWN).map(simplify)])
+const common = new Set(words(COMMON).map(simplify))
+
+/** Palabras vecinas que inclinan un parecido: "ANELA MOLIDA" es canela; "QUESO ANELA", panela. */
+const CONTEXT = [
+    ['MOLIDA ENTERA RAJA', 'CANELA'],
+    ['QUESO', 'PANELA'],
+].map((pair) => pair.map(words))
 
 /** Letras y números que la cámara confunde. */
 const CONFUSED = new Set(
@@ -52,68 +59,97 @@ const isValid = (word: string, own: Set<string>) =>
     [word, word.replace(/S$/, ''), word.replace(/ES$/, '')].some((w) => valid.has(w) || own.has(w))
 
 /** Las palabras posibles para una dañada, la mejor primero; vacío si no hay evidencia. */
-function guess(read: string, own: Set<string>): string[] {
-    const limit = read.length <= 4 ? 1.2 : read.length <= 6 ? 1.2 : 1.6
-    const scores = new Map<string, number>()
+function guess(read: string, own: Set<string>, near: string[]): string[] {
+    const limit = read.length <= 6 ? 1.2 : 1.6
+    const scores = new Map<string, { score: number; usual: boolean }>()
     const all = own.size ? new Map(targets) : targets
     for (const word of own) all.set(word, { word, extra: 0 })
     for (const [plain, { word, extra }] of all) {
         // Cortada al final por dos letras o más: es la abreviatura del ticket, no un error.
-        if (read.length > 3 && plain.length > read.length + 1 && plain.startsWith(read)) return []
+        // El plural de la lista no cuenta: "JITOMAT" no es abreviatura de "JITOMATES".
+        const listedPlural = plain.endsWith('S') && targets.has(plain.slice(0, -1))
+        const cut = plain.length > read.length + 1 && plain.startsWith(read)
+        if (read.length > 3 && cut && !listedPlural) return []
         // Con tres letras solo se apuesta a lo más común.
         if (read.length === 3 && extra) continue
-        const plural = read.endsWith('S') && !plain.endsWith('S') ? 'S' : ''
-        if (Math.abs(plain.length + plural.length - read.length) > 2) continue
-        const distance = cost(read, plain + plural)
-        const score = distance + extra
-        // "GALLETAS" sale de la lista y también del plural de "GALLETA": cuenta una vez.
-        if (distance <= limit && score < (scores.get(word + plural) ?? Infinity))
-            scores.set(word + plural, score)
+        // Singular o plural, lo que más se parezca: "MAYONES" es mayonesa, no mayonesas.
+        const plural = /[AEIOU]$/.test(plain) ? 'S' : 'ES'
+        for (const end of read.endsWith('S') && !plain.endsWith('S') ? ['', plural] : ['']) {
+            if (Math.abs(plain.length + end.length - read.length) > 2) continue
+            const distance = cost(read, plain + end)
+            const score = distance + extra - (near.includes(plain) ? 0.5 : 0)
+            const found = word + end
+            if (distance <= limit && score < (scores.get(found)?.score ?? Infinity))
+                scores.set(found, { score, usual: own.has(plain) || common.has(plain) })
+        }
     }
-    const [first, second] = [...scores].sort((a, b) => a[1] - b[1])
-    // Empate: no hay por qué preferir una.
-    if (!first || (second && second[1] - first[1] < 0.05)) return []
-    return second && second[1] - first[1] <= 0.4 ? [first[0], second[0]] : [first[0]]
+    const [first, second, third] = [...scores].sort((a, b) => a[1].score - b[1].score)
+    if (!first) return []
+    const gap = (other: typeof first) => other[1].score - first[1].score
+    // Empate: se ofrecen ambas solo si son dos y de las comunes; si no, no hay por qué preferir.
+    if (second && gap(second) < 0.05) {
+        const both = first[1].usual && second[1].usual && !(third && gap(third) < 0.05)
+        return both ? [first[0], second[0]] : []
+    }
+    return second && gap(second) <= 0.4 ? [first[0], second[0]] : [first[0]]
 }
 
-const cache = new Map<string, string[]>()
-const NONE = new Set<string>()
+/** La pantalla pregunta por los mismos nombres en cada cambio; `learned` no cambia en ella. */
+const caches = new WeakMap<string[], { own: Set<string>; found: Map<string, string[]> }>()
+const NONE: string[] = []
 
-function options(token: string, own: Set<string>): string[] {
+function cacheFor(learned: string[]) {
+    let cache = caches.get(learned)
+    if (!cache) {
+        const own = learned
+            .flatMap((n) => n.split(/[^\p{L}\d]+/u))
+            .map(simplify)
+            .filter((w) => w.length > 2 && !/\d/.test(w))
+        cache = { own: new Set(own), found: new Map() }
+        caches.set(learned, cache)
+    }
+    return cache
+}
+
+function options(token: string, others: string[], { own, found }: ReturnType<typeof cacheFor>) {
     const read = simplify(token)
     const digits = read.replace(/\D/g, '').length
     // Tamaños ("40GR", "1L"), cantidades y códigos no se tocan.
     if (read.length < 3 || digits >= read.length - digits || /^[1-9]\d*[A-Z]{1,3}$/.test(read))
         return []
     if (/[2679]/.test(read) || isValid(read, own)) return []
-    if (own.size) return guess(read, own)
-    if (!cache.has(read)) cache.set(read, guess(read, own))
-    return cache.get(read)!
+    const near = CONTEXT.flatMap(([by, likely]) =>
+        by.some((w) => others.includes(w)) ? likely : [],
+    )
+    const key = `${read} ${near}`
+    let result = found.get(key)
+    if (!result) {
+        // Teclear deja una entrada por letra: se vacía antes de que pese.
+        if (found.size >= 500) found.clear()
+        result = guess(read, own, near)
+        found.set(key, result)
+    }
+    return result
 }
 
-const likeOriginal = (original: string, word: string) =>
-    original === original.toUpperCase()
-        ? word
-        : original[0] === original[0].toUpperCase()
-          ? word[0] + word.slice(1).toLowerCase()
-          : word.toLowerCase()
+/** Las mayúsculas las decide la mayoría: en "BlMBO" la "l" es una letra mal leída. */
+function likeOriginal(original: string, word: string) {
+    const upper = original.match(/\p{Lu}/gu)?.length ?? 0
+    const lower = original.match(/\p{Ll}/gu)?.length ?? 0
+    if (upper > lower) return word
+    return /^\p{Lu}/u.test(original) ? word[0] + word.slice(1).toLowerCase() : word.toLowerCase()
+}
 
 /**
  * Hasta dos nombres posibles. `learned` son los nombres que la persona ya corrigió en la tienda:
  * sus palabras también son válidas y se pueden proponer.
  */
-export function suggestNames(name: string, learned: string[] = []): string[] {
-    const own = learned.length
-        ? new Set(
-              learned
-                  .flatMap((n) => n.split(/[^\p{L}\d]+/u))
-                  .map(simplify)
-                  .filter((w) => w.length > 2 && !/\d/.test(w)),
-          )
-        : NONE
+export function suggestNames(name: string, learned = NONE): string[] {
+    const cache = cacheFor(learned)
     // Los pedazos impares son las palabras; lo demás se conserva tal cual.
     const parts = name.split(/([\p{L}\d]+)/u)
-    const found = parts.map((part, i) => (i % 2 ? options(part, own) : []))
+    const plain = parts.map((part, i) => (i % 2 ? simplify(part) : ''))
+    const found = parts.map((part, i) => (i % 2 ? options(part, plain.toSpliced(i, 1), cache) : []))
     const build = (pick: number) =>
         parts
             .map((part, i) => {
