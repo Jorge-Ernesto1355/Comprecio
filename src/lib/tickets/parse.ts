@@ -38,7 +38,9 @@ function findSlope(boxes: TextBox[], height: number) {
     let bestScore = 0
     for (let step = -30; step <= 30; step++) {
         const slope = step * 0.005
-        let score = -Math.abs(slope)
+        // Inclinar se paga por cada caja: si no, con renglones parejos gana una pendiente falsa
+        // que junta cada nombre con el importe del renglón vecino.
+        let score = -Math.abs(slope) * boxes.length
         for (let i = 0; i < boxes.length; i++) {
             for (let j = i + 1; j < boxes.length; j++) {
                 const [a, b] = [boxes[i].box, boxes[j].box]
@@ -366,12 +368,21 @@ export function parseBoxes(boxes: TextBox[]): Reading {
         candidates.map((c) => c.item),
         total,
     )
+    // Renglones corridos: la etiqueta de total o pago se queda sin importe, o se junta con el
+    // código de barras de un producto. La suma puede cuadrar igual, así que se revisa todo.
+    const paid = (row: Row | undefined) => !!row?.words.some((w) => parseMoney(w.text) !== null)
+    const shifted =
+        /\d{8}/.test(footer[0]?.text ?? '') ||
+        footer.some(
+            (row, i) =>
+                isLabel(plain(row.text), TOTAL, PAYMENT) && !paid(row) && !paid(footer[i + 1]),
+        )
     const unitColumn = candidates.filter((c) => c.prices >= 2).length > candidates.length / 2
     const items = candidates.map((c) => {
         // Con un solo importe por renglón, la suma del ticket es la única comprobación posible.
         const trusted = c.checked || (!unitColumn && c.prices === 1)
         // Si la suma no cuadra no se sabe cuál está mal: se revisan todos.
-        return { ...c.item, needsReview: c.doubtful || !trusted || !totalMatches }
+        return { ...c.item, needsReview: c.doubtful || !trusted || !totalMatches || shifted }
     })
 
     // El precio normal no entra en la suma: solo el ahorro impreso lo puede comprobar.
