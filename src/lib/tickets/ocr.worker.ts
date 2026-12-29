@@ -3,7 +3,7 @@ import { env } from 'onnxruntime-web'
 import { PaddleOcrService, V6_SMALL_MODEL } from 'ppu-paddle-ocr/web'
 import type { ScanErrorCode } from './errors'
 import { fromRgba, toRgba, workingSize, type Gray } from './image'
-import { loadModel } from './model'
+import { loadModel, StartError } from './model'
 import type { Reading, TextBox } from './parse'
 import { isTicket, readTicket } from './read'
 
@@ -57,7 +57,7 @@ async function start() {
         })
     } catch (error) {
         console.error(error)
-        throw new ScanError('model')
+        throw new ScanError(error instanceof StartError ? 'start' : 'model')
     }
 }
 

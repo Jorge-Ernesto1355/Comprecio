@@ -5,6 +5,7 @@ export const SCAN_ERRORS = {
     heic: 'Este navegador no puede abrir fotos HEIC. En tu iPhone ve a Ajustes, Cámara, Formatos y elige "Más compatible", o toma una captura de pantalla de la foto y sube esa.',
     unreadable: 'No pudimos abrir la foto. Puede estar dañada: toma otra o elige una distinta.',
     model: 'No se pudo descargar el lector. Revisa tu conexión a internet y vuelve a intentar. Solo se descarga la primera vez.',
+    start: 'No se pudo abrir el lector. Cierra otras pestañas o aplicaciones y vuelve a intentar.',
     notTicket:
         'No encontramos un ticket en la foto. Toma la foto de frente, con buena luz y con todo el ticket dentro, sobre un fondo liso.',
     unsupported: 'Tu navegador no puede leer tickets. Actualízalo o usa Chrome o Safari reciente.',

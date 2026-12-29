@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { loadModel } from '@/src/lib/tickets/model'
+import { loadModel, StartError } from '@/src/lib/tickets/model'
 
 const fakeCaches = () => {
     const cache = { match: vi.fn(async () => undefined), put: vi.fn(async () => undefined) }
@@ -31,12 +31,20 @@ describe('descarga del lector', () => {
         expect(caches.delete).not.toHaveBeenCalled()
     })
 
-    it('borra los archivos guardados si el lector no arranca con ellos', async () => {
+    const startWith = async (message: string) => {
         const caches = fakeCaches()
         vi.stubGlobal('caches', caches)
         serve()
-        const create = () => Promise.reject(new Error('dañado'))
-        await expect(loadModel(['uno'], () => {}, create)).rejects.toThrow('dañado')
-        expect(caches.delete).toHaveBeenCalled()
+        const create = () => Promise.reject(new Error(message))
+        await expect(loadModel(['uno'], () => {}, create)).rejects.toBeInstanceOf(StartError)
+        return caches.delete
+    }
+
+    it('borra lo guardado si un archivo está dañado', async () => {
+        expect(await startWith('ERROR_CODE: 7, protobuf parsing failed')).toHaveBeenCalled()
+    })
+
+    it('no borra lo guardado si el lector no arranca por memoria', async () => {
+        expect(await startWith('RangeError: Out of memory')).not.toHaveBeenCalled()
     })
 })

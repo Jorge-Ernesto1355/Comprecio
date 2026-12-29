@@ -21,6 +21,11 @@ async function download(url: string, onBytes: (bytes: number) => void) {
     return blob.arrayBuffer()
 }
 
+/** Los archivos llegaron, pero el lector no arrancó con ellos. */
+export class StartError extends Error {}
+/** Así se queja el motor de un archivo dañado; la falta de memoria dice otra cosa. */
+const BAD_FILE = /protobuf|invalid model|ERROR_CODE: 7\b/i
+
 export async function loadModel<T>(
     urls: string[],
     onBytes: (bytes: number) => void,
@@ -31,8 +36,9 @@ export async function loadModel<T>(
     try {
         return await create(files)
     } catch (error) {
-        // Llegaron completos pero no sirven: la próxima vez se bajan de nuevo.
-        await globalThis.caches?.delete(CACHE).catch(() => undefined)
-        throw error
+        // Solo un archivo dañado se vuelve a bajar.
+        if (BAD_FILE.test(String(error)))
+            await globalThis.caches?.delete(CACHE).catch(() => undefined)
+        throw new StartError(String(error))
     }
 }
