@@ -1,69 +1,41 @@
 'use client'
 
-import { Check, Plus, Trash2, TriangleAlert } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Check, ChevronDown, Plus, Trash2, Undo2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import {
     arithmeticFails,
     draftMatches,
     draftSum,
     emptyItem,
+    figures,
     findProblem,
+    invalidFields,
     parseAmount,
     toResult,
     type Draft,
     type DraftItem,
 } from '@/src/lib/tickets/draft'
+import { isRealDate } from '@/src/lib/tickets/header'
+import {
+    findProblems,
+    hasItemProblem,
+    itemCauses,
+    listItems,
+    money,
+    savingsItems,
+    type Cause,
+    type FieldName,
+    type ProblemKey,
+} from '@/src/lib/tickets/problems'
 import { saveTicket, StorageError } from '@/src/lib/tickets/storage'
-
-export const button =
-    'flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
-export const primary = `${button} bg-primary text-white hover:bg-primary-deep`
-export const secondary = `${button} border border-edge bg-surface text-primary-deep hover:bg-primary-soft`
-
-const input =
-    'min-h-11 w-full min-w-0 rounded-lg border border-edge bg-surface px-2 text-base focus-visible:outline-2 focus-visible:outline-primary'
-
-const money = (value: number) =>
-    value.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })
-
-function Field({
-    id,
-    label,
-    value,
-    onChange,
-    ...props
-}: {
-    id: string
-    label: string
-    value: string
-    onChange: (value: string) => void
-} & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange'>) {
-    return (
-        <label htmlFor={id} className="flex min-w-0 flex-col gap-1 text-sm text-muted">
-            {label}
-            <input
-                {...props}
-                id={id}
-                value={value}
-                onChange={(event) => onChange(event.target.value)}
-                className={`${input} text-foreground`}
-            />
-        </label>
-    )
-}
+import { cardId, DateCard, EmptyCard, GroupCard, ItemCard, SumCard, type Act } from './cards'
+import { ItemEditor } from './item-editor'
+import { button, Field, leave, primary, secondary, useObjectUrl } from './ui'
 
 /** La foto se muestra desde el teléfono; su URL local se libera al salir de la revisión. */
 function Photo({ file }: { file: File }) {
     const [big, setBig] = useState(false)
-    const show = useCallback(
-        (img: HTMLImageElement | null) => {
-            if (!img) return
-            const url = URL.createObjectURL(file)
-            img.src = url
-            return () => URL.revokeObjectURL(url)
-        },
-        [file],
-    )
+    const show = useObjectUrl(file)
     return (
         <details className="rounded-xl border border-edge bg-surface">
             <summary className="flex min-h-11 cursor-pointer items-center px-3 font-semibold text-primary-deep">
@@ -86,7 +58,19 @@ function Photo({ file }: { file: File }) {
     )
 }
 
-const focus = (id: string) => document.getElementById(id)?.focus()
+/** Una tarjeta en uso: sus campos no cambian mientras se teclea y se puede volver a como estaba. */
+interface Held {
+    fields: Set<FieldName>
+    before?: DraftItem
+}
+
+interface Undo {
+    label: string
+    items: { item: DraftItem; index: number }[]
+    added?: number
+}
+
+const ALL: FieldName[] = ['name', 'quantity', 'unitPrice', 'total']
 
 export function Review({
     initial,
@@ -110,34 +94,254 @@ export function Review({
     const [offers, setOffers] = useState(
         () => new Set(initial.items.filter((i) => i.regularPrice).map((i) => i.id)),
     )
+    const [held, setHeld] = useState(() => new Map<ProblemKey, Held>())
+    const [active, setActive] = useState<ProblemKey | null>(null)
+    const [editing, setEditing] = useState<number | null>(null)
+    const [listOpen, setListOpen] = useState(false)
+    const [dataOpen, setDataOpen] = useState(false)
+    const [undos, setUndos] = useState<Undo[]>([])
+    const [announce, setAnnounce] = useState('')
     const [discarding, setDiscarding] = useState(false)
     const heading = useRef<HTMLHeadingElement>(null)
     const nextId = useRef(initial.items.length)
+    const wanted = useRef<string | null>(null)
+    const lastTap = useRef({ at: 0, x: 0, y: 0 })
 
     useEffect(() => heading.current?.focus(), [])
+    // El destino del foco puede aparecer hasta que se vuelve a dibujar.
+    useEffect(() => {
+        if (!wanted.current) return
+        document.getElementById(wanted.current)?.focus()
+        wanted.current = null
+    })
+
+    const problems = findProblems(draft, held)
+    // Una tarjeta que sigue abierta ya resuelta no cuenta como pendiente.
+    const pending = findProblems(draft, new Set<ProblemKey>()).length
+    const cards = problems.filter((key) => key !== `item-${editing}`)
+    const current = active && cards.includes(active) ? active : cards[0]
+    const listed = draft.items.filter((i) => i.id === editing || !problems.includes(`item-${i.id}`))
+    const ready = draft.items.filter((i) => !i.needsReview && !hasItemProblem(i, draft)).length
+    const unchecked = listed.filter((i) => i.needsReview).length
+    const matches = draftMatches(draft)
+    // Guardar datos dudosos pide una segunda confirmación.
+    const doubts = !matches || draft.items.some((i) => i.needsReview || arithmeticFails(i))
+    const total = parseAmount(draft.total)
+    const numberOf = (id: number) => draft.items.findIndex((i) => i.id === id) + 1
+
+    /**
+     * Tras un cambio la lista se mueve: un segundo toque en el mismo lugar caería sobre otra
+     * cosa y la daría por buena sin que nadie la viera.
+     */
+    const act: Act = (event, run) => {
+        const { detail, clientX: x, clientY: y, timeStamp: at } = event
+        const last = lastTap.current
+        const samePlace = (x || y) && at - last.at < 450 && Math.hypot(x - last.x, y - last.y) < 30
+        if (detail > 1 || samePlace) return event.preventDefault()
+        lastTap.current = { at, x, y }
+        run()
+    }
 
     const change = (next: Partial<Draft>) => {
-        setDraft((current) => ({ ...current, ...next }))
+        setDraft((value) => ({ ...value, ...next }))
         setError('')
         setConfirmed(false)
     }
-    const changeItem = (id: number, next: Partial<DraftItem>) =>
-        change({ items: draft.items.map((i) => (i.id === id ? { ...i, ...next } : i)) })
+    const patch = (id: number, next: Partial<DraftItem>) =>
+        draft.items.map((i) => (i.id === id ? { ...i, ...next } : i))
+    /** Lo que se corrige a mano ya no se deshace con un botón. */
+    const forget = (id: number) =>
+        setUndos((stack) =>
+            stack.filter((u) => u.added !== id && u.items.every((s) => s.item.id !== id)),
+        )
 
-    const pending = draft.items.filter((i) => i.needsReview).length
-    const total = parseAmount(draft.total)
-    const sum = draftSum(draft)
+    const fieldsOf = (item: DraftItem) => {
+        const fields = new Set<FieldName>(
+            held.get(`item-${item.id}`)?.fields ?? itemCauses(item).flatMap((c) => c.fields),
+        )
+        if (offers.has(item.id)) fields.add('regularPrice')
+        return fields
+    }
 
-    function save(event: React.FormEvent) {
-        event.preventDefault()
+    function hold(key: ProblemKey, fields: Iterable<FieldName>, before?: DraftItem) {
+        setHeld((map) => {
+            const old = map.get(key)
+            return new Map(map).set(key, {
+                fields: new Set([...(old?.fields ?? []), ...fields]),
+                before: old?.before ?? before,
+            })
+        })
+    }
+
+    function changeItem(item: DraftItem, next: Partial<DraftItem>, inCard: boolean) {
+        if (inCard) {
+            hold(`item-${item.id}`, fieldsOf(item), item)
+            setActive(`item-${item.id}`)
+        }
+        forget(item.id)
+        change({ items: patch(item.id, next) })
+    }
+
+    function open(key: ProblemKey) {
+        setActive(key)
+        wanted.current = cardId(key)
+    }
+
+    /** Aplica el cambio y pasa al siguiente problema. */
+    function resolve(key: ProblemKey, items: DraftItem[], label: string, undo?: Undo) {
+        const rest = new Map(held)
+        rest.delete(key)
+        const left = findProblems({ ...draft, items }, rest)
+        const at = Math.max(problems.indexOf(key), 0)
+        const others = left.filter((k) => k !== key)
+        const next = others[at] ?? others[0]
+        setHeld(rest)
+        change({ items })
+        if (undo) setUndos((stack) => [...stack, undo])
+        setActive(next ?? null)
+        wanted.current = next ? cardId(next) : 'save'
+        setAnnounce(
+            `${label}. ${left.length === 0 ? 'No quedan problemas.' : `Quedan ${left.length} por resolver.`}`,
+        )
+    }
+
+    const snapshot = (items: DraftItem[]) =>
+        items.map((item) => ({
+            item: held.get(`item-${item.id}`)?.before ?? item,
+            index: draft.items.findIndex((i) => i.id === item.id),
+        }))
+
+    function confirmItem(item: DraftItem) {
+        const key = `item-${item.id}` as const
+        const [bad] = invalidFields(item)
+        if (bad) {
+            setError(`Producto ${numberOf(item.id)}: ${bad.message}`)
+            hold(key, [...fieldsOf(item), bad.field], item)
+            setActive(key)
+            wanted.current = `${bad.field}-${item.id}`
+            return
+        }
+        leave(key, 60)
+        const next = { needsReview: false, accepted: figures(item) }
+        resolve(key, patch(item.id, next), `Resuelto: ${item.name}`, {
+            label: `Confirmaste ${item.name}`,
+            items: snapshot([item]),
+        })
+    }
+
+    /** La acción sugerida quita su motivo; si no queda ninguno, el producto está resuelto. */
+    function fix(item: DraftItem, cause: Cause) {
+        const key = `item-${item.id}` as const
+        const reasons = item.reasons.filter((r) => r !== cause.reason)
+        const next = { ...item, ...cause.fix!.apply, reasons }
+        if (cause.reason && reasons.length === 0) next.needsReview = false
+        if (next.regularPrice) setOffers((set) => new Set(set).add(item.id))
+        const items = patch(item.id, next)
+        const undo = { label: `Corregiste ${next.name}`, items: snapshot([item]) }
+        if (!hasItemProblem(next, draft)) {
+            leave(key, 60)
+            return resolve(key, items, `Corregido: ${next.name}`, undo)
+        }
+        setUndos((stack) => [...stack, undo])
+        setHeld((map) => {
+            const fields = new Set(itemCauses(next).flatMap((c) => c.fields))
+            return new Map(map).set(key, { fields, before: undo.items[0].item })
+        })
+        change({ items })
+        open(key)
+    }
+
+    function remove(item: DraftItem) {
+        const key = `item-${item.id}` as const
+        const items = draft.items.filter((i) => i.id !== item.id)
+        const undo = { label: `Quitaste ${item.name || 'un producto'}`, items: snapshot([item]) }
+        leave(key, -60)
+        if (editing === item.id) setEditing(null)
+        if (problems.includes(key)) return resolve(key, items, undo.label, undo)
+        const index = draft.items.indexOf(item)
+        const near = items[index] ?? items[index - 1]
+        wanted.current = near ? `item-${near.id}` : 'add'
+        setUndos((stack) => [...stack, undo])
+        setAnnounce(undo.label)
+        change({ items })
+    }
+
+    function add(amount?: number) {
+        const id = nextId.current++
+        const price = amount?.toFixed(2) ?? ''
+        const item = { ...emptyItem(id), unitPrice: price, total: price }
+        hold(`item-${id}`, ALL)
+        setActive(`item-${id}`)
+        setUndos((stack) => [...stack, { label: 'Agregaste un producto', items: [], added: id }])
+        setAnnounce('Producto agregado. Escribe sus datos.')
+        wanted.current = `name-${id}`
+        change({ items: [...draft.items, item] })
+    }
+
+    function confirmGroup(key: 'list' | 'savings') {
+        const group = key === 'list' ? listItems(draft) : savingsItems(draft)
+        const ids = new Set(group.map((i) => i.id))
+        const items = draft.items.map((i) => (ids.has(i.id) ? { ...i, needsReview: false } : i))
+        const label =
+            group.length === 1
+                ? `Confirmaste ${group[0].name}`
+                : `Confirmaste ${group.length} productos`
+        leave(`p-${key}`, 60)
+        resolve(key, items, label, { label, items: snapshot(group) })
+    }
+
+    function undo() {
+        const last = undos.at(-1)!
+        const items = draft.items.filter((i) => i.id !== last.added)
+        for (const { item, index } of last.items.toSorted((a, b) => a.index - b.index)) {
+            const at = items.findIndex((i) => i.id === item.id)
+            if (at < 0) items.splice(index, 0, item)
+            else items[at] = item
+        }
+        const touched = last.items.map((s) => s.item.id)
+        if (last.added !== undefined) touched.push(last.added)
+        setHeld((map) => {
+            const next = new Map(map)
+            touched.forEach((id) => next.delete(`item-${id}`))
+            return next
+        })
+        setUndos(undos.slice(0, -1))
+        if (editing !== null && touched.includes(editing)) setEditing(null)
+        change({ items })
+        setAnnounce(`Se deshizo: ${last.label}`)
+        const back = last.items[0]?.item.id
+        if (back === undefined) wanted.current = 'add'
+        else {
+            setActive(`item-${back}`)
+            wanted.current = `item-${back}`
+        }
+    }
+
+    function edit(item: DraftItem) {
+        setListOpen(true)
+        setEditing(item.id)
+        wanted.current = `item-${item.id}`
+    }
+
+    /** Abre lo que haga falta para que el campo con error exista, y lleva el foco ahí. */
+    function reveal(field: string) {
+        wanted.current = field
+        const [name, id] = field.split('-')
+        if (name === 'date') setActive('date')
+        if (name === 'total' && id === undefined) setActive('sum')
+        const item = draft.items.find((i) => i.id === Number(id))
+        if (!item || item.id === editing) return
+        hold(`item-${item.id}`, [...fieldsOf(item), name as FieldName], item)
+        setActive(`item-${item.id}`)
+    }
+
+    function save() {
         const problem = findProblem(draft)
         if (problem) {
             setError(problem.message)
-            focus(problem.field)
+            reveal(problem.field)
             return
         }
-        // Guardar datos dudosos pide una segunda confirmación.
-        const doubts = pending > 0 || !draftMatches(draft) || draft.items.some(arithmeticFails)
         if (doubts && !confirmed) {
             setConfirmed(true)
             setError(
@@ -169,16 +373,130 @@ export function Review({
         }
     }
 
+    function card(key: ProblemKey) {
+        const shown = key === current
+        const onOpen = () => open(key)
+        const done = () => resolve(key, draft.items, 'Listo')
+        if (key === 'empty') return <EmptyCard key={key} active={shown} onOpen={onOpen} />
+        if (key === 'sum')
+            return (
+                <SumCard
+                    key={key}
+                    draft={draft}
+                    doubtful={cards.filter((k) => k.startsWith('item-')).length}
+                    active={shown}
+                    act={act}
+                    onOpen={onOpen}
+                    onTotal={(value) => {
+                        hold('sum', [])
+                        setActive('sum')
+                        change({ total: value })
+                    }}
+                    onAdd={(amount) => {
+                        hold('sum', [])
+                        add(amount)
+                    }}
+                    onRemove={(item) => {
+                        hold('sum', [])
+                        setActive('sum')
+                        leave(`item-${item.id}`, -60)
+                        forget(item.id)
+                        const undo = {
+                            label: `Quitaste ${item.name}`,
+                            items: snapshot([item]),
+                        }
+                        setUndos((stack) => [...stack, undo])
+                        setAnnounce(undo.label)
+                        wanted.current = 'p-sum'
+                        change({ items: draft.items.filter((i) => i.id !== item.id) })
+                    }}
+                    onShowList={() => setListOpen(true)}
+                    onDone={done}
+                />
+            )
+        if (key === 'date')
+            return (
+                <DateCard
+                    key={key}
+                    value={draft.date}
+                    valid={!draft.date || isRealDate(draft.date)}
+                    active={shown}
+                    act={act}
+                    onOpen={onOpen}
+                    onChange={(date) => {
+                        hold('date', [])
+                        setActive('date')
+                        change({ date })
+                    }}
+                    onDone={done}
+                />
+            )
+        if (key === 'list' || key === 'savings')
+            return (
+                <GroupCard
+                    key={key}
+                    kind={key}
+                    items={key === 'list' ? listItems(draft) : savingsItems(draft)}
+                    shifted={draft.shifted}
+                    active={shown}
+                    act={act}
+                    onOpen={onOpen}
+                    onConfirm={() => confirmGroup(key)}
+                    onEdit={edit}
+                />
+            )
+        const item = draft.items.find((i) => `item-${i.id}` === key)!
+        const fields = fieldsOf(item)
+        return (
+            <ItemCard
+                key={key}
+                item={item}
+                number={numberOf(item.id)}
+                active={shown}
+                fields={fields}
+                showAll={ALL.every((f) => fields.has(f))}
+                act={act}
+                onOpen={onOpen}
+                onChange={(next) => changeItem(item, next, true)}
+                onConfirm={() => confirmItem(item)}
+                onFix={(cause) => fix(item, cause)}
+                onShowAll={() => hold(key, [...fields, ...ALL], item)}
+                onOffer={
+                    offers.has(item.id)
+                        ? undefined
+                        : () => {
+                              hold(key, fields, item)
+                              setOffers(new Set(offers).add(item.id))
+                              wanted.current = `regularPrice-${item.id}`
+                          }
+                }
+                onRemove={() => remove(item)}
+            />
+        )
+    }
+
+    const summary =
+        pending > 0
+            ? pending === 1
+                ? 'Hay 1 cosa por resolver'
+                : `Hay ${pending} cosas por resolver`
+            : doubts
+              ? 'Ya no hay pendientes, pero quedan cuentas que no cuadran'
+              : 'Todo listo para guardar'
+
     return (
         <form
-            onSubmit={save}
+            onSubmit={(event) => {
+                event.preventDefault()
+                save()
+            }}
             onKeyDown={(event) => {
                 // Enter en un campo no guarda a medias, y dejarlo apretado no confirma solo.
                 const typing = event.target instanceof HTMLInputElement
                 if (event.key === 'Enter' && (typing || event.repeat)) event.preventDefault()
             }}
             noValidate
-            className="flex flex-col gap-5"
+            className="flex flex-col gap-4"
         >
             <h2
                 ref={heading}
@@ -187,186 +505,257 @@ export function Review({
             >
                 Revisa tu ticket
             </h2>
-            {pending > 0 && (
-                <p className="flex items-start gap-2 rounded-xl border-2 border-danger p-3">
-                    <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-danger" />
-                    {pending === 1
-                        ? 'Hay 1 producto marcado con "Revisar".'
-                        : `Hay ${pending} productos marcados con "Revisar".`}{' '}
-                    Compáralos con tu ticket.
+            <p aria-live="polite" className="sr-only">
+                {announce}
+            </p>
+
+            <section
+                aria-label="Resumen"
+                className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
+            >
+                <div className="flex items-start justify-between gap-3">
+                    <p className="min-w-0 break-words">
+                        <span className="block font-semibold">
+                            {draft.store.trim() || 'Tienda sin nombre'}
+                        </span>
+                        <span className="text-sm text-muted">
+                            {draft.date || 'Fecha: no se ve en la foto'}
+                        </span>
+                    </p>
+                    <p className="shrink-0 text-right font-display text-2xl font-semibold">
+                        <span className="block font-sans text-sm font-normal text-muted">
+                            Total
+                        </span>
+                        {total === null ? 'sin leer' : money(total)}
+                    </p>
+                </div>
+                <p className="text-sm">
+                    {ready} de {draft.items.length} productos listos
                 </p>
-            )}
+                <p
+                    key={summary}
+                    role="status"
+                    className={`pop flex items-start gap-2 font-semibold ${pending || doubts ? 'text-danger' : 'text-success'}`}
+                >
+                    {!pending && !doubts && (
+                        <Check aria-hidden className="mt-0.5 size-5 shrink-0" />
+                    )}
+                    {summary}
+                </p>
+                <p key={String(matches)} className="pop text-sm text-muted">
+                    {matches
+                        ? 'La suma de los productos cuadra con el total.'
+                        : `Los productos suman ${money(draftSum(draft))}.`}
+                </p>
+                <button
+                    type="button"
+                    aria-expanded={dataOpen}
+                    className={`${button} self-start px-0 text-primary-deep underline`}
+                    onClick={() => setDataOpen(!dataOpen)}
+                >
+                    Cambiar tienda, fecha o total
+                </button>
+                {dataOpen && (
+                    <div className="enter flex flex-col gap-2">
+                        <Field
+                            id="store"
+                            label="Tienda"
+                            value={draft.store}
+                            placeholder="No se ve en la foto"
+                            maxLength={120}
+                            onChange={(store) => change({ store })}
+                        />
+                        {!cards.includes('date') && (
+                            <Field
+                                id="date"
+                                label="Fecha"
+                                type="date"
+                                value={draft.date}
+                                onChange={(date) => change({ date })}
+                            />
+                        )}
+                        {!cards.includes('sum') && (
+                            <Field
+                                id="total"
+                                label="Total del ticket"
+                                inputMode="decimal"
+                                value={draft.total}
+                                onChange={(value) => {
+                                    // Si deja de cuadrar, se sigue tecleando en su tarjeta.
+                                    hold('sum', [])
+                                    setActive('sum')
+                                    wanted.current = 'total'
+                                    change({ total: value })
+                                }}
+                            />
+                        )}
+                    </div>
+                )}
+            </section>
             {photo && <Photo file={photo} />}
 
-            <Field
-                id="store"
-                label="Tienda"
-                value={draft.store}
-                placeholder="No se ve en la foto"
-                maxLength={120}
-                onChange={(store) => change({ store })}
-            />
-            <Field
-                id="date"
-                label={draft.date ? 'Fecha' : 'Fecha (no se ve en la foto)'}
-                type="date"
-                value={draft.date}
-                onChange={(date) => change({ date })}
-            />
+            {cards.length > 0 && (
+                <section aria-labelledby="pending" className="flex flex-col gap-2">
+                    <h3 id="pending" className="font-semibold">
+                        {pending ? `Por resolver (${pending})` : 'Resuelto'}
+                    </h3>
+                    <ol className="flex flex-col gap-2">{cards.map(card)}</ol>
+                </section>
+            )}
 
-            <ol className="flex flex-col gap-3">
-                {draft.items.map((item, index) => (
-                    <li
-                        key={item.id}
-                        id={`item-${item.id}`}
-                        tabIndex={-1}
-                        aria-label={`Producto ${index + 1}${item.needsReview ? ', por revisar' : ''}`}
-                        className={`flex flex-col gap-2 rounded-2xl bg-surface p-3 focus-visible:outline-2 focus-visible:outline-primary ${
-                            item.needsReview
-                                ? 'border-2 border-dashed border-danger'
-                                : 'border border-line'
-                        }`}
+            {error && (
+                <p role="alert" className="enter rounded-xl border-2 border-danger p-3">
+                    {error}
+                </p>
+            )}
+            <button
+                id="save"
+                type="submit"
+                className={primary}
+                onClick={(event) => act(event, () => {})}
+            >
+                {confirmed ? 'Guardar de todos modos' : 'Guardar ticket'}
+            </button>
+
+            {listed.length > 0 && (
+                <section className="flex flex-col gap-2">
+                    <button
+                        type="button"
+                        aria-expanded={listOpen}
+                        className={`${secondary} justify-between`}
+                        onClick={() => {
+                            setListOpen(!listOpen)
+                            setEditing(null)
+                        }}
                     >
-                        {item.needsReview && (
-                            <p className="flex items-center gap-2 font-semibold text-danger">
-                                <TriangleAlert aria-hidden className="size-5" />
-                                Revisar
-                            </p>
-                        )}
-                        <Field
-                            id={`name-${item.id}`}
-                            label={`Producto ${index + 1}`}
-                            value={item.name}
-                            maxLength={120}
-                            onChange={(name) => changeItem(item.id, { name })}
+                        <span>
+                            {listed.length === 1 ? '1 producto' : `${listed.length} productos`}
+                            {unchecked ? ` (${unchecked} sin comprobar)` : ' sin problemas'}
+                        </span>
+                        <ChevronDown
+                            aria-hidden
+                            className={`size-5 transition-transform ${listOpen ? 'rotate-180' : ''}`}
                         />
-                        {item.readName !== null && item.readName !== item.shownName && (
-                            <p className="text-sm text-muted">
-                                En la foto se leyó: {item.readName}
-                            </p>
-                        )}
-                        <div className="grid grid-cols-[3fr_4fr_4fr] items-end gap-2">
-                            {(
-                                [
-                                    ['quantity', 'Cantidad'],
-                                    ['unitPrice', 'Precio pagado'],
-                                    ['total', 'Importe'],
-                                    ['regularPrice', 'Precio normal'],
-                                ] as const
-                            )
-                                .filter(([key]) => key !== 'regularPrice' || offers.has(item.id))
-                                .map(([key, label]) => (
-                                    <div
-                                        key={key}
-                                        className={key === 'regularPrice' ? 'col-span-2' : ''}
+                    </button>
+                    {listOpen && (
+                        <ol className="enter divide-y divide-line rounded-2xl border border-line bg-surface">
+                            {listed.map((item) => {
+                                const number = numberOf(item.id)
+                                const isOpen = item.id === editing
+                                return (
+                                    <li
+                                        key={item.id}
+                                        id={`item-${item.id}`}
+                                        tabIndex={-1}
+                                        aria-label={`Producto ${number}${item.needsReview ? ', sin comprobar' : ''}`}
+                                        className="flex flex-col gap-2 px-3 py-1 outline-none focus-visible:outline-2 focus-visible:outline-primary"
                                     >
-                                        <Field
-                                            id={`${key}-${item.id}`}
-                                            label={label}
-                                            inputMode="decimal"
-                                            value={item[key]}
-                                            // Recién agregado: se escribe ahí mismo.
-                                            autoFocus={key === 'regularPrice' && !item[key]}
-                                            // El aviso solo se quita con "Está correcto".
-                                            onChange={(value) =>
-                                                changeItem(item.id, { [key]: value })
-                                            }
-                                        />
-                                    </div>
-                                ))}
-                        </div>
-                        {arithmeticFails(item) && (
-                            <p className="flex items-center gap-2 text-sm text-danger">
-                                <TriangleAlert aria-hidden className="size-4 shrink-0" />
-                                Cantidad por precio no da el importe.
-                            </p>
-                        )}
-                        <div className="flex flex-wrap items-center gap-2">
-                            {item.needsReview && (
-                                <button
-                                    type="button"
-                                    className={secondary}
-                                    onClick={() => {
-                                        // El botón desaparece: el foco se queda en su producto.
-                                        focus(`item-${item.id}`)
-                                        changeItem(item.id, { needsReview: false })
-                                    }}
-                                >
-                                    <Check aria-hidden className="size-5" />
-                                    Está correcto
-                                </button>
-                            )}
-                            {!offers.has(item.id) && (
-                                <button
-                                    type="button"
-                                    className={secondary}
-                                    aria-label={`Oferta: agregar precio normal del producto ${index + 1}`}
-                                    onClick={() => setOffers(new Set(offers).add(item.id))}
-                                >
-                                    <Plus aria-hidden className="size-5" />
-                                    Oferta
-                                </button>
-                            )}
-                            <button
-                                type="button"
-                                className={`${button} ml-auto min-w-11 text-danger`}
-                                aria-label={`Quitar producto ${index + 1}: ${item.name}`}
-                                title="Quitar producto"
-                                onClick={() => {
-                                    const near = draft.items[index + 1] ?? draft.items[index - 1]
-                                    focus(near ? `item-${near.id}` : 'add')
-                                    change({ items: draft.items.filter((i) => i.id !== item.id) })
-                                }}
-                            >
-                                <Trash2 aria-hidden className="size-5" />
-                            </button>
-                        </div>
-                    </li>
-                ))}
-            </ol>
+                                        <div className="flex items-center gap-2">
+                                            <p className="min-w-0 flex-1 break-words">
+                                                {item.name || 'Producto nuevo'}
+                                                <span className="block text-sm text-muted">
+                                                    {item.quantity} ×{' '}
+                                                    {money(parseAmount(item.unitPrice) ?? 0)}
+                                                    {item.needsReview && ' · sin comprobar'}
+                                                </span>
+                                            </p>
+                                            <p className="shrink-0 font-semibold">
+                                                {money(parseAmount(item.total) ?? 0)}
+                                            </p>
+                                            <button
+                                                type="button"
+                                                aria-expanded={isOpen}
+                                                aria-label={`${isOpen ? 'Cerrar' : 'Editar'} producto ${number}: ${item.name}`}
+                                                className={`${button} min-w-11 px-2 text-primary-deep underline`}
+                                                onClick={() =>
+                                                    isOpen ? setEditing(null) : edit(item)
+                                                }
+                                            >
+                                                {isOpen ? 'Listo' : 'Editar'}
+                                            </button>
+                                        </div>
+                                        {isOpen && (
+                                            <div className="enter flex flex-col gap-2 pb-2">
+                                                {itemCauses(item).map((cause) => (
+                                                    <p key={cause.message} className="text-sm">
+                                                        {cause.message}
+                                                    </p>
+                                                ))}
+                                                <ItemEditor
+                                                    item={item}
+                                                    number={number}
+                                                    fields={
+                                                        new Set<FieldName>(
+                                                            offers.has(item.id)
+                                                                ? [...ALL, 'regularPrice']
+                                                                : ALL,
+                                                        )
+                                                    }
+                                                    onChange={(next) =>
+                                                        changeItem(item, next, false)
+                                                    }
+                                                />
+                                                <div className="flex flex-wrap gap-2">
+                                                    {item.needsReview && (
+                                                        <button
+                                                            type="button"
+                                                            className={secondary}
+                                                            onClick={(event) =>
+                                                                act(event, () => {
+                                                                    setEditing(null)
+                                                                    confirmItem(item)
+                                                                })
+                                                            }
+                                                        >
+                                                            <Check aria-hidden className="size-5" />
+                                                            Está correcto
+                                                        </button>
+                                                    )}
+                                                    {!offers.has(item.id) && (
+                                                        <button
+                                                            type="button"
+                                                            className={secondary}
+                                                            aria-label={`Oferta: agregar precio normal del producto ${number}`}
+                                                            onClick={() => {
+                                                                setOffers(
+                                                                    new Set(offers).add(item.id),
+                                                                )
+                                                                wanted.current = `regularPrice-${item.id}`
+                                                            }}
+                                                        >
+                                                            <Plus aria-hidden className="size-5" />
+                                                            Oferta
+                                                        </button>
+                                                    )}
+                                                    <button
+                                                        type="button"
+                                                        className={`${button} ml-auto text-danger`}
+                                                        aria-label={`Quitar producto ${number}: ${item.name}`}
+                                                        onClick={(event) =>
+                                                            act(event, () => remove(item))
+                                                        }
+                                                    >
+                                                        <Trash2 aria-hidden className="size-5" />
+                                                        Quitar
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </li>
+                                )
+                            })}
+                        </ol>
+                    )}
+                </section>
+            )}
             <button
                 id="add"
                 type="button"
                 className={secondary}
-                onClick={() => change({ items: [...draft.items, emptyItem(nextId.current++)] })}
+                onClick={(event) => act(event, () => add())}
             >
                 <Plus aria-hidden className="size-5" />
                 Agregar producto
-            </button>
-
-            <Field
-                id="total"
-                label="Total del ticket"
-                inputMode="decimal"
-                value={draft.total}
-                onChange={(value) => change({ total: value })}
-            />
-            <p
-                role="status"
-                className={`flex items-start gap-2 ${draftMatches(draft) ? 'text-success' : 'font-semibold text-danger'}`}
-            >
-                {draftMatches(draft) ? (
-                    <>
-                        <Check aria-hidden className="mt-0.5 size-5 shrink-0" />
-                        La suma de los productos cuadra con el total.
-                    </>
-                ) : (
-                    <>
-                        <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
-                        {total === null
-                            ? `Los productos suman ${money(sum)}. Escribe el total del ticket.`
-                            : `La suma no cuadra: los productos suman ${money(sum)} y el total dice ${money(total)}. Puede faltar un producto o haber un precio mal leído.`}
-                    </>
-                )}
-            </p>
-
-            {error && (
-                <p role="alert" className="rounded-xl border-2 border-danger p-3">
-                    {error}
-                </p>
-            )}
-            <button type="submit" className={primary}>
-                {confirmed ? 'Guardar de todos modos' : 'Guardar ticket'}
             </button>
             <button
                 id="discard"
@@ -377,7 +766,7 @@ export function Review({
                 Descartar y escanear otro
             </button>
             {discarding && (
-                <div className="flex flex-col gap-2 rounded-xl border-2 border-danger p-3">
+                <div className="enter flex flex-col gap-2 rounded-xl border-2 border-danger p-3">
                     <p role="alert">Se perderán los cambios que hiciste.</p>
                     <button type="button" className={secondary} onClick={onDiscard}>
                         Sí, descartar
@@ -387,11 +776,27 @@ export function Review({
                         autoFocus
                         className={primary}
                         onClick={() => {
-                            focus('discard')
+                            wanted.current = 'discard'
                             setDiscarding(false)
                         }}
                     >
                         Seguir revisando
+                    </button>
+                </div>
+            )}
+            {undos.length > 0 && (
+                <div
+                    key={undos.length}
+                    className="enter sticky bottom-3 z-10 flex items-center gap-2 rounded-xl bg-foreground py-1 pr-1 pl-4 text-white"
+                >
+                    <p className="min-w-0 flex-1 truncate">{undos.at(-1)!.label}</p>
+                    <button
+                        type="button"
+                        className={`${button} shrink-0 bg-surface text-primary-deep`}
+                        onClick={(event) => act(event, undo)}
+                    >
+                        <Undo2 aria-hidden className="size-5" />
+                        Deshacer
                     </button>
                 </div>
             )}

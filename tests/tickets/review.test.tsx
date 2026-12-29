@@ -6,6 +6,7 @@ import { Scanner } from '@/app/tickets/escanear/scanner'
 import { parseAmount, toDraft } from '@/src/lib/tickets/draft'
 import { loadTickets } from '@/src/lib/tickets/storage'
 import { rotate } from '@/src/lib/tickets/image'
+import { openItem } from './open'
 
 const ticket = {
     store: 'La Esquina',
@@ -28,11 +29,11 @@ beforeEach(() => localStorage.clear())
 afterEach(cleanup)
 
 describe('revisión', () => {
-    const setup = () => {
+    const setup = (shown = ticket) => {
         const onSaved = vi.fn()
         render(
             <Review
-                initial={toDraft(ticket, ticket)}
+                initial={toDraft(shown, shown)}
                 readStore="La Esquina"
                 storeKeys={['nombre:LAESQUINA']}
                 onSaved={onSaved}
@@ -44,8 +45,9 @@ describe('revisión', () => {
 
     it('avisa de la suma y de lo dudoso, y pide confirmar antes de guardar así', async () => {
         const { onSaved, user } = setup()
-        expect(screen.getByText(/La suma no cuadra/)).toBeInTheDocument()
-        expect(screen.getByText('Revisar')).toBeInTheDocument()
+        expect(screen.getByText(/La suma no cuadra: faltan \$5\.00/)).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /sin comprobar/ })).toBeInTheDocument()
+        expect(screen.queryByText('Todo listo para guardar')).not.toBeInTheDocument()
         await user.click(screen.getByRole('button', { name: 'Guardar ticket' }))
         expect(onSaved).not.toHaveBeenCalled()
         await user.click(screen.getByRole('button', { name: 'Guardar de todos modos' }))
@@ -73,11 +75,12 @@ describe('revisión', () => {
     })
 
     it('corregir un número no quita el aviso; "Está correcto" sí', async () => {
-        const { user } = setup()
+        const { user } = setup({ ...ticket, total: 20, totalMatches: true })
+        const card = () => screen.queryByRole('listitem', { name: 'Producto 1, por revisar' })
         await user.type(screen.getByLabelText('Importe'), '5')
-        expect(screen.getByText('Revisar')).toBeInTheDocument()
+        expect(card()).toBeInTheDocument()
         await user.click(screen.getByRole('button', { name: 'Está correcto' }))
-        expect(screen.queryByText('Revisar')).not.toBeInTheDocument()
+        expect(card()).not.toBeInTheDocument()
     })
 
     it('pide confirmar si cantidad por precio no da el importe, aunque la suma cuadre', async () => {
@@ -105,6 +108,7 @@ describe('revisión', () => {
 
     it('muestra el dinero con dos decimales y el precio normal solo si se pide', async () => {
         const { user } = setup()
+        await openItem(user)
         expect(screen.getByLabelText('Importe')).toHaveValue('20.00')
         expect(screen.getByLabelText('Total del ticket')).toHaveValue('25.00')
         expect(screen.queryByLabelText('Precio normal')).not.toBeInTheDocument()

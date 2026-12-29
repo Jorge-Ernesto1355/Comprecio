@@ -1,16 +1,20 @@
 'use client'
 
-import { Camera, ImageUp } from 'lucide-react'
+import { Camera, Check, ImageUp } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { cancelScan, scanPhoto } from '@/src/lib/tickets/client'
 import { toDraft, type Draft } from '@/src/lib/tickets/draft'
 import { applyLearning } from '@/src/lib/tickets/learning'
+import type { Progress } from '@/src/lib/tickets/ocr.worker'
+import type { Reason } from '@/src/lib/tickets/parse'
 import { loadLearned } from '@/src/lib/tickets/storage'
-import { primary, Review, secondary } from './review'
+import { Reading } from './reading'
+import { Review } from './review'
+import { primary, secondary } from './ui'
 
 type State =
     | { step: 'start'; error?: string; saved?: boolean }
-    | { step: 'reading'; label: string; percent: number | null }
+    | { step: 'reading'; file: File; progress: Progress }
     | {
           step: 'review'
           draft: Draft
@@ -29,16 +33,20 @@ export function Scanner() {
     async function scan(file: File | undefined) {
         if (!file) return
         const mine = ++turn.current
-        setState({ step: 'reading', label: 'Abriendo la foto', percent: null })
+        setState({ step: 'reading', file, progress: { stage: 'open' } })
         try {
-            const { ticket, storeKeys } = await scanPhoto(file, (label, percent) => {
-                if (mine === turn.current) setState({ step: 'reading', label, percent })
+            const reading = await scanPhoto(file, (progress) => {
+                if (mine === turn.current) setState({ step: 'reading', file, progress })
             })
             if (mine !== turn.current) return
-            const known = applyLearning(ticket, storeKeys, loadLearned())
+            const { ticket, storeKeys } = reading
+            const reasons = reading.reasons.map((list): Reason[] => [...list])
+            const known = applyLearning(ticket, storeKeys, loadLearned(), (index) =>
+                reasons[index].push({ kind: 'learned', read: ticket.items[index].name }),
+            )
             setState({
                 step: 'review',
-                draft: toDraft(ticket, known),
+                draft: toDraft(ticket, known, { ...reading, reasons }),
                 photo: file,
                 readStore: ticket.store,
                 storeKeys,
@@ -56,31 +64,25 @@ export function Scanner() {
 
     if (state.step === 'review')
         return (
-            <Review
-                initial={state.draft}
-                photo={state.photo}
-                readStore={state.readStore}
-                storeKeys={state.storeKeys}
-                onSaved={() => setState({ step: 'start', saved: true })}
-                onDiscard={() => setState({ step: 'start' })}
-            />
+            <div className="enter">
+                <Review
+                    initial={state.draft}
+                    photo={state.photo}
+                    readStore={state.readStore}
+                    storeKeys={state.storeKeys}
+                    onSaved={() => {
+                        window.scrollTo?.(0, 0)
+                        setState({ step: 'start', saved: true })
+                    }}
+                    onDiscard={() => setState({ step: 'start' })}
+                />
+            </div>
         )
 
     if (state.step === 'reading')
         return (
-            <div className="flex flex-col gap-4">
-                <p role="status" className="font-semibold">
-                    {state.label}
-                </p>
-                <progress
-                    className="h-3 w-full accent-primary"
-                    max={100}
-                    value={state.percent ?? undefined}
-                    aria-label={state.label}
-                />
-                <button type="button" className={secondary} onClick={cancel}>
-                    Cancelar
-                </button>
+            <div className="enter">
+                <Reading file={state.file} progress={state.progress} onCancel={cancel} />
             </div>
         )
 
@@ -105,14 +107,22 @@ export function Scanner() {
     )
 
     return (
-        <div className="flex flex-col gap-4">
+        <div className="enter flex flex-col gap-4">
             {state.error && (
                 <p role="alert" className="rounded-xl border-2 border-danger p-3">
                     {state.error}
                 </p>
             )}
             {state.saved && (
-                <p role="status" className="rounded-xl border border-success p-3 text-success">
+                <p
+                    ref={(node) => node?.focus()}
+                    tabIndex={-1}
+                    role="status"
+                    className="flex items-center gap-3 rounded-xl border-2 border-success bg-surface p-3 font-semibold text-success"
+                >
+                    <span className="pop-late flex size-10 shrink-0 items-center justify-center rounded-full bg-success text-white">
+                        <Check aria-hidden className="size-6" />
+                    </span>
                     Ticket guardado en este dispositivo.
                 </p>
             )}

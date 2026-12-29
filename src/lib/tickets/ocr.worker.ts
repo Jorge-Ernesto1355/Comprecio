@@ -7,8 +7,11 @@ import { loadModel, StartError } from './model'
 import type { Reading, TextBox } from './parse'
 import { isTicket, readTicket } from './read'
 
+export type Progress =
+    { stage: 'open' | 'prepare' | 'read' | 'check' } | { stage: 'download'; megas: number }
+
 export type WorkerMessage =
-    | { type: 'progress'; label: string; percent: number | null }
+    | ({ type: 'progress' } & Progress)
     | { type: 'done'; reading: Reading }
     | { type: 'error'; code: ScanErrorCode }
 
@@ -25,7 +28,7 @@ class ScanError extends Error {
 }
 
 async function start() {
-    send({ type: 'progress', label: 'Preparando el lector', percent: null })
+    send({ type: 'progress', stage: 'prepare' })
     let received = 0
     let shown = -1
     const onBytes = (bytes: number) => {
@@ -33,11 +36,7 @@ async function start() {
         const megas = Math.floor(received / 1_000_000)
         if (megas === shown) return
         shown = megas
-        send({
-            type: 'progress',
-            label: `Descargando el lector (solo la primera vez): ${megas} MB de 31`,
-            percent: Math.min(99, Math.round((megas / 31) * 100)),
-        })
+        send({ type: 'progress', stage: 'download', megas })
     }
     try {
         const urls = [
@@ -94,6 +93,7 @@ async function decode(file: File): Promise<Gray> {
 
 async function scan(file: File) {
     if (typeof OffscreenCanvas === 'undefined') throw new ScanError('unsupported')
+    send({ type: 'progress', stage: 'open' })
     const photo = await decode(file)
     service ??= start()
     const reader = await service.catch((error) => {
@@ -102,11 +102,7 @@ async function scan(file: File) {
     })
     let pass = 0
     const recognize = async (image: Gray) => {
-        send({
-            type: 'progress',
-            label: pass++ === 0 ? 'Leyendo el ticket' : 'Comprobando la lectura',
-            percent: null,
-        })
+        send({ type: 'progress', stage: pass++ === 0 ? 'read' : 'check' })
         const canvas = new OffscreenCanvas(image.width, image.height)
         canvas
             .getContext('2d')!

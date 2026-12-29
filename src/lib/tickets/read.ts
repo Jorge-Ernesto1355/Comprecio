@@ -1,6 +1,6 @@
 /** Lectura completa de una foto ya decodificada. La usan igual el navegador y Node. */
 import { enhance, findSkew, rotate, type Gray } from './image'
-import { parseBoxes, type Reading, type TextBox } from './parse'
+import { parseBoxes, type Reading, type Reason, type TextBox } from './parse'
 
 export type Recognize = (image: Gray) => Promise<TextBox[]>
 
@@ -80,16 +80,19 @@ export async function readTicket(photo: Gray, recognize: Recognize) {
 
 /** Si dos lecturas del mismo producto no coinciden, la persona debe revisarlo. */
 function crossCheck(chosen: Reading, other: Reading): Reading {
-    const items = chosen.ticket.items.map((item) => {
+    const reasons = [...chosen.reasons]
+    const items = chosen.ticket.items.map((item, index) => {
         const twin = other.ticket.items.find((o) => o.name === item.name)
-        const differs =
-            twin &&
-            (['quantity', 'unitPrice', 'regularPrice', 'total'] as const).some(
-                (field) => twin[field] !== item[field],
-            )
-        return differs ? { ...item, needsReview: true } : item
+        if (!twin) return item
+        const differs = (['quantity', 'unitPrice', 'regularPrice', 'total'] as const).flatMap(
+            (field): Reason[] =>
+                twin[field] === item[field] ? [] : [{ kind: 'differs', field, other: twin[field] }],
+        )
+        if (differs.length === 0) return item
+        reasons[index] = [...reasons[index], ...differs]
+        return { ...item, needsReview: true }
     })
-    return { ...chosen, ticket: { ...chosen.ticket, items } }
+    return { ...chosen, reasons, ticket: { ...chosen.ticket, items } }
 }
 
 function scale({ data, width, height }: Gray, factor: number): Gray {

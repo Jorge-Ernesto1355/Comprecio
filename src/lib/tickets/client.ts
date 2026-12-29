@@ -1,6 +1,6 @@
 /** Manda la foto al proceso lector y vigila que no se quede colgado. */
 import { SCAN_ERRORS, type ScanErrorCode } from './errors'
-import type { WorkerMessage } from './ocr.worker'
+import type { Progress, WorkerMessage } from './ocr.worker'
 import type { Reading } from './parse'
 
 const MAX_BYTES = 30_000_000
@@ -23,10 +23,7 @@ export function cancelScan() {
     worker = null
 }
 
-export function scanPhoto(
-    file: File,
-    onProgress: (label: string, percent: number | null) => void,
-): Promise<Reading> {
+export function scanPhoto(file: File, onProgress: (progress: Progress) => void): Promise<Reading> {
     return new Promise((resolve, reject) => {
         const invalid = checkFile(file)
         if (invalid) return reject(new Error(SCAN_ERRORS[invalid]))
@@ -34,9 +31,11 @@ export function scanPhoto(
             cancelScan()
             reject(new Error(SCAN_ERRORS[code]))
         }
+        // Una descarga que se detiene es de conexión, no de la foto.
+        let downloading = false
         const watch = () => {
             clearTimeout(timer)
-            timer = setTimeout(() => fail('failed'), SILENCE_MS)
+            timer = setTimeout(() => fail(downloading ? 'model' : 'failed'), SILENCE_MS)
         }
         try {
             worker ??= new Worker(new URL('./ocr.worker.ts', import.meta.url), { type: 'module' })
@@ -45,8 +44,9 @@ export function scanPhoto(
         }
         worker.onerror = () => fail('failed')
         worker.onmessage = ({ data }: MessageEvent<WorkerMessage>) => {
+            if (data.type === 'progress') downloading = data.stage === 'download'
             watch()
-            if (data.type === 'progress') return onProgress(data.label, data.percent)
+            if (data.type === 'progress') return onProgress(data)
             if (data.type === 'error') return fail(data.code)
             clearTimeout(timer)
             resolve(data.reading)

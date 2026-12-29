@@ -13,10 +13,33 @@ export interface TextBox {
     box: { x: number; y: number; width: number; height: number }
 }
 
+export type NumberField = 'quantity' | 'unitPrice' | 'regularPrice' | 'total'
+
+/** Por qué no se pudo comprobar un producto. */
+export type Reason =
+    | { kind: 'name' }
+    | { kind: 'blurry'; fields: NumberField[] }
+    | { kind: 'amount' }
+    | { kind: 'unchecked' }
+    | { kind: 'offer' }
+    | { kind: 'maybeOffer'; price: number }
+    | { kind: 'discount'; before: number }
+    | { kind: 'times'; quantity: number; price: number }
+    | { kind: 'unclear' }
+    | { kind: 'weight'; weight: number }
+    | { kind: 'differs'; field: NumberField; other: number | null }
+    | { kind: 'learned'; read: string }
+
 export interface Reading {
     ticket: ParsedTicket
     /** Señas de la tienda (RFC de empresa, sucursal, nombre) para aplicar lo aprendido. */
     storeKeys: string[]
+    /** Motivos propios de cada producto, en el orden de ticket.items. */
+    reasons: Reason[][]
+    /** Los renglones pudieron recorrerse: la duda es de todo el ticket. */
+    shifted: boolean
+    /** El ahorro impreso no comprueba los precios normales. */
+    savingsDoubt: boolean
 }
 
 interface Word {
@@ -214,7 +237,7 @@ type Times = NonNullable<ReturnType<typeof takeTimes>>
 /** Aplica la "cantidad x precio" impresa; si no da el importe, la persona lo revisa. */
 function applyTimes(candidate: Candidate, { quantity, price }: Times) {
     if (!fitsArithmetic(quantity, price, candidate.item.total)) {
-        candidate.doubtful = true
+        candidate.reasons.push({ kind: 'times', quantity, price })
         return
     }
     Object.assign(candidate.item, { quantity, unitPrice: price })
@@ -226,10 +249,10 @@ function applyDiscount(candidate: Candidate, discount: number) {
     const { item } = candidate
     const total = (cents(item.total) + cents(discount)) / 100
     if (total <= 0) return
+    candidate.reasons.push({ kind: 'discount', before: item.total })
     item.regularPrice ??= item.unitPrice
     item.unitPrice = Math.round((total / item.quantity) * 100) / 100
     item.total = total
-    candidate.doubtful = true
 }
 
 interface Candidate {
@@ -238,7 +261,7 @@ interface Candidate {
     /** Cantidad x precio coincide con lo leído. */
     checked: boolean
     exact: boolean
-    doubtful: boolean
+    reasons: Reason[]
 }
 
 interface PriceRow {
@@ -318,16 +341,19 @@ function toCandidate(name: string, row: PriceRow, nameConfidence: number): Candi
 
     const unitPrice = unit ?? Math.round((total / quantity) * 100) / 100
     const used = row.money.slice(-(regular === null ? 2 : 3))
-    const doubtful =
-        total <= 0 ||
-        unitPrice <= 0 ||
-        quantity <= 0 ||
-        nameConfidence < 0.75 ||
-        !isReadable(name) ||
-        used.some((m) => m.word.confidence < 0.85) ||
-        (row.offer && (regular === null || regular <= unitPrice)) ||
-        // Un precio mayor antes del pagado, sin la palabra OFERTA: puede ser una oferta mal leída.
-        (!row.offer && before.length >= 2 && before[before.length - 2].value > unitPrice)
+    const reasons: Reason[] = []
+    if (total <= 0 || unitPrice <= 0 || quantity <= 0) reasons.push({ kind: 'amount' })
+    if (nameConfidence < 0.75 || !isReadable(name)) reasons.push({ kind: 'name' })
+    const blurry = used.flatMap((m, i): NumberField[] => {
+        if (m.word.confidence >= 0.85) return []
+        const fromEnd = used.length - 1 - i
+        return [fromEnd === 0 ? 'total' : fromEnd === 1 ? 'unitPrice' : 'regularPrice']
+    })
+    if (blurry.length) reasons.push({ kind: 'blurry', fields: blurry })
+    if (row.offer && (regular === null || regular <= unitPrice)) reasons.push({ kind: 'offer' })
+    // Un precio mayor antes del pagado, sin la palabra OFERTA: puede ser una oferta mal leída.
+    if (!row.offer && before.length >= 2 && before[before.length - 2].value > unitPrice)
+        reasons.push({ kind: 'maybeOffer', price: before[before.length - 2].value })
     return {
         item: {
             name: name || UNNAMED,
@@ -340,7 +366,7 @@ function toCandidate(name: string, row: PriceRow, nameConfidence: number): Candi
         prices: row.money.length,
         checked,
         exact: checked && Math.abs(quantity * unitPrice - total) < 0.011,
-        doubtful,
+        reasons,
     }
 }
 
@@ -454,8 +480,9 @@ export function parseBoxes(boxes: TextBox[]): Reading {
         }
         if (times) applyTimes(candidate, times)
         const weight = `${candidate.item.name} ${row.text}`.match(WEIGHT)
-        if (unclear || (weight && decimal(weight[1]) !== candidate.item.quantity))
-            candidate.doubtful = true
+        if (unclear) candidate.reasons.push({ kind: 'unclear' })
+        if (weight && decimal(weight[1]) !== candidate.item.quantity)
+            candidate.reasons.push({ kind: 'weight', weight: decimal(weight[1]) })
         candidates.push(candidate)
         name = null
     }
@@ -470,7 +497,10 @@ export function parseBoxes(boxes: TextBox[]): Reading {
             (c) => !c.checked && fitsArithmetic(times.quantity, times.price, c.item.total),
         )
         if (fits.length === 1) applyTimes(fits[0], times)
-        else near.forEach((c) => (c.doubtful = true))
+        else {
+            const { quantity, price } = times
+            near.forEach((c) => c.reasons.push({ kind: 'times', quantity, price }))
+        }
     }
 
     const footer = rows.slice(Math.min(end, rows.length))
@@ -497,7 +527,10 @@ export function parseBoxes(boxes: TextBox[]): Reading {
         // y no dice nada de cuántas piezas fueron.
         const trusted = c.checked || (!unitColumn && c.prices === 1 && c.item.quantity === 1)
         // Si la suma no cuadra no se sabe cuál está mal: se revisan todos.
-        return { ...c.item, needsReview: c.doubtful || !trusted || !totalMatches || shifted }
+        // Si otro motivo ya habla de la cantidad, no hace falta repetirlo.
+        const said = c.reasons.some((r) => ['times', 'unclear', 'weight'].includes(r.kind))
+        if (!trusted && !said) c.reasons.push({ kind: 'unchecked' })
+        return { ...c.item, needsReview: c.reasons.length > 0 || !totalMatches || shifted }
     })
 
     // El precio normal no entra en la suma: solo el ahorro impreso lo puede comprobar.
@@ -507,7 +540,8 @@ export function parseBoxes(boxes: TextBox[]): Reading {
         // Cada renglón puede redondear un centavo.
         (v) => Math.abs(Math.abs(v) - saved) <= offers.length * 0.01 + 0.001,
     )
-    if (!savingsMatch) offers.forEach((i) => (i.needsReview = true))
+    const savingsDoubt = !savingsMatch && offers.length > 0
+    if (savingsDoubt) offers.forEach((i) => (i.needsReview = true))
 
     const headerRows = rows.slice(0, headerAt >= 0 ? headerAt : Math.min(rows.length, 15))
     const store = findStore(headerRows.map((r) => r.text))
@@ -523,6 +557,9 @@ export function parseBoxes(boxes: TextBox[]): Reading {
             headerRows.map((r) => r.text),
             store,
         ),
+        reasons: candidates.map((c) => c.reasons),
+        shifted,
+        savingsDoubt,
     }
 }
 

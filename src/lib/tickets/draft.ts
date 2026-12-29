@@ -1,6 +1,7 @@
 /** El ticket mientras la persona lo corrige: los números son texto para poder teclear a medias. */
 import { cents, fitsArithmetic, sumOf } from './math'
 import { isRealDate } from './header'
+import type { Reading, Reason } from './parse'
 import type { ParsedTicket } from './types'
 
 export interface DraftItem {
@@ -15,6 +16,9 @@ export interface DraftItem {
     regularPrice: string
     total: string
     needsReview: boolean
+    reasons: Reason[]
+    /** Las cifras que la persona dio por buenas aunque la cuenta no dé. */
+    accepted?: string
 }
 
 export interface Draft {
@@ -22,6 +26,10 @@ export interface Draft {
     date: string
     total: string
     items: DraftItem[]
+    /** Dudas de todo el ticket, no de un producto. */
+    unmatched: boolean
+    shifted: boolean
+    savingsDoubt: boolean
 }
 
 export function parseAmount(text: string): number | null {
@@ -36,8 +44,15 @@ export function parseAmount(text: string): number | null {
 const show = (value: number | null) => (value === null ? '' : String(value))
 const showMoney = (value: number | null) => (value === null ? '' : value.toFixed(2))
 
-export function toDraft(read: ParsedTicket, shown: ParsedTicket): Draft {
+export function toDraft(
+    read: ParsedTicket,
+    shown: ParsedTicket,
+    doubts?: Pick<Reading, 'reasons' | 'shifted' | 'savingsDoubt'>,
+): Draft {
     return {
+        unmatched: !shown.totalMatches,
+        shifted: doubts?.shifted ?? false,
+        savingsDoubt: doubts?.savingsDoubt ?? false,
         store: shown.store ?? '',
         date: shown.date ?? '',
         total: showMoney(shown.total),
@@ -51,6 +66,7 @@ export function toDraft(read: ParsedTicket, shown: ParsedTicket): Draft {
             regularPrice: showMoney(item.regularPrice),
             total: showMoney(item.total),
             needsReview: item.needsReview,
+            reasons: doubts?.reasons[id] ?? [],
         })),
     }
 }
@@ -65,6 +81,7 @@ export const emptyItem = (id: number): DraftItem => ({
     regularPrice: '',
     total: '',
     needsReview: false,
+    reasons: [],
 })
 
 export function draftSum(draft: Draft) {
@@ -76,6 +93,26 @@ export function draftMatches(draft: Draft) {
     return total !== null && draft.items.length > 0 && cents(draftSum(draft)) === cents(total)
 }
 
+const positive = (text: string) => (parseAmount(text) ?? 0) > 0
+
+/** Campos de un producto que impiden guardar, con lo que hay que hacer. */
+export function invalidFields(item: DraftItem) {
+    const checks = [
+        ['name', !!item.name.trim(), 'escribe el nombre.'],
+        ['quantity', positive(item.quantity), 'la cantidad debe ser mayor a 0.'],
+        ['unitPrice', positive(item.unitPrice), 'escribe el precio.'],
+        [
+            'regularPrice',
+            !item.regularPrice || positive(item.regularPrice),
+            'revisa el precio normal o déjalo vacío.',
+        ],
+        ['total', positive(item.total), 'escribe el importe.'],
+    ] as const
+    return checks.flatMap(([field, ok, message]) => (ok ? [] : [{ field, message }]))
+}
+
+export const figures = (item: DraftItem) => `${item.quantity}|${item.unitPrice}|${item.total}`
+
 export function arithmeticFails(item: DraftItem) {
     const [q, u, t] = [item.quantity, item.unitPrice, item.total].map(parseAmount)
     return q !== null && u !== null && t !== null && !fitsArithmetic(q, u, t)
@@ -83,21 +120,16 @@ export function arithmeticFails(item: DraftItem) {
 
 /** Primer problema que impide guardar, con el id del campo que hay que corregir. */
 export function findProblem(draft: Draft): { field: string; message: string } | null {
-    const positive = (text: string) => (parseAmount(text) ?? 0) > 0
     if (draft.date && !isRealDate(draft.date))
         return { field: 'date', message: 'Revisa la fecha o déjala vacía.' }
     if (draft.items.length === 0) return { field: 'add', message: 'Agrega al menos un producto.' }
     for (const [index, item] of draft.items.entries()) {
-        const problem = (field: string, message: string) => ({
-            field: `${field}-${item.id}`,
-            message: `Producto ${index + 1}: ${message}`,
-        })
-        if (!item.name.trim()) return problem('name', 'escribe el nombre.')
-        if (!positive(item.quantity)) return problem('quantity', 'la cantidad debe ser mayor a 0.')
-        if (!positive(item.unitPrice)) return problem('unitPrice', 'escribe el precio.')
-        if (item.regularPrice && !positive(item.regularPrice))
-            return problem('regularPrice', 'revisa el precio normal o déjalo vacío.')
-        if (!positive(item.total)) return problem('total', 'escribe el importe.')
+        const [bad] = invalidFields(item)
+        if (bad)
+            return {
+                field: `${bad.field}-${item.id}`,
+                message: `Producto ${index + 1}: ${bad.message}`,
+            }
     }
     if (!positive(draft.total)) return { field: 'total', message: 'Escribe el total del ticket.' }
     return null

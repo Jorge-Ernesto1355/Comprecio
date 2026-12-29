@@ -7,6 +7,7 @@ import { findStore, storeKeys } from '@/src/lib/tickets/header'
 import { applyLearning, emptyLearned, learn, UNNAMED } from '@/src/lib/tickets/learning'
 import { loadLearned, loadTickets, saveTicket } from '@/src/lib/tickets/storage'
 import type { ParsedTicket } from '@/src/lib/tickets/types'
+import { openData, openItem } from './open'
 
 const KEY = 'comprecio:tickets:v1'
 const item = { quantity: 1, unitPrice: 20, regularPrice: null, total: 20, needsReview: false }
@@ -119,6 +120,7 @@ describe('revisión sin accidentes', () => {
 
     it('"1,250" en cantidad no se guarda sin confirmar si la cuenta no da', async () => {
         const { onSaved, user } = setup(ticket('JITOMATE'))
+        await openItem(user)
         const quantity = screen.getByLabelText('Cantidad')
         await user.clear(quantity)
         await user.type(quantity, '1,250')
@@ -129,6 +131,7 @@ describe('revisión sin accidentes', () => {
 
     it('Enter en un campo no guarda; en el botón sí', async () => {
         const { onSaved, user } = setup(ticket('PAN'))
+        await openItem(user)
         await user.type(screen.getByRole('textbox', { name: 'Producto 1' }), '{Enter}{Enter}')
         expect(onSaved).not.toHaveBeenCalled()
         screen.getByRole('button', { name: 'Guardar ticket' }).focus()
@@ -144,6 +147,7 @@ describe('revisión sin accidentes', () => {
 
     it('pide confirmar antes de perder cambios', async () => {
         const { onDiscard, user } = setup(ticket('PAN'))
+        await openData(user)
         await user.type(screen.getByLabelText('Tienda'), 'x')
         const discard = screen.getByRole('button', { name: 'Descartar y escanear otro' })
         await user.click(discard)
@@ -158,10 +162,13 @@ describe('revisión sin accidentes', () => {
     it('no pierde el foco al confirmar o quitar un producto', async () => {
         const { user } = setup(doubtful('PAN', 'SAL'))
         const card = (n: number) => screen.getByRole('listitem', { name: new RegExp(`o ${n}`) })
-        await user.click(screen.getAllByRole('button', { name: 'Está correcto' })[0])
-        expect(card(1)).toHaveFocus()
-        await user.click(screen.getByRole('button', { name: /Quitar producto 1/ }))
-        expect(card(1)).toHaveFocus()
+        // Al resolver se avanza al siguiente problema; sin más, a Guardar.
+        await user.click(screen.getByRole('button', { name: 'Está correcto' }))
+        expect(card(2)).toHaveFocus()
+        await user.click(screen.getByRole('button', { name: /Quitar producto 2/ }))
+        // Quitar crea otro problema: la suma. El foco va ahí.
+        expect(screen.getByRole('listitem', { name: /La suma no cuadra/ })).toHaveFocus()
+        await openItem(user)
         await user.click(screen.getByRole('button', { name: /Quitar producto 1/ }))
         expect(screen.getByRole('button', { name: 'Agregar producto' })).toHaveFocus()
     })

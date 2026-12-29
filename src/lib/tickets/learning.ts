@@ -77,6 +77,8 @@ export function applyLearning(
     ticket: ParsedTicket,
     keys: string[],
     learned: Learned,
+    /** Avisa qué nombres se aplicaron solo por parecido. */
+    onSimilar?: (index: number) => void,
 ): ParsedTicket {
     const storeKey = knownKeys(keys, learned.stores)[0]
     const names = Object.assign(
@@ -88,11 +90,12 @@ export function applyLearning(
     return {
         ...ticket,
         store: storeKey ? learned.stores[storeKey] : ticket.store,
-        items: ticket.items.map((item) => {
+        items: ticket.items.map((item, index) => {
             const found = findName(item.name, names)
             if (!found) return item
             // Un parecido puede ser otro producto: la persona lo confirma.
             const needsReview = item.needsReview || !found.exact
+            if (!found.exact) onSimilar?.(index)
             return { ...item, name: found.name, needsReview }
         }),
     }
