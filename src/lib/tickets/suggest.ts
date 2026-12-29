@@ -9,11 +9,14 @@ import { COMMON, KNOWN, OTHER } from './vocabulary'
 const RARE = 0.5
 
 const words = (list: string) => list.trim().split(/\s+/)
+/** Como `simplify`, pero la Ñ sigue siendo otra letra: "DOÑA" no es "DONA". */
+const fold = (word: string) =>
+    word.normalize('NFC').toUpperCase().split('Ñ').map(simplify).join('Ñ')
 const targets = new Map<string, { word: string; extra: number }>()
-for (const word of words(OTHER)) targets.set(simplify(word), { word, extra: RARE })
-for (const word of words(COMMON)) targets.set(simplify(word), { word, extra: 0 })
-const valid = new Set([...targets.keys(), ...words(KNOWN).map(simplify)])
-const common = new Set(words(COMMON).map(simplify))
+for (const word of words(OTHER)) targets.set(fold(word), { word, extra: RARE })
+for (const word of words(COMMON)) targets.set(fold(word), { word, extra: 0 })
+const valid = new Set([...targets.keys(), ...words(KNOWN).map(fold)])
+const common = new Set(words(COMMON).map(fold))
 
 /** Palabras vecinas que inclinan un parecido: "ANELA MOLIDA" es canela; "QUESO ANELA", panela. */
 const CONTEXT = [
@@ -21,26 +24,37 @@ const CONTEXT = [
     ['QUESO', 'PANELA'],
 ].map((pair) => pair.map(words))
 
+const pairs = (list: string) => new Set(list.split(' ').flatMap((p) => [p, p[1] + p[0]]))
+
+/** Parecidos que en palabras de hasta cuatro letras no bastan: "TANA" no es "TAMAL". */
+const LIKELY = pairs('MN HN TY CO IT')
+
 /** Letras y números que la cámara confunde. */
-const CONFUSED = new Set(
-    'O0 OD OQ OG D0 I1 L1 IL S5 B8 E3 A4 EF CG UV'.split(' ').flatMap((p) => [p, p[1] + p[0]]),
-)
+const CONFUSED = pairs('O0 OD OQ OG D0 I1 L1 IL S5 B8 E3 A4 EF CG UV')
+
+const confused = (pair: string, length: number) =>
+    CONFUSED.has(pair) || (length > 4 && LIKELY.has(pair))
 
 /**
  * Distancia de lo leído a una palabra. Perder una letra de la orilla (papel doblado o cortado) y
- * confundir parecidas cuesta menos. Con pocas letras no se admiten otros cambios: sería inventar.
+ * confundir parecidas cuesta menos. Cambiar una letra por otra que no se le parece solo se admite
+ * en palabras largas, y sobrar una, solo si está repetida: lo demás suele ser otra palabra.
  */
 function cost(read: string, word: string) {
     const lost = read.length > 3 ? 1 : Infinity
-    const other = read.length > 5 ? 1 : Infinity
+    const other = read.length > 7 ? 1 : Infinity
     const rows = [Array.from({ length: word.length + 1 }, (_, j) => j * 0.6)]
     for (let i = 1; i <= read.length; i++) {
-        const row = [i * other]
+        const row = [Infinity]
+        const doubled = read[i - 1] === read[i - 2] || read[i - 1] === read[i]
+        const extra = read.length > 5 && doubled ? 1 : Infinity
         for (let j = 1; j <= word.length; j++) {
             const [a, b] = [read[i - 1], word[j - 1]]
+            // La cámara pierde la tilde de la Ñ, pero no la inventa.
+            const alike = confused(a + b, read.length) || (a === 'N' && b === 'Ñ')
             let best = Math.min(
-                rows[i - 1][j - 1] + (a === b ? 0 : CONFUSED.has(a + b) ? 0.3 : other),
-                rows[i - 1][j] + other,
+                rows[i - 1][j - 1] + (a === b ? 0 : alike ? 0.3 : a === 'Ñ' ? Infinity : other),
+                rows[i - 1][j] + extra,
                 row[j - 1] + (i === read.length ? 0.6 : lost),
             )
             // "M" y "RN" se ven casi iguales.
@@ -55,8 +69,13 @@ function cost(read: string, word: string) {
     return rows[read.length][word.length]
 }
 
+/** Vale también el plural y el otro género: "CLASICA" es tan válida como "CLASICO". */
 const isValid = (word: string, own: Set<string>) =>
-    [word, word.replace(/S$/, ''), word.replace(/ES$/, '')].some((w) => valid.has(w) || own.has(w))
+    [word, word.replace(/S$/, ''), word.replace(/ES$/, '')]
+        .flatMap((w) =>
+            w.length > 3 ? [w, w.replace(/[AO]$/, (v) => (v === 'A' ? 'O' : 'A'))] : w,
+        )
+        .some((w) => valid.has(w) || own.has(w))
 
 /** Las palabras posibles para una dañada, la mejor primero; vacío si no hay evidencia. */
 function guess(read: string, own: Set<string>, near: string[]): string[] {
@@ -70,12 +89,16 @@ function guess(read: string, own: Set<string>, near: string[]): string[] {
         const listedPlural = plain.endsWith('S') && targets.has(plain.slice(0, -1))
         const cut = plain.length > read.length + 1 && plain.startsWith(read)
         if (read.length > 3 && cut && !listedPlural) return []
+        // Con tres letras tampoco se completa el final: "DON" no es "DONAS".
+        if (read.length === 3 && cut) continue
         // Con tres letras solo se apuesta a lo más común.
         if (read.length === 3 && extra) continue
         // Singular o plural, lo que más se parezca: "MAYONES" es mayonesa, no mayonesas.
         const plural = /[AEIOU]$/.test(plain) ? 'S' : 'ES'
         for (const end of read.endsWith('S') && !plain.endsWith('S') ? ['', plural] : ['']) {
-            if (Math.abs(plain.length + end.length - read.length) > 2) continue
+            const longer = plain.length + end.length - read.length
+            // Con una cifra ya hay un daño: no se suponen además letras perdidas ("LOT3").
+            if (Math.abs(longer) > 2 || (longer > 0 && /\d/.test(read))) continue
             const distance = cost(read, plain + end)
             const score = distance + extra - (near.includes(plain) ? 0.5 : 0)
             const found = word + end
@@ -103,7 +126,7 @@ function cacheFor(learned: string[]) {
     if (!cache) {
         const own = learned
             .flatMap((n) => n.split(/[^\p{L}\d]+/u))
-            .map(simplify)
+            .map(fold)
             .filter((w) => w.length > 2 && !/\d/.test(w))
         cache = { own: new Set(own), found: new Map() }
         caches.set(learned, cache)
@@ -112,7 +135,7 @@ function cacheFor(learned: string[]) {
 }
 
 function options(token: string, others: string[], { own, found }: ReturnType<typeof cacheFor>) {
-    const read = simplify(token)
+    const read = fold(token)
     const digits = read.replace(/\D/g, '').length
     // Tamaños ("40GR", "1L"), cantidades y códigos no se tocan.
     if (read.length < 3 || digits >= read.length - digits || /^[1-9]\d*[A-Z]{1,3}$/.test(read))
@@ -148,7 +171,7 @@ export function suggestNames(name: string, learned = NONE): string[] {
     const cache = cacheFor(learned)
     // Los pedazos impares son las palabras; lo demás se conserva tal cual.
     const parts = name.split(/([\p{L}\d]+)/u)
-    const plain = parts.map((part, i) => (i % 2 ? simplify(part) : ''))
+    const plain = parts.map((part, i) => (i % 2 ? fold(part) : ''))
     const found = parts.map((part, i) => (i % 2 ? options(part, plain.toSpliced(i, 1), cache) : []))
     const build = (pick: number) =>
         parts

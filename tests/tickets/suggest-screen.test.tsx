@@ -10,14 +10,19 @@ import { openItem } from './open'
 beforeEach(() => localStorage.clear())
 afterEach(cleanup)
 
-function setup(name: string, reasons: Reason[], total = 20) {
+function setup(
+    name: string,
+    reasons: Reason[],
+    total = 20,
+    flagged = reasons.length > 0 || total !== 20,
+) {
     const item = { name, quantity: 1, unitPrice: 20, regularPrice: null, total: 20 }
     const ticket = {
         store: 'La Esquina',
         date: null,
         total,
         totalMatches: total === 20,
-        items: [{ ...item, needsReview: reasons.length > 0 || total !== 20 }],
+        items: [{ ...item, needsReview: flagged }],
     }
     render(
         <Review
@@ -115,6 +120,49 @@ describe('jerarquía de botones', () => {
         await user.type(field, 'CHE LALA')
         expect(screen.getByRole('button', { name: '¿Es «LECHE LALA»?' })).toBeInTheDocument()
         expect(primaries()).toEqual(['Está correcto'])
+    })
+
+    it.each([[[{ kind: 'unchecked' }]], [[]]] as Reason[][][])(
+        'sin duda del nombre la principal es "Está correcto" y la sugerencia va justo encima (%j)',
+        (reasons) => {
+            // Sin motivos, el producto va marcado y sin más causa que "Sin comprobar".
+            setup('EPINO 1KG', reasons, 20, true)
+            expect(primaries()).toEqual(['Está correcto'])
+            const confirm = screen.getByRole('button', { name: 'Está correcto' })
+            expect(confirm.previousElementSibling).toBe(suggestion())
+        },
+    )
+
+    it('con la lista vacía, el botón de la suma lleva al producto con dudas', async () => {
+        const user = setup('EPINO 1KG', [{ kind: 'name' }], 25)
+        await user.click(screen.getByRole('button', { name: 'Ver el producto con dudas' }))
+        expect(screen.getByRole('listitem', { name: 'Producto 1, por revisar' })).toHaveFocus()
+        expect(suggestion()).toBeInTheDocument()
+    })
+
+    it('sin tarjetas, "Seguir revisando" es la principal', async () => {
+        const user = setup('EPINO 1KG', [{ kind: 'name' }])
+        await user.click(suggestion()!)
+        await user.click(screen.getByRole('button', { name: 'Descartar y escanear otro' }))
+        expect(primaries()).toEqual(['Seguir revisando'])
+    })
+
+    it('"Seguir revisando" es secundaria junto a una tarjeta, con el foco', async () => {
+        const user = setup('EPINO 1KG', [{ kind: 'name' }, { kind: 'unchecked' }])
+        await user.click(suggestion()!)
+        await user.click(screen.getByRole('button', { name: 'Descartar y escanear otro' }))
+        expect(primaries()).toEqual(['Está correcto'])
+        expect(screen.getByRole('button', { name: 'Seguir revisando' })).toHaveFocus()
+    })
+
+    it('deshacer con la lista cerrada deja el foco en la lista', async () => {
+        const user = setup('EPINO 1KG', [])
+        await openItem(user)
+        await user.click(suggestion()!)
+        const list = screen.getByRole('button', { name: /^1 producto/ })
+        await user.click(list)
+        await user.click(screen.getByRole('button', { name: 'Deshacer' }))
+        expect(list).toHaveFocus()
     })
 
     it('en la lista la sugerencia va después de los campos', async () => {

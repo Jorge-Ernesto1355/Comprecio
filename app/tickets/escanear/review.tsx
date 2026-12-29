@@ -143,7 +143,9 @@ export function Review({
     // El destino del foco puede aparecer hasta que se vuelve a dibujar.
     useEffect(() => {
         if (!wanted.current) return
-        document.getElementById(wanted.current)?.focus()
+        // Con la lista cerrada su renglón no existe: el foco va a la lista, no a la nada.
+        const target = document.getElementById(wanted.current) ?? document.getElementById('list')
+        target?.focus()
         wanted.current = null
     })
 
@@ -154,6 +156,11 @@ export function Review({
     const inPanel = (key: ProblemKey) => dataOpen && (key === 'sum' || key === 'date')
     const cards = problems.filter((key) => key !== `item-${editing}` && !inPanel(key))
     const current = active && cards.includes(active) ? active : cards[0]
+    // Toda tarjeta abierta trae su principal, salvo la vacía y la de una fecha sin corregir.
+    const cardPrimary =
+        current === 'date'
+            ? !draft.date || isRealDate(draft.date)
+            : current !== undefined && current !== 'empty'
     const listed = draft.items.filter((i) => i.id === editing || !problems.includes(`item-${i.id}`))
     const ready = draft.items.filter((i) => !i.needsReview && !hasItemProblem(i, draft)).length
     const unchecked = listed.filter((i) => i.needsReview).length
@@ -476,9 +483,17 @@ export function Review({
                         wanted.current = 'p-sum'
                         change({ items: draft.items.filter((i) => i.id !== item.id) })
                     }}
+                    listed={listed.length}
                     onShowList={() => {
-                        setListOpen(true)
-                        wanted.current = 'list'
+                        const first = cards.find((k) => k.startsWith('item-'))
+                        if (listed.length) {
+                            setListOpen(true)
+                            wanted.current = 'list'
+                        } else if (first) open(first)
+                        else {
+                            hold('sum', [])
+                            add()
+                        }
                     }}
                     onDone={done}
                 />
@@ -907,7 +922,7 @@ export function Review({
                     <button
                         type="button"
                         autoFocus
-                        className={primary}
+                        className={cardPrimary ? secondary : primary}
                         onClick={() => {
                             wanted.current = 'discard'
                             setDiscarding(false)

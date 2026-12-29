@@ -137,6 +137,26 @@ describe('sugerencias de nombre', () => {
         expect(fine.filter((name) => suggestNames(name).length)).toEqual([])
     })
 
+    it('no toca nombres de marca ni variantes de género y número', () => {
+        const fine = [
+            ...['CORN FLAKES', 'MOLE DOÑA MARIA', 'TEQUILA DON JULIO', 'TEQUILA JOSE CUERVO'],
+            ...['VINO CASA MADERO', 'KLEENEX BOLSILLO', 'PIZZA CONGELADA', 'CHOKIS CLASICA'],
+            ...['PAN TOSTADO', 'CEREAL SPECIAL K', 'PATITAS', 'LOT3', 'GALLETAS SURTIDAS'],
+            ...['DOÑA', 'DON'],
+        ]
+        expect(fine.filter((name) => suggestNames(name).length)).toEqual([])
+    })
+
+    it('no cambia una letra que no se confunde, ni en palabras cortas una que apenas se parece', () => {
+        expect(suggestNames('FLANEZ')).toEqual([])
+        expect(suggestNames('TANA')).toEqual(['BOTANA'])
+    })
+
+    it('la Ñ no es N, pero se repone si lo leído no es palabra', () => {
+        expect(suggestNames('PANALES ETAPA 4')).toEqual(['PAÑALES ETAPA 4'])
+        expect(suggestNames('DOÑAS')).toEqual([])
+    })
+
     it('nunca propone CONDON', () => {
         expect(['ONDON', 'C0ND0N', 'CONDN'].flatMap((n) => suggestNames(n))).not.toContain('CONDON')
     })

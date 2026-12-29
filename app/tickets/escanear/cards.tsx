@@ -139,8 +139,12 @@ export function ItemCard({
     const fixes = causes.filter((c) => c.fix)
     // "No, es «…»" deshace algo aprendido: no es lo que se invita a tocar.
     const numeric = fixes.filter((c) => c.reason?.kind !== 'learned')
-    // Lo que la persona ya tecleó pesa más que una adivinanza.
-    const guessFirst = !numeric.length && suggestions.length > 0 && item.name === item.shownName
+    // Solo manda si la duda es del nombre; lo que la persona ya tecleó pesa más que adivinar.
+    const guessFirst =
+        !numeric.length &&
+        suggestions.length > 0 &&
+        item.name === item.shownName &&
+        causes.some((c) => c.reason?.kind === 'name' && c.fields.includes('name'))
     const fixButton = (cause: Cause) => (
         <button
             key={cause.message}
@@ -180,12 +184,12 @@ export function ItemCard({
             )}
             <ItemEditor item={item} number={number} fields={fields} onChange={onChange} />
             {numeric.map(fixButton)}
+            {fixes.filter((c) => !numeric.includes(c)).map(fixButton)}
             <Suggestions
                 names={suggestions}
                 main={guessFirst}
                 onPick={(event, picked) => act(event, () => onSuggest(picked))}
             />
-            {fixes.filter((c) => !numeric.includes(c)).map(fixButton)}
             <button
                 type="button"
                 className={numeric.length || guessFirst ? secondary : primary}
@@ -233,6 +237,7 @@ export function ItemCard({
 export function SumCard({
     draft,
     doubtful,
+    listed,
     active,
     act,
     onOpen,
@@ -244,6 +249,8 @@ export function SumCard({
 }: {
     draft: Draft
     doubtful: number
+    /** Productos en la lista de abajo; sin ellos no hay nada que comparar ahí. */
+    listed: number
     active: boolean
     act: Act
     onOpen: () => void
@@ -341,7 +348,13 @@ export function SumCard({
                 </button>
             ) : (
                 <button type="button" className={primary} onClick={onShowList}>
-                    Comparar todos los productos
+                    {listed
+                        ? 'Comparar todos los productos'
+                        : doubtful === 0
+                          ? 'Agregar producto'
+                          : doubtful === 1
+                            ? 'Ver el producto con dudas'
+                            : 'Ver el primer producto con dudas'}
                 </button>
             )}
         </Card>
