@@ -412,7 +412,10 @@ export function Review({
                         wanted.current = 'p-sum'
                         change({ items: draft.items.filter((i) => i.id !== item.id) })
                     }}
-                    onShowList={() => setListOpen(true)}
+                    onShowList={() => {
+                        setListOpen(true)
+                        wanted.current = 'list'
+                    }}
                     onDone={done}
                 />
             )
@@ -622,6 +625,7 @@ export function Review({
             {listed.length > 0 && (
                 <section className="flex flex-col gap-2">
                     <button
+                        id="list"
                         type="button"
                         aria-expanded={listOpen}
                         className={`${secondary} justify-between`}
@@ -636,7 +640,7 @@ export function Review({
                         </span>
                         <ChevronDown
                             aria-hidden
-                            className={`size-5 transition-transform ${listOpen ? 'rotate-180' : ''}`}
+                            className={`size-5 transition-transform motion-reduce:transition-none ${listOpen ? 'rotate-180' : ''}`}
                         />
                     </button>
                     {listOpen && (

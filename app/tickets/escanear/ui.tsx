@@ -3,7 +3,7 @@
 import { useCallback } from 'react'
 
 export const button =
-    'flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+    'flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold transition-transform motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 export const primary = `${button} bg-primary text-white hover:bg-primary-deep`
 export const secondary = `${button} border border-edge bg-surface text-primary-deep hover:bg-primary-soft`
 
@@ -76,10 +76,10 @@ export function leave(id: string, x: number) {
     ghost
         .animate(
             [
-                { opacity: 0.9, transform: 'none' },
+                { opacity: 0.6, transform: 'none' },
                 { opacity: 0, transform: `translateX(${x}px)` },
             ],
-            { duration: 220, easing: 'ease-out' },
+            { duration: 180, easing: 'ease-out' },
         )
         .finished.then(remove, remove)
 }

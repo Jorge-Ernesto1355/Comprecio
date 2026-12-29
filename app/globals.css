@@ -17,6 +17,11 @@
     --font-display: var(--font-sora);
 }
 
+/* La barra de deshacer no debe tapar lo que recibe el foco. */
+html {
+    scroll-padding-bottom: 5rem;
+}
+
 /* Solo transform y opacity. Con movimiento reducido no hay animaciones y no se pierde nada. */
 @media (prefers-reduced-motion: no-preference) {
     .enter {
