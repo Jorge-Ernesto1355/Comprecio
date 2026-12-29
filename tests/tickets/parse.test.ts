@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest'
+import { findDate, findStore } from '@/src/lib/tickets/header'
+import { parseBoxes, parseMoney } from '@/src/lib/tickets/parse'
+import { oneLine, ticketBoxes, twoLines, type Line } from './boxes'
+
+const parse = (lines: Line[], options?: Parameters<typeof ticketBoxes>[1]) =>
+    parseBoxes(ticketBoxes(lines, options)).ticket
+
+const replace = (lines: Line[], from: string, to: string): Line[] =>
+    lines.map((line) => line.map(([x, text]) => [x, text === from ? to : text]))
+
+describe('intérprete de tickets', () => {
+    it('lee un renglón por producto, con oferta, tienda, fecha y total', () => {
+        const ticket = parse(oneLine)
+        expect(ticket).toMatchObject({
+            store: 'Abarrotes La Esquina',
+            date: '2026-03-05',
+            total: 64.65,
+            totalMatches: true,
+        })
+        expect(ticket.items).toEqual([
+            {
+                name: 'LECHE ENTERA 1L',
+                quantity: 2,
+                unitPrice: 25.5,
+                regularPrice: null,
+                total: 51,
+                needsReview: false,
+            },
+            {
+                name: 'JITOMATE',
+                quantity: 0.455,
+                unitPrice: 30,
+                regularPrice: 39.9,
+                total: 13.65,
+                needsReview: false,
+            },
+        ])
+    })
+
+    it('lee dos renglones por producto y usa el precio neto', () => {
+        const { items, totalMatches } = parse(twoLines)
+        expect(totalMatches).toBe(true)
+        expect(items.map((i) => [i.name, i.quantity, i.unitPrice, i.total])).toEqual([
+            ['VASO DESECHABLE 25PZ', 12, 48.26, 579.07],
+            ['AZUCAR ESTANDAR 1/900gr', 6, 19.55, 117.3],
+        ])
+        expect(items.every((i) => !i.needsReview)).toBe(true)
+    })
+
+    it('aguanta una foto inclinada', () => {
+        expect(parse(oneLine, { slope: 0.07 })).toEqual(parse(oneLine))
+    })
+
+    it('marca todo si la suma no cuadra y nunca cambia el total impreso', () => {
+        const ticket = parse(replace(oneLine, '51.00', '57.00'))
+        expect(ticket.totalMatches).toBe(false)
+        expect(ticket.total).toBe(64.65)
+        expect(ticket.items.every((i) => i.needsReview)).toBe(true)
+    })
+
+    it('marca la cantidad que no se pudo leer en vez de darla por buena', () => {
+        const lines = replace(twoLines, '6', '&')
+        const sugar = parse(lines).items[1]
+        expect(sugar).toMatchObject({ unitPrice: 19.55, total: 117.3, needsReview: true })
+    })
+
+    it('no invierte cantidad y precio cuando se pierde el precio', () => {
+        const ticket = parse([
+            [[100, 'CANTIDAD PRECIO IMPORTE']],
+            [[100, 'BOLSA CHICA']],
+            [
+                [100, '0.07'],
+                [700, '56'],
+                [1100, '3.91'],
+            ],
+            [
+                [700, 'TOTAL'],
+                [1100, '3.91'],
+            ],
+        ])
+        expect(ticket.items[0]?.needsReview ?? true).toBe(true)
+    })
+
+    it('marca las lecturas con poca seguridad', () => {
+        const ticket = parse(oneLine, { confidence: 0.6 })
+        expect(ticket.items.every((i) => i.needsReview)).toBe(true)
+    })
+
+    it('marca una oferta sin precio normal legible', () => {
+        const ticket = parse(replace(oneLine, '39.90 OFERTA 30.00', '0FERTA 30.00'))
+        expect(ticket.items[1]).toMatchObject({ regularPrice: null, needsReview: true })
+    })
+
+    it('corrige un centavo del total solo si otro importe impreso cuadra', () => {
+        const lines: Line[] = [
+            ...replace(oneLine.slice(0, 6), '64.65', '64.64'),
+            [
+                [700, 'TARJETA'],
+                [1100, '64.65'],
+            ],
+        ]
+        expect(parse(lines)).toMatchObject({ total: 64.65, totalMatches: true })
+    })
+
+    it('reconoce el total aunque la etiqueta no se lea', () => {
+        const ticket = parse(replace(oneLine, 'TOTAL', '~~'))
+        expect(ticket.items).toHaveLength(2)
+    })
+
+    it('no inventa nada de una foto que no es ticket', () => {
+        expect(parse([[[100, 'Lista de tareas']], [[100, 'comprar leche']]])).toMatchObject({
+            store: null,
+            date: null,
+            items: [],
+            total: null,
+            totalMatches: false,
+        })
+        expect(parseBoxes([]).ticket.items).toEqual([])
+    })
+})
+
+describe('encabezado e importes', () => {
+    it('no inventa fechas cortadas o imposibles', () => {
+        expect(findDate(['1/10/2026 10:23'])).toBeNull()
+        expect(findDate(['1.03/2026'])).toBeNull()
+        expect(findDate(['31/02/2026'])).toBeNull()
+        expect(findDate(['Fecha: 30/10/2026 - 11:21'])).toBe('2026-10-30')
+    })
+
+    it('no confunde el régimen fiscal con una tienda y completa el margen cortado', () => {
+        expect(findStore(['General de Ley Personas Morales'])).toBeNull()
+        expect(findStore(['ROTERA LA PALMA'])).toBe('Abarrotera La Palma')
+    })
+
+    it('entiende los formatos de importe', () => {
+        expect(['$1,234.50', 'S4.77', '1O.99', '-5.00'].map(parseMoney)).toEqual([
+            1234.5, 4.77, 10.99, -5,
+        ])
+        expect(['48.255', '1/40gr', '12'].map(parseMoney)).toEqual([null, null, null])
+    })
+})

@@ -1,0 +1,93 @@
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Review } from '@/app/tickets/escanear/review'
+import { Scanner } from '@/app/tickets/escanear/scanner'
+import { parseAmount, toDraft } from '@/src/lib/tickets/draft'
+import { loadTickets } from '@/src/lib/tickets/storage'
+import { rotate } from '@/src/lib/tickets/image'
+
+const ticket = {
+    store: 'La Esquina',
+    date: null,
+    total: 25,
+    totalMatches: false,
+    items: [
+        {
+            name: 'PAN',
+            quantity: 1,
+            unitPrice: 20,
+            regularPrice: null,
+            total: 20,
+            needsReview: true,
+        },
+    ],
+}
+
+beforeEach(() => localStorage.clear())
+afterEach(cleanup)
+
+describe('revisión', () => {
+    const setup = () => {
+        const onSaved = vi.fn()
+        render(
+            <Review
+                initial={toDraft(ticket, ticket)}
+                readStore="La Esquina"
+                storeKeys={['nombre:LAESQUINA']}
+                onSaved={onSaved}
+                onDiscard={() => {}}
+            />,
+        )
+        return { onSaved, user: userEvent.setup() }
+    }
+
+    it('avisa de la suma y de lo dudoso, y pide confirmar antes de guardar así', async () => {
+        const { onSaved, user } = setup()
+        expect(screen.getByText(/La suma no cuadra/)).toBeInTheDocument()
+        expect(screen.getByText('Revisar')).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Guardar ticket' }))
+        expect(onSaved).not.toHaveBeenCalled()
+        await user.click(screen.getByRole('button', { name: 'Guardar de todos modos' }))
+        expect(onSaved).toHaveBeenCalled()
+        expect(loadTickets()[0].items[0].needsReview).toBe(true)
+    })
+
+    it('permite agregar un producto y no guarda precios vacíos', async () => {
+        const { onSaved, user } = setup()
+        await user.click(screen.getByRole('button', { name: 'Agregar producto' }))
+        await user.click(screen.getByRole('button', { name: 'Guardar ticket' }))
+        expect(screen.getByRole('alert')).toHaveTextContent('Producto 2: escribe el nombre.')
+        await user.click(screen.getByRole('button', { name: /Quitar producto 2/ }))
+        expect(screen.queryByLabelText('Producto 2')).not.toBeInTheDocument()
+        expect(onSaved).not.toHaveBeenCalled()
+    })
+})
+
+describe('entrada y utilidades', () => {
+    it('rechaza un archivo que no es imagen', async () => {
+        render(<Scanner />)
+        const input = screen.getByLabelText('Subir una foto')
+        await userEvent
+            .setup({ applyAccept: false })
+            .upload(input, new File(['hola'], 'nota.txt', { type: 'text/plain' }))
+        expect(await screen.findByRole('alert')).toHaveTextContent('no es una foto')
+    })
+
+    it('entiende comas y miles', () => {
+        expect(['12,5', '1,234.50', '$ 8', 'abc', ''].map(parseAmount)).toEqual([
+            12.5,
+            1234.5,
+            8,
+            null,
+            null,
+        ])
+    })
+
+    it('gira la imagen un cuarto de vuelta y regresa igual', () => {
+        const image = { data: Uint8Array.from([1, 2, 3, 4, 5, 6]), width: 3, height: 2 }
+        expect([...rotate(image, 90).data]).toEqual([4, 1, 5, 2, 6, 3])
+        expect(rotate(rotate(image, 90), 270)).toEqual(image)
+        expect([...rotate(rotate(image, 180), 180).data]).toEqual([...image.data])
+    })
+})
