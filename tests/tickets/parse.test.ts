@@ -170,3 +170,18 @@ describe('productos que se llaman como una etiqueta', () => {
         expect(ticket.totalMatches).toBe(true)
     })
 })
+
+describe('tienda desconocida con la cantidad después del nombre', () => {
+    it('no deja la cantidad pegada al nombre', () => {
+        const [item] = parse([
+            [[100, 'DESCRIPCION CANT PRECIO IMPORTE']],
+            [
+                [100, 'JABON 400G'],
+                [600, '3'],
+                [800, '17.00'],
+                [1100, '51.00'],
+            ],
+        ]).items
+        expect(item).toMatchObject({ name: 'JABON 400G', quantity: 3 })
+    })
+})

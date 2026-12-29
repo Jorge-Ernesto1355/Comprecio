@@ -327,7 +327,15 @@ export function parseBoxes(boxes: TextBox[]): Reading {
                   confidence: Math.min(...priceRow.lead.map((w) => w.confidence)),
               }
             : (name ?? { text: '', confidence: 0 })
-        candidates.push(toCandidate(description.text, priceRow, description.confidence))
+        const candidate = toCandidate(description.text, priceRow, description.confidence)
+        // Si la columna de cantidad va después del nombre, no forma parte de él.
+        const last = own ? priceRow.lead.at(-1) : undefined
+        if (last && candidate.checked && parseQuantity(last.text) === candidate.item.quantity) {
+            const { name: full } = candidate.item
+            if (full.endsWith(` ${last.text}`))
+                candidate.item.name = full.slice(0, -last.text.length - 1)
+        }
+        candidates.push(candidate)
         name = null
     }
 
