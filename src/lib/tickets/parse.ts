@@ -165,7 +165,7 @@ interface PriceRow {
     /** Palabras antes de la primera columna de precios. */
     lead: Word[]
     money: { value: number; word: Word }[]
-    /** Números sueltos que pueden ser la cantidad. */
+    /** Números sueltos a la izquierda del precio: pueden ser la cantidad. */
     numbers: number[]
     offer: boolean
 }
@@ -182,7 +182,7 @@ function asPriceRow(row: Row, rightEdge: number, width: number): PriceRow | null
     const after = row.words.slice(row.words.indexOf(last.word) + 1)
     if (after.some((w) => w.text.length > 2)) return null
 
-    const offer = row.words.some((w) => /OFERT/i.test(w.text))
+    const offer = row.words.some((w) => /[O0Q]?F[E£]RT/i.test(w.text))
     // Una cantidad como "13.54" tiene forma de dinero: a la izquierda de la descripción no es precio.
     const firstDescription = row.words.findIndex((w) => isDescription(w.text))
     const prices = money.filter(
@@ -190,9 +190,11 @@ function asPriceRow(row: Row, rightEdge: number, width: number): PriceRow | null
     )
     if (prices.length === 0) return null
     const priceWords = new Set(prices.map((m) => m.word))
+    // Cantidad x precio es conmutativo: sin mirar la posición, se podrían invertir.
+    const unitAt = prices.length > 1 ? prices[prices.length - 2].word.x : prices[0].word.x
     const firstPrice = row.words.indexOf(prices[0].word)
     const numbers = row.words
-        .filter((w) => !priceWords.has(w))
+        .filter((w) => w.x < unitAt && (!priceWords.has(w) || w.x < prices[0].word.x))
         .map((w) => parseQuantity(w.text.replace(/^[xX]|[xX]$/g, '')))
         .filter((n): n is number => n !== null && n > 0)
     return { lead: row.words.slice(0, firstPrice), money: prices, numbers, offer }
@@ -216,9 +218,10 @@ function toCandidate(name: string, row: PriceRow, nameConfidence: number): Candi
     if (quantity === null) {
         if (unit !== null && unit > 0) {
             const inferred = Math.round((total / unit) * 1000) / 1000
-            // Sin cantidad legible solo se acepta una división exacta.
-            checked = fitsArithmetic(Math.round(inferred), unit, total)
-            quantity = checked ? Math.round(inferred) : inferred
+            // Sin cantidad legible no hay comprobación: se propone y la persona la revisa.
+            quantity = fitsArithmetic(Math.round(inferred), unit, total)
+                ? Math.round(inferred)
+                : inferred
         } else {
             const read = row.numbers.at(-1)
             quantity = read !== undefined && Number.isInteger(read) && read < 100 ? read : 1
@@ -234,7 +237,9 @@ function toCandidate(name: string, row: PriceRow, nameConfidence: number): Candi
         nameConfidence < 0.75 ||
         !/\p{L}{2}/u.test(name) ||
         used.some((m) => m.word.confidence < 0.85) ||
-        (row.offer && (regular === null || regular <= unitPrice))
+        (row.offer && (regular === null || regular <= unitPrice)) ||
+        // Un precio mayor antes del pagado, sin la palabra OFERTA: puede ser una oferta mal leída.
+        (!row.offer && before.length >= 2 && before[before.length - 2].value > unitPrice)
     return {
         item: {
             name: name || 'Producto sin nombre',

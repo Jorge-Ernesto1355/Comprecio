@@ -22,7 +22,9 @@ export async function readTicket(photo: Gray, recognize: Recognize) {
         const turned = rotate(clean, turn)
         const skew = findSkew(turned)
         const image = Math.abs(skew) >= 1 ? rotate(turned, skew) : turned
-        return read(image, turn)
+        const next = await read(image, turn)
+        next.level = image === turned ? null : turned
+        return next
     }
     const read = async (image: Gray, turn: number) => {
         const boxes = await recognize(image)
@@ -30,6 +32,8 @@ export async function readTicket(photo: Gray, recognize: Recognize) {
         const tall = boxes.filter((b) => b.box.height > b.box.width * 1.5).length
         return {
             image,
+            /** La foto sin enderezar, si se enderezó. */
+            level: null as Gray | null,
             turn,
             reading: parseBoxes(boxes),
             confidence,
@@ -58,11 +62,34 @@ export async function readTicket(photo: Gray, recognize: Recognize) {
         }
     }
 
-    if (!best.reading.ticket.totalMatches && best.boxes > 0) {
+    if (!isTicket(best.reading)) return best.reading
+    let { reading } = best
+    if (!reading.ticket.totalMatches) {
         // Segundo intento a otra escala: a veces recupera un dígito que no se leyó bien.
-        keep(await read(scale(best.image, 0.75), best.turn))
+        const retry = await read(scale(best.image, 0.75), best.turn)
+        if (score(retry.reading, retry.confidence) > score(best.reading, best.confidence))
+            reading = crossCheck(retry.reading, best.reading)
     }
-    return best.reading
+    if (reading.ticket.date === null && best.level) {
+        // En papel curvo, enderezar puede estropear el renglón de la fecha.
+        const { date } = (await read(best.level, best.turn)).reading.ticket
+        reading = { ...reading, ticket: { ...reading.ticket, date } }
+    }
+    return reading
+}
+
+/** Si dos lecturas del mismo producto no coinciden, la persona debe revisarlo. */
+function crossCheck(chosen: Reading, other: Reading): Reading {
+    const items = chosen.ticket.items.map((item) => {
+        const twin = other.ticket.items.find((o) => o.name === item.name)
+        const differs =
+            twin &&
+            (['quantity', 'unitPrice', 'regularPrice', 'total'] as const).some(
+                (field) => twin[field] !== item[field],
+            )
+        return differs ? { ...item, needsReview: true } : item
+    })
+    return { ...chosen, ticket: { ...chosen.ticket, items } }
 }
 
 function scale({ data, width, height }: Gray, factor: number): Gray {

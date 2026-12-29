@@ -1,0 +1,286 @@
+'use client'
+
+import { Check, Plus, Trash2, TriangleAlert } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import {
+    arithmeticFails,
+    draftMatches,
+    draftSum,
+    emptyItem,
+    findProblem,
+    parseAmount,
+    toResult,
+    type Draft,
+    type DraftItem,
+} from '@/src/lib/tickets/draft'
+import { saveTicket, StorageError } from '@/src/lib/tickets/storage'
+
+export const button =
+    'flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+export const primary = `${button} bg-primary text-white hover:bg-primary-deep`
+export const secondary = `${button} border border-line bg-surface text-primary-deep hover:bg-primary-soft`
+
+const input =
+    'min-h-11 w-full min-w-0 rounded-lg border border-line bg-surface px-3 text-base focus-visible:outline-2 focus-visible:outline-primary'
+
+const money = (value: number) =>
+    value.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })
+
+function Field({
+    id,
+    label,
+    value,
+    onChange,
+    ...props
+}: {
+    id: string
+    label: string
+    value: string
+    onChange: (value: string) => void
+} & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange'>) {
+    return (
+        <label htmlFor={id} className="flex min-w-0 flex-col gap-1 text-sm text-muted">
+            {label}
+            <input
+                {...props}
+                id={id}
+                value={value}
+                onChange={(event) => onChange(event.target.value)}
+                className={`${input} text-foreground`}
+            />
+        </label>
+    )
+}
+
+export function Review({
+    initial,
+    readStore,
+    storeKeys,
+    onSaved,
+    onDiscard,
+}: {
+    initial: Draft
+    readStore: string | null
+    storeKeys: string[]
+    onSaved: () => void
+    onDiscard: () => void
+}) {
+    const [draft, setDraft] = useState(initial)
+    const [error, setError] = useState('')
+    const [confirmed, setConfirmed] = useState(false)
+    const heading = useRef<HTMLHeadingElement>(null)
+    const nextId = useRef(initial.items.length)
+
+    useEffect(() => heading.current?.focus(), [])
+
+    const change = (next: Partial<Draft>) => {
+        setDraft((current) => ({ ...current, ...next }))
+        setError('')
+        setConfirmed(false)
+    }
+    const changeItem = (id: number, next: Partial<DraftItem>) =>
+        change({ items: draft.items.map((i) => (i.id === id ? { ...i, ...next } : i)) })
+
+    const pending = draft.items.filter((i) => i.needsReview).length
+    const total = parseAmount(draft.total)
+    const sum = draftSum(draft)
+
+    function save(event: React.FormEvent) {
+        event.preventDefault()
+        const problem = findProblem(draft)
+        if (problem) {
+            setError(problem.message)
+            document.getElementById(problem.field)?.focus()
+            return
+        }
+        // Guardar datos dudosos pide una segunda confirmación.
+        if ((pending > 0 || !draftMatches(draft)) && !confirmed) {
+            setConfirmed(true)
+            setError(
+                'Todavía hay datos por revisar o la suma no cuadra. Si así está bien, toca "Guardar de todos modos".',
+            )
+            return
+        }
+        try {
+            const result = toResult(draft)
+            saveTicket(result, {
+                keys: storeKeys,
+                readStore,
+                store: result.store,
+                names: draft.items.flatMap((i) =>
+                    i.readName === null ? [] : [{ read: i.readName, final: i.name }],
+                ),
+            })
+            onSaved()
+        } catch (cause) {
+            console.error(cause)
+            setError(
+                cause instanceof StorageError
+                    ? cause.message
+                    : 'No se pudo guardar. Revisa los datos y vuelve a intentar.',
+            )
+        }
+    }
+
+    return (
+        <form onSubmit={save} noValidate className="flex flex-col gap-5">
+            <h2
+                ref={heading}
+                tabIndex={-1}
+                className="font-display text-xl font-semibold outline-none"
+            >
+                Revisa tu ticket
+            </h2>
+            {pending > 0 && (
+                <p className="flex items-start gap-2 rounded-xl border-2 border-danger p-3">
+                    <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-danger" />
+                    {pending === 1
+                        ? 'Hay 1 producto marcado con "Revisar".'
+                        : `Hay ${pending} productos marcados con "Revisar".`}{' '}
+                    Compáralos con tu ticket.
+                </p>
+            )}
+
+            <Field
+                id="store"
+                label="Tienda"
+                value={draft.store}
+                placeholder="No se ve en la foto"
+                maxLength={120}
+                onChange={(store) => change({ store })}
+            />
+            <Field
+                id="date"
+                label={draft.date ? 'Fecha' : 'Fecha (no se ve en la foto)'}
+                type="date"
+                value={draft.date}
+                onChange={(date) => change({ date })}
+            />
+
+            <ol className="flex flex-col gap-3">
+                {draft.items.map((item, index) => (
+                    <li
+                        key={item.id}
+                        aria-label={`Producto ${index + 1}${item.needsReview ? ', por revisar' : ''}`}
+                        className={`flex flex-col gap-3 rounded-2xl bg-surface p-3 ${
+                            item.needsReview ? 'border-2 border-dashed border-danger' : 'border border-line'
+                        }`}
+                    >
+                        {item.needsReview && (
+                            <p className="flex items-center gap-2 font-semibold text-danger">
+                                <TriangleAlert aria-hidden className="size-5" />
+                                Revisar
+                            </p>
+                        )}
+                        <Field
+                            id={`name-${item.id}`}
+                            label={`Producto ${index + 1}`}
+                            value={item.name}
+                            maxLength={120}
+                            onChange={(name) => changeItem(item.id, { name })}
+                        />
+                        <div className="grid grid-cols-2 gap-3">
+                            {(
+                                [
+                                    ['quantity', 'Cantidad'],
+                                    ['unitPrice', 'Precio pagado'],
+                                    ['regularPrice', 'Precio normal (si hubo oferta)'],
+                                    ['total', 'Importe'],
+                                ] as const
+                            ).map(([key, label]) => (
+                                <Field
+                                    key={key}
+                                    id={`${key}-${item.id}`}
+                                    label={label}
+                                    inputMode="decimal"
+                                    value={item[key]}
+                                    // Tocar un número cuenta como haberlo revisado.
+                                    onChange={(value) =>
+                                        changeItem(item.id, { [key]: value, needsReview: false })
+                                    }
+                                />
+                            ))}
+                        </div>
+                        {arithmeticFails(item) && (
+                            <p className="text-sm text-danger">
+                                Cantidad por precio no da el importe.
+                            </p>
+                        )}
+                        <div className="flex flex-wrap justify-between gap-2">
+                            {item.needsReview ? (
+                                <button
+                                    type="button"
+                                    className={secondary}
+                                    onClick={() => changeItem(item.id, { needsReview: false })}
+                                >
+                                    <Check aria-hidden className="size-5" />
+                                    Está correcto
+                                </button>
+                            ) : (
+                                <span />
+                            )}
+                            <button
+                                type="button"
+                                className={`${button} text-danger`}
+                                aria-label={`Quitar producto ${index + 1}: ${item.name}`}
+                                onClick={() =>
+                                    change({ items: draft.items.filter((i) => i.id !== item.id) })
+                                }
+                            >
+                                <Trash2 aria-hidden className="size-5" />
+                                Quitar
+                            </button>
+                        </div>
+                    </li>
+                ))}
+            </ol>
+            <button
+                id="add"
+                type="button"
+                className={secondary}
+                onClick={() => change({ items: [...draft.items, emptyItem(nextId.current++)] })}
+            >
+                <Plus aria-hidden className="size-5" />
+                Agregar producto
+            </button>
+
+            <Field
+                id="total"
+                label="Total del ticket"
+                inputMode="decimal"
+                value={draft.total}
+                onChange={(value) => change({ total: value })}
+            />
+            <p
+                role="status"
+                className={`flex items-start gap-2 ${draftMatches(draft) ? 'text-success' : 'font-semibold text-danger'}`}
+            >
+                {draftMatches(draft) ? (
+                    <>
+                        <Check aria-hidden className="mt-0.5 size-5 shrink-0" />
+                        La suma de los productos cuadra con el total.
+                    </>
+                ) : (
+                    <>
+                        <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
+                        {total === null
+                            ? `Los productos suman ${money(sum)}. Escribe el total del ticket.`
+                            : `La suma no cuadra: los productos suman ${money(sum)} y el total dice ${money(total)}. Puede faltar un producto o haber un precio mal leído.`}
+                    </>
+                )}
+            </p>
+
+            {error && (
+                <p role="alert" className="rounded-xl border-2 border-danger p-3">
+                    {error}
+                </p>
+            )}
+            <button type="submit" className={primary}>
+                {confirmed ? 'Guardar de todos modos' : 'Guardar ticket'}
+            </button>
+            <button type="button" className={secondary} onClick={onDiscard}>
+                Descartar y escanear otro
+            </button>
+        </form>
+    )
+}

@@ -56,11 +56,15 @@ export function findStore(lines: string[]): string | null {
         if (usable.some((line) => pattern.test(line))) return name
     }
     for (const line of usable) {
-        const words = line.replace(/[^A-Z0-9Ñ ]/g, ' ').match(/\S+/g) ?? []
+        const words: string[] = line.replace(/[^A-Z0-9Ñ ]/g, ' ').match(/\S+/g) ?? []
         for (let i = 0; i < words.length; i++) {
             // La impresora puede cortar el margen: "ROTERA" es el final de "ABARROTERA".
             const trade = TRADES.find(
-                (t) => t === words[i] || (i === 0 && words[i].length >= 5 && t.endsWith(words[i])),
+                (t) =>
+                    t === words[i] ||
+                    // En la orilla cortada suele quedar además una letra de ruido ("KROTERA").
+                    (i === 0 &&
+                        [words[i], words[i].slice(1)].some((w) => w.length >= 5 && t.endsWith(w))),
             )
             const rest = words.slice(i + 1, i + 4).filter((w) => w.length > 1 && !/\d/.test(w))
             if (trade && rest.length > 0) return titleCase([trade, ...rest].join(' '))
