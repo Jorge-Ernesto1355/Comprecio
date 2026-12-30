@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { Minus, Plus, Trash2, Undo2 } from 'lucide-react'
+import { ListChecks, Minus, Plus, Trash2, Undo2 } from 'lucide-react'
 import Link from 'next/link'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { ApiError, compareBasket, type Basket } from '@/src/lib/api'
@@ -12,8 +12,12 @@ import { loadStores, nearest, readableDistance, whereAmI } from '@/src/lib/store
 import { CityPicker } from '../_home/city'
 import { money, placeOf, readable } from '../_home/format'
 import { Screen, Waiting } from '../_home/screen'
-import { card, heading, main, outline, softCard } from '../_home/ui'
-import { button } from '../tickets/escanear/ui'
+import { heading } from '../_home/ui'
+import { Button } from '../_ui/button'
+import { Alert } from '../_ui/alert'
+import { Badge } from '../_ui/badge'
+import { Empty } from '../_ui/empty'
+import { Card } from '../_ui/card'
 
 const small = 'text-[0.9375rem]'
 const count = (n: number) => `${n} ${n === 1 ? 'producto' : 'productos'}`
@@ -46,23 +50,26 @@ export function BasketScreen() {
             <CityPicker />
             {!list.length && undo}
             {!list.length ? (
-                <div className={`${softCard} mt-auto p-5 text-center`}>
-                    <h2 className={heading}>Tu lista está vacía</h2>
-                    <p className="mt-1 text-muted">
+                <Empty
+                    className="mt-auto"
+                    icon={<ListChecks />}
+                    title={<h2 className={heading}>Tu lista está vacía</h2>}
+                >
+                    <p className="text-muted">
                         Busca un producto y toca «Agregar a mi lista». Aquí verás cuánto cuesta todo
                         en cada tienda.
                     </p>
-                    <Link href="/" className={`${main} mt-4`}>
+                    <Button className="w-full" render={<Link href="/" />}>
                         Buscar productos
-                    </Link>
-                </div>
+                    </Button>
+                </Empty>
             ) : (
                 <>
                     <List list={list} at={removed?.at} undo={undo} onRemove={setRemoved} />
                     {none ? (
-                        <p className={`${softCard} p-4`}>
+                        <Alert>
                             Ya no hay precios de estos productos. Quítalos y agrega otros.
-                        </p>
+                        </Alert>
                     ) : !query.data ? (
                         <Waiting query={query} />
                     ) : (
@@ -81,15 +88,18 @@ function Undone({ removed, onUndo }: { removed: NonNullable<Removed>; onUndo: ()
     // El botón que se tocó ya no existe.
     useEffect(() => undo.current?.focus({ preventScroll: true }), [removed])
     return (
-        <div className="enter flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-primary-soft py-2 pr-2 pl-4">
+        <Card
+            tone="accent"
+            className="enter flex flex-wrap items-center justify-between gap-2 py-2 pr-2 pl-4"
+        >
             <p role="status" className="min-w-0 flex-1 basis-32">
                 Quitaste {readable(removed.item.name)}
             </p>
-            <button ref={undo} type="button" className={outline} onClick={onUndo}>
+            <Button ref={undo} onClick={onUndo} variant="outline">
                 <Undo2 aria-hidden className="size-5" />
                 Deshacer
-            </button>
-        </div>
+            </Button>
+        </Card>
     )
 }
 
@@ -127,7 +137,7 @@ function List({
                     return (
                         <Fragment key={productId}>
                             {gone === at && <li>{undo}</li>}
-                            <li className={`${card} flex flex-col gap-2 p-3`}>
+                            <Card className="flex flex-col gap-2 p-3" render={<li />}>
                                 <Link
                                     href={`/productos/${encodeURIComponent(productId)}`}
                                     className="flex min-h-12 min-w-0 items-center font-semibold focus-visible:outline-2 focus-visible:outline-primary"
@@ -136,45 +146,45 @@ function List({
                                 </Link>
                                 {/* Lo que quita va en la otra orilla, lejos de más y menos. */}
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <button
-                                        type="button"
+                                    <Button
                                         aria-label={`Quitar ${name} de la lista`}
-                                        className={`${button} px-2 text-danger`}
                                         onClick={() => {
                                             onRemove({ item, at })
                                             saveList(list.filter((one) => one !== item))
                                         }}
+                                        variant="destructive-ghost"
+                                        size="text"
                                     >
                                         <Trash2 aria-hidden className="size-5" />
                                         Quitar
-                                    </button>
+                                    </Button>
                                     <div className="flex items-center gap-2">
-                                        <button
-                                            type="button"
+                                        <Button
                                             aria-label={`Uno menos de ${name}`}
                                             disabled={quantity <= 1}
-                                            className={`${outline} size-[48px] px-0! disabled:opacity-40`}
                                             onClick={() => change(productId, -1)}
+                                            variant="outline"
+                                            size="icon"
                                         >
                                             <Minus aria-hidden className="size-5" />
-                                        </button>
+                                        </Button>
                                         <span
                                             aria-live="polite"
                                             className="min-w-8 text-center font-semibold"
                                         >
                                             {quantity}
                                         </span>
-                                        <button
-                                            type="button"
+                                        <Button
                                             aria-label={`Uno más de ${name}`}
-                                            className={`${outline} size-[48px] px-0!`}
                                             onClick={() => change(productId, 1)}
+                                            variant="outline"
+                                            size="icon"
                                         >
                                             <Plus aria-hidden className="size-5" />
-                                        </button>
+                                        </Button>
                                     </div>
                                 </div>
-                            </li>
+                            </Card>
                         </Fragment>
                     )
                 })}
@@ -205,9 +215,9 @@ function Stores({ basket, city }: { basket: Basket; city: string }) {
 
     if (!stores.length)
         return (
-            <p className={`${softCard} p-4`}>
+            <Alert>
                 Todavía no hay precios de tu lista en esta ciudad. Escanea un ticket para empezar.
-            </p>
+            </Alert>
         )
     return (
         <section aria-labelledby="por-tienda" className="flex flex-col gap-3">
@@ -226,13 +236,12 @@ function Stores({ basket, city }: { basket: Basket; city: string }) {
             {gone.length > 0 && <p>{count(gone.length)} de tu lista ya no tienen precio.</p>}
             <ol className="flex flex-col gap-2">
                 {stores.map((store, i) => (
-                    <li
+                    <Card
                         key={`${store.store}|${store.city}|${store.online}`}
-                        className={`${card} flex flex-col gap-1 p-4`}
+                        className="flex flex-col gap-1 p-4"
+                        render={<li />}
                     >
-                        {i === cheapest && (
-                            <p className={`${small} font-bold text-success`}>La más barata</p>
-                        )}
+                        {i === cheapest && <Badge>La más barata</Badge>}
                         <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-xl font-bold">
                             <span className="min-w-0">{store.store}</span>
                             <span>{money(store.total)}</span>
@@ -265,12 +274,12 @@ function Stores({ basket, city }: { basket: Basket; city: string }) {
                                 .
                             </p>
                         ))}
-                    </li>
+                    </Card>
                 ))}
             </ol>
-            <button type="button" className={outline} onClick={() => void locate()}>
+            <Button onClick={() => void locate()} variant="outline">
                 Ver qué tan lejos quedan
-            </button>
+            </Button>
             {typeof near === 'string' && near && <p role="status">{near}</p>}
             {substitutes.length > 0 && (
                 <section aria-labelledby="parecidos">
@@ -284,9 +293,14 @@ function Stores({ basket, city }: { basket: Basket; city: string }) {
                         {substitutes.flatMap(({ productId, options }) =>
                             options.map((option) => (
                                 <li key={`${productId}|${option.id}`}>
-                                    <Link
-                                        href={`/productos/${encodeURIComponent(option.id)}`}
-                                        className={`${card} press block p-3`}
+                                    <Card
+                                        press
+                                        className="block p-3"
+                                        render={
+                                            <Link
+                                                href={`/productos/${encodeURIComponent(option.id)}`}
+                                            />
+                                        }
                                     >
                                         <span className={`${small} block text-muted`}>
                                             Por {nameOf(productId)}
@@ -298,7 +312,7 @@ function Stores({ basket, city }: { basket: Basket; city: string }) {
                                             {money(option.price)} en {option.store} ·{' '}
                                             {placeOf(option)}
                                         </span>
-                                    </Link>
+                                    </Card>
                                 </li>
                             )),
                         )}
