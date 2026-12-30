@@ -431,8 +431,8 @@ export function Scanner() {
             </div>
             <p className="-mx-5 mt-auto flex items-center justify-center gap-2 border-t border-line px-5 pt-3 text-sm leading-snug text-muted">
                 <Lock aria-hidden className="size-4 shrink-0" />
-                Al guardar solo compartimos la tienda, la fecha, los productos y sus precios, sin tu
-                nombre.
+                Al guardar solo compartimos la tienda, su ciudad, la fecha, los productos y sus
+                precios, sin tu nombre.
             </p>
         </div>
     )

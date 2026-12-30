@@ -162,8 +162,8 @@ export function HomeScreen() {
                 <CheapestIn items={data?.cheapestIn} />
 
                 <p className="text-[0.9375rem] leading-snug text-muted">
-                    La foto de tu ticket no sale de tu teléfono. Solo compartimos la tienda, la
-                    fecha, los productos y sus precios, sin tu nombre.
+                    La foto de tu ticket no sale de tu teléfono. Solo compartimos la tienda, su
+                    ciudad, la fecha, los productos y sus precios, sin tu nombre.
                 </p>
             </main>
             <BottomNav />

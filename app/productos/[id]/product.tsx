@@ -343,7 +343,7 @@ function Product({
                     {away.length > 0 && (
                         <Stores
                             id={id}
-                            title="En otras ciudades o en línea"
+                            title="En otros lugares o en línea"
                             list={away}
                             content={content}
                             freshDays={freshDays}

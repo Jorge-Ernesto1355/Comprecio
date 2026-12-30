@@ -72,7 +72,9 @@ export const bestPrice = ({ best, unit }: Pick<Product, 'best' | 'unit'>, city =
             ? ' · en línea'
             : best.city && !(city && sameCity(best.city, city))
               ? ` · ${best.city}`
-              : ''
+              : city && !best.city
+                ? ' · ciudad sin confirmar'
+                : ''
     }`
 
 /** Los nombres del ticket vienen en mayúsculas; solo cambia cómo se ven. */

@@ -117,7 +117,7 @@ describe('precios por ciudad', () => {
         expect(best).toHaveTextContent('Ley')
         expect(best).toHaveTextContent('Culiacán, Sin.')
         expect(best).toHaveTextContent('Ahorras $4.00')
-        const away = screen.getByRole('region', { name: 'En otras ciudades o en línea' })
+        const away = screen.getByRole('region', { name: 'En otros lugares o en línea' })
         expect(away).toHaveTextContent('Tijuana, B.C.')
         expect(away).toHaveTextContent('Precio en línea')
         expect(away).not.toHaveTextContent('El más barato')

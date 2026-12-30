@@ -53,7 +53,7 @@ export function BasketScreen() {
                     ) : !query.data ? (
                         <Waiting query={query} />
                     ) : (
-                        <Stores basket={query.data} />
+                        <Stores basket={query.data} city={city} />
                     )}
                 </>
             )}
@@ -126,7 +126,7 @@ function List({ list }: { list: ListItem[] }) {
     )
 }
 
-function Stores({ basket }: { basket: Basket }) {
+function Stores({ basket, city }: { basket: Basket; city: string }) {
     const { stores, items, cheapest, substitutes, gone } = basket
     const [near, setNear] = useState<Map<string, string> | string>('')
     const nameOf = (id: string) => readable(items.find((item) => item.productId === id)?.name ?? '')
@@ -160,7 +160,9 @@ function Stores({ basket }: { basket: Basket }) {
                 {complete === 0
                     ? 'Ninguna tienda tiene toda tu lista: sus totales no se pueden comparar entre sí.'
                     : cheapest === null
-                      ? 'Falta otra tienda con toda tu lista y precios recientes para decir cuál es más barata.'
+                      ? city
+                          ? 'Falta otra tienda de tu ciudad con toda tu lista y precios recientes para decir cuál es más barata.'
+                          : 'Elige tu ciudad para saber cuál es más barata: no comparamos una ciudad con otra.'
                       : 'Solo comparamos las tiendas que tienen toda tu lista con precios recientes.'}
             </p>
             {gone.length > 0 && <p>{count(gone.length)} de tu lista ya no tienen precio.</p>}
