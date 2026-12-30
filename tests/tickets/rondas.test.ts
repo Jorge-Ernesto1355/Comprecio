@@ -188,6 +188,13 @@ describe('datos personales', () => {
 })
 
 describe('tiendas mexicanas', () => {
+    it.each(['BODEGA AURRERA', "SAM'S CLUB", 'WALMART'])(
+        '%s conserva su nombre junto a la razón social que comparten',
+        (name) =>
+            expect(findStore(['NUEVA WAL MART DE MEXICO S DE RL DE CV', name])?.toUpperCase()).toBe(
+                name,
+            ),
+    )
     it.each([
         [['FARMACIAS GUADALAJARA', 'FARMACIA GUADALAJARA SA DE CV'], 'Farmacias Guadalajara'],
         [['SUPER FARMACIA GUADALAJARA', 'SUC. JUAREZ'], 'Farmacias Guadalajara'],

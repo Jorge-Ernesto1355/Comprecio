@@ -19,7 +19,7 @@ const ALTO_LINEA = 46
 
 const escapa = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 
-function papel(lineas: Linea[], tinta = '#222'): Promise<Buffer> {
+export function papel(lineas: Linea[], tinta = '#222'): Promise<Buffer> {
     const alto = 160 + lineas.length * ALTO_LINEA
     const textos = lineas.flatMap((linea, i) =>
         linea.map(
@@ -36,7 +36,7 @@ function papel(lineas: Linea[], tinta = '#222'): Promise<Buffer> {
         .toBuffer()
 }
 
-const enMesa = (foto: Buffer, margen = 90) =>
+export const enMesa = (foto: Buffer, margen = 90) =>
     sharp(foto)
         .extend({ top: margen, bottom: margen, left: margen, right: margen, background: FONDO })
         .png()
@@ -286,5 +286,7 @@ async function main() {
     console.table(tabla)
 }
 
-await main()
-process.exit(0)
+if (process.argv[1]?.endsWith('imagenes.ts')) {
+    await main()
+    process.exit(0)
+}

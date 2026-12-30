@@ -8,7 +8,6 @@ const plain = (text: string) =>
 
 /** Cadenas comunes en México; las demás se reconocen por el giro ("Abarrotes ...") o se aprenden. */
 const CHAINS: [RegExp, string][] = [
-    [/WAL ?-? ?MART/, 'Walmart'],
     [/BODEGA ?AURRERA|\bAURRERA\b/, 'Bodega Aurrera'],
     [/\bSORIANA\b/, 'Soriana'],
     [/\bCHEDRAUI\b/, 'Chedraui'],
@@ -29,6 +28,8 @@ const CHAINS: [RegExp, string][] = [
     [/\bFARMACIAS? DEL AHORRO\b/, 'Farmacias del Ahorro'],
     [/\bFARMACIAS? (DE )?SIMILARES\b/, 'Farmacias Similares'],
     [/\bFARMACIAS? BENAVIDES\b/, 'Farmacias Benavides'],
+    // Al final: es también la razón social de Bodega Aurrera y Sam's Club.
+    [/WAL ?-? ?MART/, 'Walmart'],
 ]
 
 const TRADES = [

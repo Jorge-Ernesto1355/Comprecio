@@ -52,6 +52,8 @@ function cheapest(list: Entry[]) {
     const price = Math.min(...pool.map((entry) => entry.price))
     return {
         old: !recent.length,
+        /** Hay uno más bajo, pero es viejo: decir solo «el más barato» confundiría. */
+        beaten: list.some((entry) => entry.price < price),
         winners: pool.filter((entry) => entry.price === price),
         price,
         savings: gap(Math.max(...pool.map((entry) => entry.price)), price),
@@ -240,6 +242,11 @@ function Product({
                         {best.winners.every((entry) => entry.offer) && (
                             <p className={`${small} font-medium text-success`}>
                                 {offerText(best.winners[0], 'Es precio de oferta')}
+                            </p>
+                        )}
+                        {best.beaten && (
+                            <p className={`${small} text-muted`}>
+                                Entre los precios recientes. Hay uno más bajo, pero ya es viejo.
                             </p>
                         )}
                         {best.savings > 0 && (

@@ -56,6 +56,10 @@ describe('página de producto', () => {
         expect(best).toHaveTextContent('Es precio de oferta: 2x1')
         expect(screen.getByText('$40.00 por litro')).toBeInTheDocument()
     })
+    it('aclara cuando hay un precio más bajo pero viejo', async () => {
+        serve([entry('Ley', 18, 94), entry('Soriana', 24)])
+        expect(await featured('El más barato')).toHaveTextContent('Hay uno más bajo')
+    })
     it('una condición desconocida no deja sin precios', async () => {
         serve([{ ...entry('Ley', 18), offer: true, promo: 'nueva' }])
         expect(await featured('Precio')).toHaveTextContent(/Es precio de oferta(?!:)/)
