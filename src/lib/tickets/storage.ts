@@ -17,6 +17,7 @@ export const itemSchema = z.object({
     promo: z.custom<Promo>((value) => typeof value === 'string' && isPromo(value)).optional(),
     total: amount,
     needsReview: z.boolean(),
+    readName: z.string().max(120).optional(),
 })
 const ticketSchema = z.object({
     id: z.string(),
@@ -25,6 +26,9 @@ const ticketSchema = z.object({
     date: z.string().nullable(),
     total: amount.nullable(),
     totalMatches: z.boolean(),
+    city: z.string().max(60).optional(),
+    online: z.boolean().optional(),
+    readMatched: z.boolean().optional(),
     items: z.array(itemSchema),
 })
 export type SavedTicket = z.infer<typeof ticketSchema>

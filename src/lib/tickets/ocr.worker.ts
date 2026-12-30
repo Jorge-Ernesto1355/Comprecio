@@ -5,7 +5,7 @@ import type { ScanErrorCode } from './errors'
 import { fromRgba, toRgba, workingSize, type Gray } from './image'
 import { loadModel, StartError } from './model'
 import type { Reading, TextBox } from './parse'
-import { isTicket, readTicket } from './read'
+import { isTicket, readTicket, rejection } from './read'
 
 export type Progress =
     { stage: 'open' | 'prepare' | 'read' | 'check' } | { stage: 'download'; megas: number }
@@ -117,8 +117,10 @@ async function scan(file: File) {
         return (result as { results: TextBox[] }).results
     }
     const reading = await readTicket(photo, recognize)
+    if (reading.ticket.total !== null && reading.foreign) throw new ScanError('currency')
+    const rejected = rejection(reading)
+    if (rejected) throw new ScanError(rejected)
     if (!isTicket(reading)) throw new ScanError('notTicket')
-    if (reading.foreign) throw new ScanError('currency')
     send({ type: 'done', reading })
 }
 

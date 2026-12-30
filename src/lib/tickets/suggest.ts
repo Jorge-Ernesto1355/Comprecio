@@ -3,6 +3,7 @@
  * Solo propone: el nombre cambia cuando la persona toca la sugerencia.
  */
 import { simplify } from './learning'
+import { PROFILES } from './stores'
 import { COMMON, KNOWN, OTHER } from './vocabulary'
 
 /** Lo que cuesta de más apostar por una palabra poco común. */
@@ -15,7 +16,8 @@ const fold = (word: string) =>
 const targets = new Map<string, { word: string; extra: number }>()
 for (const word of words(OTHER)) targets.set(fold(word), { word, extra: RARE })
 for (const word of words(COMMON)) targets.set(fold(word), { word, extra: 0 })
-const valid = new Set([...targets.keys(), ...words(KNOWN).map(fold)])
+const abbreviations = PROFILES.flatMap(({ layout }) => words(layout?.abbreviations ?? ''))
+const valid = new Set([...targets.keys(), ...[...words(KNOWN), ...abbreviations].map(fold)])
 const common = new Set(words(COMMON).map(fold))
 
 /** Palabras vecinas que inclinan un parecido: "ANELA MOLIDA" es canela; "QUESO ANELA", panela. */

@@ -1,0 +1,10 @@
+import type { StoreProfile } from '../profile'
+
+/** Sin verificar: falta un ticket real. Se reconoce por su nombre y se lee con el genérico. */
+export default {
+    name: "Sam's Club",
+    brand: /SAM'?S CLUB/,
+    // La misma empresa opera Walmart, Bodega Aurrera y Sam's: sola no dice cuál es.
+    company: { name: /NUEVA WAL ?-? ?MART/, rfc: 'NWM9709244W4' },
+    verified: 0,
+} satisfies StoreProfile

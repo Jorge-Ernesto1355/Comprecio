@@ -1,6 +1,9 @@
 /** El ticket mientras la persona lo corrige: los números son texto para poder teclear a medias. */
 import { cents, fitsArithmetic, sumMatches, sumOf } from './math'
-import { isRealDate } from './header'
+import { isRealDate, plain } from './header'
+import { CHARGE, SPEND_ONLY } from './kind'
+import { UNNAMED } from './learning'
+import { tidyCity } from './place'
 import type { Reading, Reason, Region } from './parse'
 import type { ParsedTicket, TicketItem } from './types'
 
@@ -36,6 +39,16 @@ export interface Draft {
     several?: boolean
     /** Impuesto que el ticket suma aparte: con él, la cuenta sí da. */
     taxApart?: number | null
+    /** Dónde está la tienda. Vacía si no se sabe: así se guarda. */
+    city?: string
+    /** Pedido en línea. */
+    online?: boolean
+    /** Restaurante o gasolina: cuenta como gasto, pero no se compara. */
+    spendOnly?: boolean
+    /** Tiendas entre las que está la duda. */
+    maybeStores?: string[]
+    /** Si la primera lectura cuadró sola; no existe en lo que se edita después. */
+    readMatched?: boolean
 }
 
 export function parseAmount(text: string): number | null {
@@ -54,9 +67,16 @@ export function toDraft(
     read: ParsedTicket,
     shown: ParsedTicket,
     doubts?: Pick<Reading, 'reasons' | 'shifted' | 'savingsDoubt'> &
-        Partial<Pick<Reading, 'regions' | 'several' | 'taxApart'>>,
+        Partial<
+            Pick<Reading, 'regions' | 'several' | 'taxApart' | 'city' | 'kind' | 'maybeStores'>
+        >,
 ): Draft {
     return {
+        city: doubts?.city ?? '',
+        online: doubts?.kind === 'online',
+        spendOnly: !!doubts?.kind && SPEND_ONLY.has(doubts.kind),
+        maybeStores: shown.store ? [] : (doubts?.maybeStores ?? []),
+        ...(doubts && { readMatched: read.totalMatches }),
         unmatched: !shown.totalMatches,
         shifted: doubts?.shifted ?? false,
         several: doubts?.several ?? false,
@@ -152,6 +172,9 @@ export function toResult(draft: Draft) {
     // Un precio sin su impuesto no se puede comparar con los demás: se guarda, no se publica.
     const untaxed = !!draft.taxApart && draftMatches(draft)
     const items = draft.items.map((item) => {
+        // Lo que leyó la cámara, solo si la persona lo cambió: así aprenden los demás.
+        const read = item.readName
+        const fixed = read && read !== UNNAMED && read !== item.name.trim()
         const unitPrice = parseAmount(item.unitPrice)!
         const regularPrice = parseAmount(item.regularPrice)
         return {
@@ -161,10 +184,16 @@ export function toResult(draft: Draft) {
             regularPrice,
             ...(item.promo && (regularPrice ?? 0) > unitPrice && { promo: item.promo }),
             total: parseAmount(item.total)!,
-            needsReview: item.needsReview || untaxed,
+            needsReview:
+                item.needsReview || untaxed || !!draft.spendOnly || CHARGE.test(plain(item.name)),
+            ...(fixed && { readName: read }),
         }
     })
+    const city = draft.city ? tidyCity(draft.city) : null
     return {
+        ...(city && !draft.online && { city }),
+        ...(draft.online && { online: true as const }),
+        ...(draft.readMatched !== undefined && { readMatched: draft.readMatched }),
         store: draft.store.trim() || null,
         date: draft.date || null,
         total,

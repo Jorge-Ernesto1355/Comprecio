@@ -1,5 +1,6 @@
 /** Lectura completa de una foto ya decodificada. La usan igual el navegador y Node. */
 import { enhance, findSkew, rotate, unrotate, type Gray } from './image'
+import { REJECTED } from './kind'
 import { parseBoxes, type Reading, type Reason, type Region, type TextBox } from './parse'
 import { splitTickets } from './split'
 
@@ -18,6 +19,10 @@ function score({ ticket }: Reading, confidence: number) {
 
 const scoreAll = (readings: Reading[], confidence: number) =>
     readings.reduce((sum, reading) => sum + score(reading, confidence), 0)
+
+/** Lo que la foto es, si no es una compra que se pueda guardar. */
+export const rejection = ({ kind }: Reading) =>
+    kind in REJECTED ? (kind as keyof typeof REJECTED) : null
 
 /** Lee la foto. Si trae varios tickets, los demás vienen encadenados en `next`. */
 export async function readTicket(photo: Gray, recognize: Recognize) {
@@ -74,7 +79,9 @@ export async function readTicket(photo: Gray, recognize: Recognize) {
     }
 
     let { readings } = best
-    if (!isTicket(readings[0])) return readings[0]
+    if (!isTicket(readings[0]) || rejection(readings[0])) {
+        if (readings.length === 1) return readings[0]
+    }
     if (!readings.every((r) => r.ticket.totalMatches)) {
         // Segundo intento a otra escala: a veces recupera un dígito que no se leyó bien.
         const retry = await read(best.image, best.turn, best.tilt, 0.75)
@@ -96,9 +103,12 @@ export async function readTicket(photo: Gray, recognize: Recognize) {
                 return { ...reading, ticket: { ...reading.ticket, date } }
             })
     }
-    // Un ticket en otra moneda no impide leer el de al lado.
-    const pesos = readings.filter((r) => !r.foreign)
-    return (pesos.length ? pesos : readings).reduceRight((next, reading) => ({ ...reading, next }))
+    // Un ticket en otra moneda, o el comprobante de la tarjeta, no impide leer el de al lado.
+    const usable = readings.filter((r) => !r.foreign && !rejection(r))
+    return (usable.length ? usable : readings).reduceRight((next, reading) => ({
+        ...reading,
+        next,
+    }))
 }
 
 /** Si dos lecturas del mismo producto no coinciden, la persona debe revisarlo. */

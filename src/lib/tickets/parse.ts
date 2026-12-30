@@ -3,7 +3,10 @@
  * aritmética (cantidad x precio = importe, suma = total), no por una plantilla de cada tienda.
  */
 import { cents, sumMatches, fitsArithmetic } from './math'
-import { findDate, findStore, storeKeys } from './header'
+import { findChain, findDate, findStore, storeKeys } from './header'
+import { CHARGE, documentKind, type Kind } from './kind'
+import { findCity } from './place'
+import type { Layout } from './stores/profile'
 import { UNNAMED } from './learning'
 import { promoIn } from '../promos'
 import type { ParsedTicket, TicketItem } from './types'
@@ -62,8 +65,15 @@ export interface Reading {
     savingsDoubt: boolean
     /** Los precios no traen el impuesto: el ticket lo suma al final. */
     taxApart: number | null
-    /** El ticket está en otra moneda: la app solo compara pesos mexicanos. */
+    /** El ticket es de otro país o moneda: la app solo compara pesos mexicanos. */
     foreign: boolean
+    kind: Kind
+    /** Dónde está la tienda, solo si el ticket lo dice. */
+    city: string | null
+    /** Tiendas entre las que está la duda: la persona elige. */
+    maybeStores: string[]
+    /** La cadena reconocida y si se leyó con su formato o con el lector genérico. */
+    chain?: { name: string; verified: number; layout: boolean }
     /** Otro ticket completo de la misma foto. */
     next?: Reading
     /** Cuántas fotos se unieron para leerlo. */
@@ -367,18 +377,32 @@ function asPriceRow(row: Row, rightEdge: number, width: number): PriceRow | null
     return { lead: row.words.slice(0, firstPrice), money: prices, numbers, leading, offer }
 }
 
-function toCandidate(name: string, row: PriceRow, nameConfidence: number): Candidate {
+/** `layout` dice qué columna es cada número; sin él, solo la aritmética. */
+function toCandidate(
+    name: string,
+    row: PriceRow,
+    nameConfidence: number,
+    layout?: Layout,
+): Candidate {
     const total = row.money.at(-1)!.value
     const before = row.money.slice(0, -1)
     const unit = before.at(-1)?.value ?? null
-    const regular =
-        row.offer && before.length >= 2 ? before[before.length - 2].value : (null as number | null)
+    const third = before.at(-2)?.value ?? null
+    // "OFERTA" puede no leerse, pero si la cadena siempre imprime el precio normal ahí, eso es.
+    const offered = row.offer || (!!layout?.offerColumns && third !== null && third > (unit ?? 0))
+    const regular = offered ? third : null
 
     let quantity: number | null = null
     let checked = false
     if (unit !== null && unit > 0) {
         // De derecha a izquierda: la cantidad está más cerca de los precios que el código.
-        const fit = row.numbers.toReversed().find((n) => fitsArithmetic(n, unit, total))
+        const numbers =
+            layout?.quantity === 'first'
+                ? row.leading.slice(0, 1)
+                : layout?.quantity === 'beforePrice'
+                  ? row.numbers.slice(-1)
+                  : row.numbers.toReversed()
+        const fit = numbers.find((n) => fitsArithmetic(n, unit, total))
         if (fit !== undefined) [quantity, checked] = [fit, true]
         else if (cents(unit) === cents(total)) [quantity, checked] = [1, true]
     }
@@ -408,8 +432,8 @@ function toCandidate(name: string, row: PriceRow, nameConfidence: number): Candi
     if (blurry.length) reasons.push({ kind: 'blurry', fields: blurry })
     if (row.offer && (regular === null || regular <= unitPrice)) reasons.push({ kind: 'offer' })
     // Un precio mayor antes del pagado, sin la palabra OFERTA: puede ser una oferta mal leída.
-    if (!row.offer && before.length >= 2 && before[before.length - 2].value > unitPrice)
-        reasons.push({ kind: 'maybeOffer', price: before[before.length - 2].value })
+    if (!offered && third !== null && third > unitPrice)
+        reasons.push({ kind: 'maybeOffer', price: third })
     return {
         item: {
             name: name || UNNAMED,
@@ -441,8 +465,10 @@ function amountsFor(rows: Row[], matches: (text: string) => boolean) {
 }
 
 /** Dónde termina el primer ticket: un encabezado después de un total es de otro. */
-function findTickets(rows: Row[]) {
-    const headers = rows.flatMap((r, i) => (HEADER.test(plain(r.text)) ? [i] : []))
+function findTickets(rows: Row[], layout?: Layout) {
+    const headers = rows.flatMap((r, i) =>
+        HEADER.test(plain(r.text)) || layout?.header.test(plain(r.text)) ? [i] : [],
+    )
     const totalAt = rows.findIndex(
         (r) => isLabel(plain(r.text), TOTAL) && r.words.some((w) => parseMoney(w.text) !== null),
     )
@@ -465,8 +491,48 @@ export function secondTicketAt(boxes: TextBox[]): number | null {
     return (widest.from + widest.to) / 2
 }
 
+/**
+ * Con el formato de la cadena y con el lector genérico: se queda el que cuadre con el total. Si
+ * ninguno cuadra, todo queda por revisar.
+ */
 export function parseBoxes(boxes: TextBox[]): Reading {
     const rows = toRows(boxes)
+    const generic = parseRows(boxes, rows)
+    const { headerAt } = findTickets(rows)
+    const top = rows.slice(0, headerAt >= 0 ? headerAt : Math.min(rows.length, 15))
+    const { profile, maybe } = findChain(top.map((r) => r.text))
+    const layout = profile?.layout
+    const own = layout ? parseRows(boxes, rows, layout) : null
+    const doubts = ({ ticket }: Rows) => ticket.items.filter((i) => i.needsReview).length
+    // Primero el que cuadra; si los dos cuadran o ninguno, el que deja menos dudas.
+    const useOwn =
+        !!own &&
+        (own.ticket.totalMatches === generic.ticket.totalMatches
+            ? doubts(own) <= doubts(generic)
+            : own.ticket.totalMatches)
+    const reading = useOwn ? own : generic
+    const lines = rows.map((r) => plain(r.text))
+    const { items, total } = reading.ticket
+    const kind = documentKind(lines, {
+        items: items.map((item) => plain(item.name)),
+        total,
+        foreign: reading.foreign,
+    })
+    return {
+        ...reading,
+        kind,
+        foreign: kind === 'foreign',
+        city: kind === 'online' ? null : findCity(lines, !!profile && !layout),
+        maybeStores: maybe,
+        ...(profile && {
+            chain: { name: profile.name, verified: profile.verified, layout: useOwn },
+        }),
+    }
+}
+
+type Rows = Omit<Reading, 'kind' | 'city' | 'maybeStores' | 'chain'>
+
+function parseRows(boxes: TextBox[], rows: Row[], layout?: Layout): Rows {
     const words = rows.flatMap((r) => r.words)
     const rightEdge = words.map((w) => w.right).toSorted((a, b) => a - b)[
         Math.floor(words.length * 0.97)
@@ -476,7 +542,7 @@ export function parseBoxes(boxes: TextBox[]): Reading {
     ]
     const width = rightEdge - leftEdge
 
-    const { headerAt, secondAt } = findTickets(rows)
+    const { headerAt, secondAt } = findTickets(rows, layout)
     const several = secondAt >= 0
     const candidates: Candidate[] = []
     let name: { text: string; confidence: number; row: Row } | null = null
@@ -504,7 +570,7 @@ export function parseBoxes(boxes: TextBox[]): Reading {
         }
         const text = plain(row.text)
         const priceRow = asPriceRow(row, rightEdge, width)
-        const isTotal = isLabel(text, SUBTOTAL, TOTAL, PAYMENT)
+        const isTotal = isLabel(text, SUBTOTAL, TOTAL, PAYMENT) || !!layout?.end.test(text)
         // Un importe negativo es un descuento del producto de arriba.
         const discount = priceRow?.money.at(-1)!.value ?? 0
         if (discount < 0 && !isTotal && !SAVINGS.test(text)) {
@@ -522,7 +588,12 @@ export function parseBoxes(boxes: TextBox[]): Reading {
             end = i
             break
         }
-        if (isTotal || isLabel(text, NOT_ITEM) || PERSONAL.test(text)) {
+        if (
+            isTotal ||
+            isLabel(text, NOT_ITEM) ||
+            PERSONAL.test(text) ||
+            layout?.ignore?.test(text)
+        ) {
             name = null
             continue
         }
@@ -536,7 +607,7 @@ export function parseBoxes(boxes: TextBox[]): Reading {
             }
             continue
         }
-        const own = hasDescription(priceRow.lead)
+        const own = hasDescription(priceRow.lead) && !(layout?.nameAbove && name)
         if (!own && !name) {
             // Un importe suelto igual a la suma es el total con la etiqueta ilegible.
             const amount = priceRow.money.at(-1)!.value
@@ -556,7 +627,7 @@ export function parseBoxes(boxes: TextBox[]): Reading {
                   confidence: Math.min(...priceRow.lead.map((w) => w.confidence)),
               }
             : (name ?? { text: '', confidence: 0, row: null })
-        const candidate = toCandidate(description.text, priceRow, description.confidence)
+        const candidate = toCandidate(description.text, priceRow, description.confidence, layout)
         candidate.rows = !own && name?.row ? [name.row, rows[i]] : [rows[i]]
         // Si la columna de cantidad va después del nombre, no forma parte de él.
         const last = own ? priceRow.lead.at(-1) : undefined
@@ -591,10 +662,36 @@ export function parseBoxes(boxes: TextBox[]): Reading {
     }
 
     const footer = rows.slice(Math.min(end, rows.length))
-    const total = chooseTotal(
-        footer,
-        candidates.reduce((sum, c) => sum + c.item.total, 0),
-    )
+    const listed = candidates.reduce((sum, c) => sum + c.item.total, 0)
+    let total = chooseTotal(footer, listed)
+    // Redondeo, donativo o envío: si es justo lo que falta, es un cargo más del ticket.
+    const charges = rows.slice(headerAt + 1).flatMap((row) => {
+        const text = plain(row.text)
+        if (!CHARGE.test(text) && !isLabel(text, /REDONDEO|DONATIVO|PROPINA/)) return []
+        const amount = row.words.map((w) => parseMoney(w.text)).findLast((v) => v !== null)
+        const known = candidates.some((c) => c.rows.includes(row))
+        return amount && amount > 0 && !known ? [{ row, amount }] : []
+    })
+    const [first] = charges
+    const extra = charges.reduce((sum, c) => sum + c.amount, 0)
+    if (first && candidates.length > 0 && !sumMatches([{ total: listed }], total)) {
+        const withCharges = chooseTotal(footer, listed + extra)
+        if (withCharges !== null && sumMatches([{ total: listed + extra }], withCharges)) {
+            total = withCharges
+            for (const { row, amount } of charges) {
+                const label = cleanName(row.words.filter((w) => parseMoney(w.text) === null))
+                const item = { name: label, quantity: 1, unitPrice: amount, total: amount }
+                candidates.push({
+                    item: { ...item, regularPrice: null, needsReview: false },
+                    prices: 2,
+                    checked: true,
+                    exact: true,
+                    reasons: [],
+                    rows: [row],
+                })
+            }
+        }
+    }
     const totalMatches = sumMatches(
         candidates.map((c) => c.item),
         total,

@@ -104,6 +104,10 @@ export function joinReadings(known: Reading, added: Reading): Reading {
         // Con el impuesto aparte la suma no da y todo queda por revisar: es lo seguro.
         taxApart: null,
         foreign: false,
+        kind: first.kind === 'ticket' ? second.kind : first.kind,
+        city: first.city ?? second.city,
+        maybeStores: first.maybeStores.length ? first.maybeStores : second.maybeStores,
+        chain: first.chain ?? second.chain,
         photos: photos + 1,
         next: chain(known.next, moved.next),
     }

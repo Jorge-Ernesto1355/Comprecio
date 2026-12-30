@@ -1,37 +1,13 @@
 /** Tienda y fecha, a partir de los renglones del encabezado. */
+import { identify } from './stores/identify'
 
-const plain = (text: string) =>
+export const plain = (text: string) =>
     text
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toUpperCase()
 
-/** Cadenas comunes en México; las demás se reconocen por el giro ("Abarrotes ...") o se aprenden. */
-const CHAINS: [RegExp, string][] = [
-    [/BODEGA ?AURRERA|\bAURRERA\b/, 'Bodega Aurrera'],
-    [/\bSORIANA\b/, 'Soriana'],
-    [/\bCHEDRAUI\b/, 'Chedraui'],
-    [/\b(CASA|SUPER) ?LEY\b|\bLEY EXPRESS\b/, 'Ley'],
-    [/\bOXXO\b/, 'Oxxo'],
-    [/\b7 ?- ?ELEVEN\b/, '7-Eleven'],
-    [/\bLA COMER\b|\bCITY MARKET\b|\bFRESKO\b/, 'La Comer'],
-    [/\bCOSTCO\b/, 'Costco'],
-    [/SAM'?S CLUB/, "Sam's Club"],
-    [/\bCALIMAX\b/, 'Calimax'],
-    [/\bH-?E-?B\b/, 'HEB'],
-    [/\bSMART ?& ?FINAL\b|SMART AND FINAL/, 'Smart & Final'],
-    [/\bMERZA\b/, 'Merza'],
-    [/\bALSUPER\b/, 'Alsuper'],
-    [/\bSUPERAMA\b/, 'Superama'],
-    [/TIENDAS 3B|\bTIENDA 3B\b/, 'Tiendas 3B'],
-    [/\bFARMACIAS? GUADALAJARA\b/, 'Farmacias Guadalajara'],
-    [/\bFARMACIAS? DEL AHORRO\b/, 'Farmacias del Ahorro'],
-    [/\bFARMACIAS? (DE )?SIMILARES\b/, 'Farmacias Similares'],
-    [/\bFARMACIAS? BENAVIDES\b/, 'Farmacias Benavides'],
-    // Al final: es también la razón social de Bodega Aurrera y Sam's Club.
-    [/WAL ?-? ?MART/, 'Walmart'],
-]
-
+/** Tienditas y mercados: se nombran por su giro ("Abarrotes ...") y se leen con el genérico. */
 const TRADES = [
     'ABARROTERA',
     'ABARROTES',
@@ -44,6 +20,11 @@ const TRADES = [
     'FRUTERIA',
     'CARNICERIA',
     'PANADERIA',
+    'TORTILLERIA',
+    'POLLERIA',
+    'PESCADERIA',
+    'CREMERIA',
+    'VERDULERIA',
     'MISCELANEA',
     'TIENDA',
     'SUPER',
@@ -55,11 +36,15 @@ const NOT_STORE = /REGIMEN|PERSONAS|GENERAL DE LEY|CLIENTE|ATENDI|CAJER|GRACIAS|
 const titleCase = (text: string) =>
     text.toLowerCase().replace(/(^|\s)\p{L}/gu, (letter) => letter.toUpperCase())
 
+/** La cadena, con su perfil; o entre cuáles está la duda. */
+export const findChain = (lines: string[]) =>
+    identify(lines.map(plain).filter((line) => !NOT_STORE.test(line)))
+
 export function findStore(lines: string[]): string | null {
+    const { profile, maybe } = findChain(lines)
+    if (profile) return profile.name
+    if (maybe.length) return null
     const usable = lines.map(plain).filter((line) => !NOT_STORE.test(line))
-    for (const [pattern, name] of CHAINS) {
-        if (usable.some((line) => pattern.test(line))) return name
-    }
     for (const line of usable) {
         const words: string[] =
             line
@@ -126,7 +111,8 @@ export function findDate(lines: string[]): string | null {
     for (const line of lines.map(plain)) {
         const short = line.match(/(?<![\d.:/-])(\d{2})([/-])(\d{2})\2(\d{2})(?![\d/:-])/)
         const named = line.match(
-            /(?<![\d.:/-])(\d{1,2})(?:[/-]| DE | )([A-Z]{3,10})(?:[/-]| DE(?:L)? | )((?:20)?\d{2})(?![\d/:-])/,
+            // También pegada, como la imprimen algunas cajas: "30DIC26".
+            /(?<![\d.:/A-Z-])(\d{1,2})(?:[/.-]| DE | ?)([A-Z]{3,10})(?:[/.-]| DE(?:L)? | ?)((?:20)?\d{2})(?![\d/:A-Z-])/,
         )
         const month =
             named && MONTHS.findIndex((name) => name === named[2] || name.slice(0, 3) === named[2])

@@ -70,11 +70,11 @@ export function ticketStatus() {
     }
 }
 
-const upload = ({ id, savedAt, store, date, total, items }: SavedTicket) =>
+const upload = ({ id, savedAt, totalMatches: _, ...ticket }: SavedTicket) =>
     request('/tickets', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-device-token': deviceToken() },
-        body: JSON.stringify({ clientId: id, savedAt, store, date, total, items }),
+        body: JSON.stringify({ clientId: id, savedAt, ...ticket }),
     })
 
 const remove = (id: string) =>
