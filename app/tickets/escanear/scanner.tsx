@@ -383,7 +383,8 @@ export function Scanner() {
                         <Check aria-hidden className="size-8" />
                     </span>
                     <p className="font-semibold text-success">
-                        Ticket guardado en este dispositivo.
+                        {/* Adaptado de Fancy Components (MIT), TextHighlighter: el marcatextos. */}
+                        <span className="highlight">Ticket guardado en este dispositivo.</span>
                     </p>
                     <p className="enter tabular-nums">
                         {state.saved.items} {state.saved.items === 1 ? 'producto' : 'productos'}
