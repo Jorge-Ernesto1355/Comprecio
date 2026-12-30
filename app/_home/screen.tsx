@@ -2,9 +2,11 @@
 
 import type { UseQueryResult } from '@tanstack/react-query'
 import Link from 'next/link'
-import { secondaryLink, ServiceError } from '../_error/service-error'
+import { ServiceError } from '../_error/service-error'
 import { BackHeader, headerTitle } from './back-header'
-import { Bar, SLOW, useFailed, useSlow } from './ui'
+import { SLOW, useFailed, useSlow } from './ui'
+import { Button } from '../_ui/button'
+import { Skeleton } from '../_ui/skeleton'
 
 /** El marco de una pantalla interior. */
 export function Screen({ title, children }: { title: string; children: React.ReactNode }) {
@@ -35,9 +37,9 @@ export function Waiting({ query }: { query: UseQueryResult }) {
                 autoRetry
                 busy={query.isFetching}
                 secondary={
-                    <Link href="/" className={secondaryLink}>
+                    <Button variant="link" render={<Link href="/" />}>
                         Volver al inicio
-                    </Link>
+                    </Button>
                 }
             >
                 <p>Revisa tu conexión.</p>
@@ -47,7 +49,7 @@ export function Waiting({ query }: { query: UseQueryResult }) {
         <div role="status" className="flex flex-col gap-3">
             <span className={slow ? '' : 'sr-only'}>{slow ? SLOW : 'Cargando…'}</span>
             {[0, 1, 2, 3].map((row) => (
-                <Bar key={row} className="h-16 w-full" />
+                <Skeleton key={row} className="h-16 w-full" />
             ))}
         </div>
     )

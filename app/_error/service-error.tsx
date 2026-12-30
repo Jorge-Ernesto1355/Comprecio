@@ -4,8 +4,9 @@ import { RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { useAutoRecovery } from '@/src/lib/retry'
 import { Words } from '../_fx/words'
-import { card, main } from '../_home/ui'
 import { ErrorScene, type Scene } from './scenes'
+import { Button } from '../_ui/button'
+import { Card } from '../_ui/card'
 
 /** Escena animada arriba (al lado en pantallas anchas) y, con ella, qué pasó y cómo seguir. */
 export function ServiceError({
@@ -43,7 +44,7 @@ export function ServiceError({
     }
 
     return (
-        <section className={`${card} overflow-hidden md:grid md:grid-cols-2`}>
+        <Card className="overflow-hidden md:grid md:grid-cols-2" render={<section />}>
             <div className="grid place-items-center border-b border-line bg-[#f8f9fb] px-[24px] pt-6 pb-3 md:border-r md:border-b-0 md:py-10">
                 <ErrorScene scene={scene} retrying={retrying} />
             </div>
@@ -59,19 +60,18 @@ export function ServiceError({
                     </h1>
                     <div className="mt-2 text-muted">{children}</div>
                 </div>
-                <button
-                    type="button"
+                <Button
                     data-sound
                     aria-disabled={retrying}
-                    className={`${main} w-full aria-disabled:cursor-wait aria-disabled:opacity-80`}
                     onClick={() => void retry()}
+                    className="w-full"
                 >
                     <RefreshCw
                         aria-hidden
                         className={`size-5 shrink-0 ${retrying ? 'animate-spin motion-reduce:animate-none' : ''}`}
                     />
                     {retrying ? 'Reintentando…' : 'Intentar de nuevo'}
-                </button>
+                </Button>
                 {secondary}
                 {autoRetry && (
                     <Countdown
@@ -81,12 +81,9 @@ export function ServiceError({
                     />
                 )}
             </div>
-        </section>
+        </Card>
     )
 }
-
-export const secondaryLink =
-    'flex min-h-12 items-center justify-center font-semibold text-primary underline focus-visible:outline-2 focus-visible:outline-primary'
 
 /** «Nuevo intento automático en 12 s» con un anillo que se vacía. */
 function Countdown({
