@@ -29,7 +29,7 @@ export function CityPicker() {
                 <Select
                     value={chosen}
                     onChange={(event) => saveCity(event.target.value)}
-                    className="basis-32 pl-0"
+                    className="basis-32 pl-0!"
                 >
                     <option value="">Todas las ciudades</option>
                     {options.map((one) => (

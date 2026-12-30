@@ -126,7 +126,7 @@ export function Month({ home, first }: { home?: Home; first: boolean }) {
                                 size="icon"
                                 aria-label={`Ver ${label(target)}`}
                                 aria-disabled={off}
-                                className={`aria-disabled:cursor-default aria-disabled:opacity-40 ${by < 0 ? 'order-first' : 'order-last'}`}
+                                className={`aria-disabled:cursor-default! aria-disabled:opacity-40! ${by < 0 ? 'order-first' : 'order-last'}`}
                                 onClick={() => !off && go(target)}
                             >
                                 <Chevron aria-hidden className="size-[24px]" />

@@ -809,7 +809,7 @@ export function Review({
                         onClick={() => setDataOpen(!dataOpen)}
                         variant="link"
                         size="text"
-                        className="-mr-3 shrink-0 px-3"
+                        className="-mr-3 shrink-0 px-3!"
                     >
                         Editar
                     </Button>
@@ -1101,7 +1101,7 @@ export function Review({
                 onClick={() => (draft === initial && !resumed ? onDiscard() : setDiscarding(true))}
                 variant="link"
                 size="sm"
-                className="my-4 font-normal text-muted"
+                className="my-4 font-normal! text-muted!"
             >
                 {correcting ? 'Salir sin cambios' : 'Descartar y escanear otro'}
             </Button>

@@ -48,7 +48,7 @@ export function ReportPrice({
                 onClick={() => setState(state === 'closed' ? 'open' : 'closed')}
                 variant="link"
                 size="text"
-                className="-ml-2 text-[0.9375rem]"
+                className="-ml-2 text-[0.9375rem]!"
             >
                 <Flag aria-hidden className="size-4" />
                 Reportar

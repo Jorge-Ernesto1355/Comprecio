@@ -262,7 +262,7 @@ export function ProductSearch({
                                 key={one}
                                 onClick={() => repeat(one)}
                                 variant="outline"
-                                className="max-w-full font-normal"
+                                className="max-w-full font-normal!"
                             >
                                 <History aria-hidden className="size-5 shrink-0 text-muted" />
                                 <span className="truncate">{one}</span>
