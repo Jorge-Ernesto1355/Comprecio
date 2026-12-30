@@ -8,9 +8,11 @@ import { getPopular, searchProducts } from '@/src/lib/api'
 import { useCity } from '@/src/lib/city'
 import { forgetSearches, loadSearches, rememberSearch } from '@/src/lib/searches'
 import { bestPrice, shortName } from './format'
-import { tertiary } from '../tickets/escanear/ui'
 import { leaveSheet, Sheet } from './sheet'
-import { Bar, heading, outline, SLOW, useSlow } from './ui'
+import { heading, SLOW, useSlow } from './ui'
+import { Button } from '../_ui/button'
+import { Skeleton } from '../_ui/skeleton'
+import { Control } from '../_ui/field'
 
 const SEARCH_PARAM = 'buscar'
 
@@ -175,8 +177,8 @@ export function ProductSearch({
     }
 
     const field = (
-        <div className="flex shrink-0 items-center gap-2 rounded-xl border border-edge bg-surface shadow-soft has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-primary">
-            <Search aria-hidden className="ml-4 size-5 shrink-0 text-muted" />
+        <Control className="gap-2">
+            <Search aria-hidden className="ml-3 size-5 shrink-0 text-muted" />
             <input
                 ref={input}
                 id={`${uid}buscar`}
@@ -202,19 +204,20 @@ export function ProductSearch({
                 onFocus={show}
                 onClick={show}
                 onKeyDown={onKeyDown}
-                className="h-13 w-full min-w-0 scroll-mt-12 appearance-none rounded-xl bg-transparent pr-3 pl-1 text-base text-ellipsis placeholder:text-muted focus-visible:outline-none"
+                className="h-13 w-full min-w-0 scroll-mt-12 appearance-none rounded-[inherit] bg-transparent pr-3 text-base text-ellipsis outline-hidden placeholder:text-muted"
             />
             {text && (
-                <button
-                    type="button"
-                    className="min-h-12 shrink-0 rounded-xl px-4 font-semibold text-primary underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                <Button
+                    variant="link"
+                    size="text"
+                    className="shrink-0"
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={clear}
                 >
                     Borrar
-                </button>
+                </Button>
             )}
-        </div>
+        </Control>
     )
     const results = (
         <div
@@ -224,7 +227,7 @@ export function ProductSearch({
             className={
                 inSheet
                     ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain'
-                    : 'enter absolute inset-x-0 top-full z-20 mt-2 max-h-[60dvh] overflow-y-auto rounded-xl border border-line bg-surface p-2 shadow-xl'
+                    : 'enter absolute inset-x-0 top-full z-20 mt-2 max-h-[60dvh] overflow-y-auto rounded-lg border border-line bg-surface p-2 shadow-lift'
             }
         >
             {!typed && recent.length > 0 && (
@@ -232,27 +235,27 @@ export function ProductSearch({
                     <p className="px-3 py-2 font-semibold">Lo último que buscaste</p>
                     <div className="flex flex-wrap gap-2">
                         {recent.map((one) => (
-                            <button
+                            <Button
                                 key={one}
-                                type="button"
-                                className={`${outline} max-w-full font-normal`}
                                 onClick={() => repeat(one)}
+                                variant="outline"
+                                className="max-w-full font-normal"
                             >
                                 <History aria-hidden className="size-5 shrink-0 text-muted" />
                                 <span className="truncate">{one}</span>
-                            </button>
+                            </Button>
                         ))}
-                        <button
-                            type="button"
-                            className={tertiary}
+                        <Button
                             onClick={() => {
                                 forgetSearches()
                                 setRecent([])
                                 input.current?.focus()
                             }}
+                            variant="link"
+                            size="text"
                         >
                             Borrar recientes
-                        </button>
+                        </Button>
                     </div>
                 </div>
             )}
@@ -277,7 +280,7 @@ export function ProductSearch({
                         ref={(node) => {
                             if (i === active) node?.scrollIntoView?.({ block: 'nearest' })
                         }}
-                        className={`min-h-12 rounded-xl border border-line px-3 py-2 ${stale ? '' : 'press cursor-pointer hover:bg-primary-soft active:bg-primary-soft'} ${i === active ? 'bg-primary-soft underline' : ''}`}
+                        className={`min-h-12 rounded-lg border border-line px-3 py-2 ${stale ? '' : 'press cursor-pointer hover:bg-primary-soft active:bg-primary-soft'} ${i === active ? 'bg-primary-soft underline' : ''}`}
                     >
                         <span className="line-clamp-3 font-semibold">
                             {shortName(product.name)}
@@ -291,20 +294,20 @@ export function ProductSearch({
             {loading &&
                 [0, 1, 2].map((row) => (
                     <div key={row} className="px-3 py-2.5">
-                        <Bar className="h-6 w-1/2" />
-                        <Bar className="mt-2 h-6 w-3/4" />
+                        <Skeleton className="h-6 w-1/2" />
+                        <Skeleton className="mt-2 h-6 w-3/4" />
                     </div>
                 ))}
             {status && <p className="px-3 py-2 text-muted">{status}</p>}
             {failed && (
-                <button
-                    type="button"
+                <Button
                     data-sound
-                    className={`${outline} w-full`}
                     onClick={() => void query.refetch()}
+                    variant="outline"
+                    className="w-full"
                 >
                     Intentar de nuevo
-                </button>
+                </Button>
             )}
         </div>
     )

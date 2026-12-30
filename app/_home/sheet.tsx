@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react'
-import { outline } from './ui'
+import { Button } from '../_ui/button'
 
 /** Marca la parada del historial que pertenece a algo abierto encima de la página. */
 const MARK = 'comprecioAbierto'
@@ -105,9 +105,9 @@ export function Sheet({
                 {children}
             </div>
             <div className="px-4 pt-2">
-                <button type="button" className={`${outline} w-full`} onClick={onClose}>
+                <Button onClick={onClose} variant="outline" className="w-full">
                     Cerrar
-                </button>
+                </Button>
             </div>
         </dialog>
     )
