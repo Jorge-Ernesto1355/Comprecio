@@ -27,8 +27,12 @@ import {
 import { ApiError } from '@/src/lib/api'
 import { longDate, money, readable } from '../_home/format'
 import { Waiting } from '../_home/screen'
-import { card, heading, main, outline } from '../_home/ui'
-import { Field } from '../tickets/escanear/ui'
+import { heading } from '../_home/ui'
+import { Button } from '../_ui/button'
+import { Alert } from '../_ui/alert'
+import { Badge } from '../_ui/badge'
+import { Card } from '../_ui/card'
+import { Control, Field, Select } from '../_ui/field'
 
 const people = (n: number) => `${n} ${n === 1 ? 'persona' : 'personas'}`
 const day = (iso: string) => longDate(iso.slice(0, 10))
@@ -73,12 +77,13 @@ export function ModerationScreen() {
 
 function NoAccess({ title, action }: { title: string; action: string }) {
     return (
-        <section role="alert" className={`${card} mt-auto flex flex-col gap-3 p-5 text-center`}>
+        <Card
+            className="mt-auto flex flex-col gap-3 p-5 text-center"
+            render={<section role="alert" />}
+        >
             <h2 className={heading}>{title}</h2>
-            <Link href="/cuenta" className={main}>
-                {action}
-            </Link>
-        </section>
+            <Button render={<Link href="/cuenta" />}>{action}</Button>
+        </Card>
     )
 }
 
@@ -97,15 +102,15 @@ function Moderation({ profile }: { profile: Profile }) {
         <>
             <div role="group" aria-label="Qué ver" className="flex flex-wrap gap-2">
                 {tabs.map(([value, label]) => (
-                    <button
+                    <Button
                         key={value}
-                        type="button"
                         aria-pressed={tab === value}
-                        className={`${outline} flex-auto aria-pressed:border-primary aria-pressed:bg-primary-soft`}
                         onClick={() => setTab(value)}
+                        variant="outline"
+                        className="flex-auto"
                     >
                         {label}
-                    </button>
+                    </Button>
                 ))}
             </div>
             {tab === 'reports' && <Reports admin={profile.role === 'ADMIN'} />}
@@ -181,7 +186,7 @@ function ReportCard({
 }) {
     const [asking, setAsking] = useState<ActionKind | null>(null)
     return (
-        <li className={`${card} flex flex-col gap-2 p-4`}>
+        <Card className="flex flex-col gap-2 p-4" render={<li />}>
             <Link
                 href={`/productos/${encodeURIComponent(report.productId)}`}
                 className="flex min-h-11 items-center font-semibold text-primary-deep underline underline-offset-4"
@@ -204,43 +209,39 @@ function ReportCard({
             </p>
             {CHOICES.filter((choice) => admin || !choice.admin).map((choice) =>
                 asking === choice.kind ? (
-                    <div
+                    <Alert
                         key={choice.kind}
-                        className="enter flex flex-col gap-2 rounded-xl border-2 border-danger p-3"
+                        variant="error"
+                        role="group"
+                        aria-label={choice.label}
+                        className="enter"
                     >
                         <p role="alert">{choice.ask} Se puede deshacer en el historial.</p>
-                        <button
-                            type="button"
+                        <Button
                             aria-disabled={busy}
-                            className={`${outline} text-danger`}
                             onClick={() => onAct(choice.kind, choice.done)}
+                            variant="destructive-outline"
                         >
                             Sí, {choice.label.toLowerCase()}
-                        </button>
-                        <button
-                            type="button"
-                            autoFocus
-                            className={outline}
-                            onClick={() => setAsking(null)}
-                        >
+                        </Button>
+                        <Button autoFocus onClick={() => setAsking(null)} variant="outline">
                             No
-                        </button>
-                    </div>
+                        </Button>
+                    </Alert>
                 ) : (
-                    <button
+                    <Button
                         key={choice.kind}
-                        type="button"
                         aria-disabled={busy}
-                        className={outline}
                         onClick={() =>
                             choice.ask ? setAsking(choice.kind) : onAct(choice.kind, choice.done)
                         }
+                        variant="outline"
                     >
                         {choice.label}
-                    </button>
+                    </Button>
                 ),
             )}
-        </li>
+        </Card>
     )
 }
 
@@ -260,9 +261,11 @@ function Readings() {
             </p>
             <ul className="flex flex-col gap-3">
                 {query.data.map(({ store, tickets, current, usual, dropped }) => (
-                    <li
+                    <Card
                         key={store}
-                        className={`${card} p-4 ${dropped ? 'border-2 border-danger' : ''}`}
+                        tone={dropped ? 'error' : 'plain'}
+                        className="p-4"
+                        render={<li />}
                     >
                         <p className="font-semibold">{store}</p>
                         <p>
@@ -275,11 +278,11 @@ function Readings() {
                             {tickets} {tickets === 1 ? 'ticket reciente' : 'tickets recientes'}
                         </p>
                         {dropped && (
-                            <p role="alert" className="mt-1 font-semibold text-danger">
+                            <Badge role="alert" variant="error" className="mt-1">
                                 Bajó mucho: quizá la tienda cambió su ticket.
-                            </p>
+                            </Badge>
                         )}
-                    </li>
+                    </Card>
                 ))}
             </ul>
         </section>
@@ -302,29 +305,30 @@ function Words() {
             </p>
             <ul className="flex flex-col gap-3">
                 {query.data.map((word) => (
-                    <li
+                    <Card
                         key={`${word.storeKey}|${word.read}|${word.name}`}
-                        className={`${card} flex flex-col gap-1 p-4`}
+                        className="flex flex-col gap-1 p-4"
+                        render={<li />}
                     >
                         <p className="font-semibold [overflow-wrap:anywhere]">{word.name}</p>
                         <p className="[overflow-wrap:anywhere]">La cámara lee «{word.read}»</p>
                         <p className="text-[0.9375rem] text-muted">
                             {word.storeKey} · lo corrigieron {people(word.people)}
                         </p>
-                        <button
-                            type="button"
+                        <Button
                             aria-disabled={busy}
-                            className={`${outline} mt-1`}
                             onClick={() =>
                                 void act(
                                     () => dropWord(word),
                                     'Ya no se propone. Se puede deshacer en el historial.',
                                 )
                             }
+                            variant="outline"
+                            className="mt-1"
                         >
                             Dejar de usarlo
-                        </button>
-                    </li>
+                        </Button>
+                    </Card>
                 ))}
             </ul>
         </section>
@@ -363,7 +367,7 @@ function Log({ admin }: { admin: boolean }) {
             </p>
             <ul className="flex flex-col gap-3">
                 {query.data.map((action) => (
-                    <li key={action.id} className={`${card} flex flex-col gap-1 p-4`}>
+                    <Card key={action.id} className="flex flex-col gap-1 p-4" render={<li />}>
                         <p className="font-semibold">{KINDS[action.kind] ?? action.kind}</p>
                         <p>
                             {[
@@ -379,18 +383,18 @@ function Log({ admin }: { admin: boolean }) {
                             {action.undone && ' · Deshecho'}
                         </p>
                         {canUndo(action, admin) && (
-                            <button
-                                type="button"
+                            <Button
                                 aria-disabled={busy}
-                                className={`${outline} mt-1`}
                                 onClick={() =>
                                     void act(() => undoAction(action.id), 'Quedó como antes.')
                                 }
+                                variant="outline"
+                                className="mt-1"
                             >
                                 Deshacer
-                            </button>
+                            </Button>
                         )}
-                    </li>
+                    </Card>
                 ))}
             </ul>
         </section>
@@ -433,9 +437,9 @@ function Accounts({ me }: { me: string }) {
                     value={text}
                     onChange={setText}
                 />
-                <button type="submit" className={outline}>
+                <Button type="submit" variant="outline">
                     Buscar
-                </button>
+                </Button>
             </form>
             <p role="status" className={message ? '' : 'sr-only'}>
                 {message}
@@ -479,7 +483,7 @@ function AccountCard({
 }) {
     const [role, setRole] = useState(account.role)
     return (
-        <li className={`${card} flex flex-col gap-2 p-4`}>
+        <Card className="flex flex-col gap-2 p-4" render={<li />}>
             <p className="font-semibold [overflow-wrap:anywhere]">
                 {account.username}
                 {own && ' (tú)'}
@@ -490,40 +494,35 @@ function AccountCard({
             </p>
             {!own && (
                 <>
-                    <label className="flex flex-col gap-1 text-sm text-muted">
+                    <label className="flex flex-col gap-1.5 text-[0.9375rem] font-medium">
                         Permiso
-                        <select
-                            value={role}
-                            onChange={(event) => setRole(event.target.value as Role)}
-                            className="min-h-12 rounded-lg border border-edge bg-surface px-2 text-base text-foreground focus-visible:outline-2 focus-visible:outline-primary"
-                        >
-                            {ROLES.map((value) => (
-                                <option key={value} value={value}>
-                                    {ROLE_NAMES[value]}
-                                </option>
-                            ))}
-                        </select>
+                        <Control>
+                            <Select
+                                value={role}
+                                onChange={(event) => setRole(event.target.value as Role)}
+                            >
+                                {ROLES.map((value) => (
+                                    <option key={value} value={value}>
+                                        {ROLE_NAMES[value]}
+                                    </option>
+                                ))}
+                            </Select>
+                        </Control>
                     </label>
                     {role !== account.role && (
-                        <button
-                            type="button"
-                            aria-disabled={busy}
-                            className={main}
-                            onClick={() => onChange({ role })}
-                        >
+                        <Button aria-disabled={busy} onClick={() => onChange({ role })}>
                             Cambiar a {ROLE_NAMES[role].toLowerCase()}
-                        </button>
+                        </Button>
                     )}
-                    <button
-                        type="button"
+                    <Button
                         aria-disabled={busy}
-                        className={`${outline} ${account.blocked ? '' : 'text-danger'}`}
                         onClick={() => onChange({ blocked: !account.blocked })}
+                        variant={account.blocked ? 'outline' : 'destructive-outline'}
                     >
                         {account.blocked ? 'Desbloquear' : 'Bloquear cuenta'}
-                    </button>
+                    </Button>
                 </>
             )}
-        </li>
+        </Card>
     )
 }
