@@ -1,0 +1,510 @@
+{
+    "chain": "Abarrotera Avila",
+    "model": "ppu-paddle-ocr 6.12.0 V6_SMALL",
+    "expected": {
+        "store": "avila",
+        "date": null,
+        "total": 267.99,
+        "items": [
+            ["TANA KIUBO RE-MIX EXTREMO 1/38GR", 1, 4.77, null, 4.77],
+            ["URRITOS DE MAIZ BLANCAS 1/40gr", 1, 5.65, null, 5.65],
+            ["ZUCAR LA YARDITA 1/900gr", 6, 19.55, null, 117.3],
+            ["LATANO 1/1kg", 0.74, 19.78, null, 14.64],
+            ["RROZ PAISA BOLSA 1/1000gr", 1, 18.4, null, 18.4],
+            ["ANELA ENTERA GRANEL TUBO 1/1kg", 0.01, 610.2, null, 6.1],
+            ["EPINO 1/1kg", 6.07, 16.66, null, 101.13]
+        ]
+    },
+    "boxes": [
+        {
+            "text": "ABARROTERA AVILA",
+            "confidence": 0.999,
+            "box": {
+                "x": 533,
+                "y": 327,
+                "width": 430,
+                "height": 59
+            }
+        },
+        {
+            "text": "MIGUEL HIDALGO, #47-C, CP:81890",
+            "confidence": 0.955,
+            "box": {
+                "x": 402,
+                "y": 378,
+                "width": 691,
+                "height": 61
+            }
+        },
+        {
+            "text": "MOCHICAHUI, 10.SIN",
+            "confidence": 0.946,
+            "box": {
+                "x": 579,
+                "y": 433,
+                "width": 339,
+                "height": 48
+            }
+        },
+        {
+            "text": "RFC:AAV020404B61",
+            "confidence": 0.976,
+            "box": {
+                "x": 344,
+                "y": 480,
+                "width": 290,
+                "height": 47
+            }
+        },
+        {
+            "text": "General de Lay PersonasMorales",
+            "confidence": 0.963,
+            "box": {
+                "x": 510,
+                "y": 528,
+                "width": 472,
+                "height": 48
+            }
+        },
+        {
+            "text": "1.03/2026 09.06:43 p. m.",
+            "confidence": 0.945,
+            "box": {
+                "x": 315,
+                "y": 616,
+                "width": 359,
+                "height": 47
+            }
+        },
+        {
+            "text": "JDIGO",
+            "confidence": 0.967,
+            "box": {
+                "x": 316,
+                "y": 695,
+                "width": 118,
+                "height": 47
+            }
+        },
+        {
+            "text": "CANTIDAD",
+            "confidence": 1,
+            "box": {
+                "x": 519,
+                "y": 702,
+                "width": 170,
+                "height": 38
+            }
+        },
+        {
+            "text": "PRECIO",
+            "confidence": 1,
+            "box": {
+                "x": 835,
+                "y": 698,
+                "width": 130,
+                "height": 43
+            }
+        },
+        {
+            "text": "IMPORTE",
+            "confidence": 1,
+            "box": {
+                "x": 1036,
+                "y": 697,
+                "width": 155,
+                "height": 47
+            }
+        },
+        {
+            "text": "TANAKIUBORE-MIXEXTREMO1/38GR",
+            "confidence": 0.98,
+            "box": {
+                "x": 314,
+                "y": 782,
+                "width": 590,
+                "height": 43
+            }
+        },
+        {
+            "text": "300W *W * 1.0",
+            "confidence": 0.829,
+            "box": {
+                "x": 314,
+                "y": 824,
+                "width": 289,
+                "height": 47
+            }
+        },
+        {
+            "text": "$4.77",
+            "confidence": 0.999,
+            "box": {
+                "x": 845,
+                "y": 817,
+                "width": 122,
+                "height": 49
+            }
+        },
+        {
+            "text": "S4.77",
+            "confidence": 0.96,
+            "box": {
+                "x": 1071,
+                "y": 812,
+                "width": 123,
+                "height": 55
+            }
+        },
+        {
+            "text": "-URRITOS DE MAIZ BLANCAS 1/409r",
+            "confidence": 0.955,
+            "box": {
+                "x": 304,
+                "y": 864,
+                "width": 562,
+                "height": 60
+            }
+        },
+        {
+            "text": "344W W 1.00",
+            "confidence": 0.967,
+            "box": {
+                "x": 308,
+                "y": 915,
+                "width": 318,
+                "height": 55
+            }
+        },
+        {
+            "text": "$5.65",
+            "confidence": 0.968,
+            "box": {
+                "x": 852,
+                "y": 900,
+                "width": 127,
+                "height": 59
+            }
+        },
+        {
+            "text": "$5.65",
+            "confidence": 0.98,
+            "box": {
+                "x": 1084,
+                "y": 896,
+                "width": 126,
+                "height": 59
+            }
+        },
+        {
+            "text": "ZUCAR LA YARDITA 1/900gr",
+            "confidence": 0.953,
+            "box": {
+                "x": 297,
+                "y": 962,
+                "width": 443,
+                "height": 60
+            }
+        },
+        {
+            "text": "8124",
+            "confidence": 0.831,
+            "box": {
+                "x": 293,
+                "y": 1014,
+                "width": 112,
+                "height": 61
+            }
+        },
+        {
+            "text": "6",
+            "confidence": 0.999,
+            "box": {
+                "x": 512,
+                "y": 1009,
+                "width": 67,
+                "height": 62
+            }
+        },
+        {
+            "text": "$19.55",
+            "confidence": 1,
+            "box": {
+                "x": 837,
+                "y": 997,
+                "width": 152,
+                "height": 59
+            }
+        },
+        {
+            "text": "$117.30",
+            "confidence": 0.999,
+            "box": {
+                "x": 1052,
+                "y": 989,
+                "width": 174,
+                "height": 61
+            }
+        },
+        {
+            "text": "-ATANO 1/1kg",
+            "confidence": 0.945,
+            "box": {
+                "x": 293,
+                "y": 1071,
+                "width": 244,
+                "height": 54
+            }
+        },
+        {
+            "text": "125",
+            "confidence": 0.921,
+            "box": {
+                "x": 289,
+                "y": 1115,
+                "width": 114,
+                "height": 61
+            }
+        },
+        {
+            "text": "0.74",
+            "confidence": 1,
+            "box": {
+                "x": 516,
+                "y": 1108,
+                "width": 112,
+                "height": 59
+            }
+        },
+        {
+            "text": "$19.78",
+            "confidence": 0.999,
+            "box": {
+                "x": 837,
+                "y": 1088,
+                "width": 163,
+                "height": 71
+            }
+        },
+        {
+            "text": "$14.64",
+            "confidence": 0.961,
+            "box": {
+                "x": 1080,
+                "y": 1085,
+                "width": 157,
+                "height": 62
+            }
+        },
+        {
+            "text": "GROZ PAISA BOLSA 1/1000gr",
+            "confidence": 0.936,
+            "box": {
+                "x": 285,
+                "y": 1164,
+                "width": 483,
+                "height": 62
+            }
+        },
+        {
+            "text": "8177W W 1.0",
+            "confidence": 0.863,
+            "box": {
+                "x": 281,
+                "y": 1213,
+                "width": 327,
+                "height": 71
+            }
+        },
+        {
+            "text": "$18.40",
+            "confidence": 0.999,
+            "box": {
+                "x": 844,
+                "y": 1195,
+                "width": 161,
+                "height": 67
+            }
+        },
+        {
+            "text": "$18.40",
+            "confidence": 0.999,
+            "box": {
+                "x": 1091,
+                "y": 1187,
+                "width": 154,
+                "height": 60
+            }
+        },
+        {
+            "text": "NELA ENTERA GRANEL TUBO 1/1KO",
+            "confidence": 0.969,
+            "box": {
+                "x": 273,
+                "y": 1257,
+                "width": 625,
+                "height": 84
+            }
+        },
+        {
+            "text": "74",
+            "confidence": 1,
+            "box": {
+                "x": 276,
+                "y": 1328,
+                "width": 119,
+                "height": 65
+            }
+        },
+        {
+            "text": "0.01",
+            "confidence": 1,
+            "box": {
+                "x": 510,
+                "y": 1320,
+                "width": 121,
+                "height": 61
+            }
+        },
+        {
+            "text": "$610.20",
+            "confidence": 1,
+            "box": {
+                "x": 828,
+                "y": 1298,
+                "width": 181,
+                "height": 71
+            }
+        },
+        {
+            "text": "$6.10",
+            "confidence": 0.999,
+            "box": {
+                "x": 1117,
+                "y": 1285,
+                "width": 145,
+                "height": 71
+            }
+        },
+        {
+            "text": "EPING 1/1kg",
+            "confidence": 0.916,
+            "box": {
+                "x": 273,
+                "y": 1388,
+                "width": 237,
+                "height": 66
+            }
+        },
+        {
+            "text": "24",
+            "confidence": 1,
+            "box": {
+                "x": 273,
+                "y": 1442,
+                "width": 116,
+                "height": 71
+            }
+        },
+        {
+            "text": "6.07",
+            "confidence": 1,
+            "box": {
+                "x": 509,
+                "y": 1430,
+                "width": 125,
+                "height": 67
+            }
+        },
+        {
+            "text": "$16.66",
+            "confidence": 0.998,
+            "box": {
+                "x": 853,
+                "y": 1410,
+                "width": 168,
+                "height": 72
+            }
+        },
+        {
+            "text": "$101.13",
+            "confidence": 1,
+            "box": {
+                "x": 1084,
+                "y": 1393,
+                "width": 189,
+                "height": 73
+            }
+        },
+        {
+            "text": "TOTAL:",
+            "confidence": 0.994,
+            "box": {
+                "x": 808,
+                "y": 1542,
+                "width": 158,
+                "height": 62
+            }
+        },
+        {
+            "text": "$267.99",
+            "confidence": 1,
+            "box": {
+                "x": 1097,
+                "y": 1523,
+                "width": 189,
+                "height": 67
+            }
+        },
+        {
+            "text": "RECIBIDO",
+            "confidence": 1,
+            "box": {
+                "x": 756,
+                "y": 1598,
+                "width": 209,
+                "height": 67
+            }
+        },
+        {
+            "text": "$300.00",
+            "confidence": 0.986,
+            "box": {
+                "x": 1101,
+                "y": 1580,
+                "width": 191,
+                "height": 71
+            }
+        },
+        {
+            "text": "CAMBIO",
+            "confidence": 0.997,
+            "box": {
+                "x": 795,
+                "y": 1661,
+                "width": 172,
+                "height": 62
+            }
+        },
+        {
+            "text": "$32.01",
+            "confidence": 0.992,
+            "box": {
+                "x": 1129,
+                "y": 1640,
+                "width": 167,
+                "height": 66
+            }
+        },
+        {
+            "text": "小",
+            "confidence": 0.612,
+            "box": {
+                "x": 1112,
+                "y": 443,
+                "width": 466,
+                "height": 1615
+            }
+        }
+    ]
+}

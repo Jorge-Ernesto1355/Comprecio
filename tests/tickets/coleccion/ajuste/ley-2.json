@@ -1,0 +1,336 @@
+{
+    "chain": "Ley",
+    "model": "ppu-paddle-ocr 6.12.0 V6_SMALL",
+    "expected": {
+        "store": "ley",
+        "date": "2026-11-19",
+        "total": 175.59,
+        "items": [
+            ["LECHUGA ROMANA", 5, 21.9, 39.9, 109.5],
+            ["QUESO COTIJA ST", 0.398, 135.9, 177.9, 54.09],
+            ["TOSTITOS ELOTE", 1, 12, null, 12]
+        ]
+    },
+    "boxes": [
+        {
+            "text": "SAPI DE CV RFC CLE810525EA1 CALZ.JOSE LIMON 2031",
+            "confidence": 0.968,
+            "box": {
+                "x": 358,
+                "y": 444,
+                "width": 1010,
+                "height": 107
+            }
+        },
+        {
+            "text": "INFONAVIT HUMAYA C 2O CULIACAN E OSALES SINALOA",
+            "confidence": 0.867,
+            "box": {
+                "x": 259,
+                "y": 501,
+                "width": 1115,
+                "height": 113
+            }
+        },
+        {
+            "text": "SUC. SUPER LEY EXPRESS MOCHICAHUI #1311",
+            "confidence": 0.978,
+            "box": {
+                "x": 370,
+                "y": 566,
+                "width": 824,
+                "height": 98
+            }
+        },
+        {
+            "text": "RG DS",
+            "confidence": 0.821,
+            "box": {
+                "x": 184,
+                "y": 713,
+                "width": 1196,
+                "height": 142
+            }
+        },
+        {
+            "text": "LOCALDD CUIP ELFURT A",
+            "confidence": 0.713,
+            "box": {
+                "x": 286,
+                "y": 669,
+                "width": 995,
+                "height": 120
+            }
+        },
+        {
+            "text": "CARRETERA LOS MOCHIS-SAN BLAS 701",
+            "confidence": 0.992,
+            "box": {
+                "x": 418,
+                "y": 624,
+                "width": 732,
+                "height": 95
+            }
+        },
+        {
+            "text": "CANT. DESCRIPCION",
+            "confidence": 0.979,
+            "box": {
+                "x": 210,
+                "y": 818,
+                "width": 384,
+                "height": 82
+            }
+        },
+        {
+            "text": "P. UNIT PROM. OFERTA",
+            "confidence": 0.956,
+            "box": {
+                "x": 670,
+                "y": 793,
+                "width": 443,
+                "height": 82
+            }
+        },
+        {
+            "text": "TOTAL",
+            "confidence": 1,
+            "box": {
+                "x": 1153,
+                "y": 786,
+                "width": 130,
+                "height": 65
+            }
+        },
+        {
+            "text": "LECHUGA ROMANA",
+            "confidence": 1,
+            "box": {
+                "x": 335,
+                "y": 870,
+                "width": 319,
+                "height": 77
+            }
+        },
+        {
+            "text": "39.90 OFERTA 21.90",
+            "confidence": 0.975,
+            "box": {
+                "x": 714,
+                "y": 847,
+                "width": 398,
+                "height": 77
+            }
+        },
+        {
+            "text": "109.50",
+            "confidence": 1,
+            "box": {
+                "x": 1137,
+                "y": 842,
+                "width": 144,
+                "height": 58
+            }
+        },
+        {
+            "text": "5",
+            "confidence": 0.997,
+            "box": {
+                "x": 211,
+                "y": 887,
+                "width": 147,
+                "height": 70
+            }
+        },
+        {
+            "text": "0.398 QUESO COTIJA ST",
+            "confidence": 0.997,
+            "box": {
+                "x": 211,
+                "y": 920,
+                "width": 470,
+                "height": 91
+            }
+        },
+        {
+            "text": "177.90 OFERTA 135.90",
+            "confidence": 0.998,
+            "box": {
+                "x": 698,
+                "y": 900,
+                "width": 414,
+                "height": 79
+            }
+        },
+        {
+            "text": "54.09",
+            "confidence": 1,
+            "box": {
+                "x": 1152,
+                "y": 894,
+                "width": 130,
+                "height": 59
+            }
+        },
+        {
+            "text": "1",
+            "confidence": 0.959,
+            "box": {
+                "x": 217,
+                "y": 997,
+                "width": 96,
+                "height": 67
+            }
+        },
+        {
+            "text": "TOSTITOS ELOTE",
+            "confidence": 0.999,
+            "box": {
+                "x": 347,
+                "y": 977,
+                "width": 313,
+                "height": 78
+            }
+        },
+        {
+            "text": "12.00",
+            "confidence": 1,
+            "box": {
+                "x": 719,
+                "y": 968,
+                "width": 131,
+                "height": 61
+            }
+        },
+        {
+            "text": "12.00",
+            "confidence": 1,
+            "box": {
+                "x": 1154,
+                "y": 948,
+                "width": 128,
+                "height": 60
+            }
+        },
+        {
+            "text": "TOTAL",
+            "confidence": 1,
+            "box": {
+                "x": 682,
+                "y": 1019,
+                "width": 136,
+                "height": 70
+            }
+        },
+        {
+            "text": "175.58",
+            "confidence": 0.998,
+            "box": {
+                "x": 1138,
+                "y": 1001,
+                "width": 145,
+                "height": 62
+            }
+        },
+        {
+            "text": "TARJETA",
+            "confidence": 0.983,
+            "box": {
+                "x": 469,
+                "y": 1066,
+                "width": 354,
+                "height": 86
+            }
+        },
+        {
+            "text": "175.59",
+            "confidence": 1,
+            "box": {
+                "x": 1140,
+                "y": 1052,
+                "width": 143,
+                "height": 58
+            }
+        },
+        {
+            "text": "CAMBIO",
+            "confidence": 0.997,
+            "box": {
+                "x": 669,
+                "y": 1120,
+                "width": 149,
+                "height": 66
+            }
+        },
+        {
+            "text": "0.00",
+            "confidence": 1,
+            "box": {
+                "x": 1173,
+                "y": 1104,
+                "width": 114,
+                "height": 60
+            }
+        },
+        {
+            "text": "(G) IVA:",
+            "confidence": 0.816,
+            "box": {
+                "x": 246,
+                "y": 1195,
+                "width": 199,
+                "height": 74
+            }
+        },
+        {
+            "text": "USTED AHRRA$106.7",
+            "confidence": 0.822,
+            "box": {
+                "x": 590,
+                "y": 1207,
+                "width": 427,
+                "height": 119
+            }
+        },
+        {
+            "text": "$0.00",
+            "confidence": 0.941,
+            "box": {
+                "x": 690,
+                "y": 1170,
+                "width": 130,
+                "height": 65
+            }
+        },
+        {
+            "text": "Articulos = 7",
+            "confidence": 0.972,
+            "box": {
+                "x": 686,
+                "y": 1387,
+                "width": 274,
+                "height": 61
+            }
+        },
+        {
+            "text": "19/11/2026",
+            "confidence": 0.964,
+            "box": {
+                "x": 273,
+                "y": 1431,
+                "width": 199,
+                "height": 97
+            }
+        },
+        {
+            "text": "TARJETA",
+            "confidence": 0.969,
+            "box": {
+                "x": 544,
+                "y": 1922,
+                "width": 616,
+                "height": 78
+            }
+        }
+    ]
+}

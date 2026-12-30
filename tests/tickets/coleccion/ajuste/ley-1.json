@@ -1,0 +1,448 @@
+{
+    "chain": "Ley",
+    "model": "ppu-paddle-ocr 6.12.0 V6_SMALL",
+    "expected": {
+        "store": "ley",
+        "date": "2026-10-29",
+        "total": 546.26,
+        "items": [
+            ["CAFE LATA NESCA", 1, 215, null, 215],
+            ["GALLETA CANELIT", 1, 10, null, 10],
+            ["KIWI", 0.455, 99.9, 119.9, 45.45],
+            ["SANDIA RAYADA", 13.54, 18.9, 25.9, 255.91],
+            ["YERBABUENA", 1, 19.9, null, 19.9]
+        ]
+    },
+    "boxes": [
+        {
+            "text": "C",
+            "confidence": 0.8,
+            "box": {
+                "x": 0,
+                "y": 566,
+                "width": 1172,
+                "height": 1479
+            }
+        },
+        {
+            "text": "LCyexpress",
+            "confidence": 0.873,
+            "box": {
+                "x": 451,
+                "y": 326,
+                "width": 710,
+                "height": 169
+            }
+        },
+        {
+            "text": "1",
+            "confidence": 0.756,
+            "box": {
+                "x": 498,
+                "y": 397,
+                "width": 24,
+                "height": 25
+            }
+        },
+        {
+            "text": "DE CV RFC CLE810525EA1 CALZ.JOSE LIMON 2031",
+            "confidence": 0.974,
+            "box": {
+                "x": 482,
+                "y": 495,
+                "width": 996,
+                "height": 55
+            }
+        },
+        {
+            "text": "T HUMAYA CP 8O02O CULIACAN DE ROSALES SINALOA",
+            "confidence": 0.961,
+            "box": {
+                "x": 397,
+                "y": 562,
+                "width": 1081,
+                "height": 53
+            }
+        },
+        {
+            "text": "SUC. SUPER LEY EXPRESS MOCHICAHUI #1311",
+            "confidence": 0.988,
+            "box": {
+                "x": 371,
+                "y": 626,
+                "width": 896,
+                "height": 54
+            }
+        },
+        {
+            "text": "CARRETERA LOS MOCHIS-SAN BLAS # 701",
+            "confidence": 0.976,
+            "box": {
+                "x": 419,
+                "y": 692,
+                "width": 798,
+                "height": 54
+            }
+        },
+        {
+            "text": "LOCALIDAD MOCHICAHUI CP.8189O EL FUERTE SINALOA",
+            "confidence": 0.98,
+            "box": {
+                "x": 285,
+                "y": 756,
+                "width": 1067,
+                "height": 53
+            }
+        },
+        {
+            "text": "REGIMEN FISCAL:REGIMEN OPCIONAL PARA GRUPOS DE SOCIEDADES",
+            "confidence": 0.986,
+            "box": {
+                "x": 178,
+                "y": 817,
+                "width": 1283,
+                "height": 59
+            }
+        },
+        {
+            "text": "CANT.DESCRIPCION",
+            "confidence": 0.986,
+            "box": {
+                "x": 182,
+                "y": 881,
+                "width": 397,
+                "height": 55
+            }
+        },
+        {
+            "text": "P. UNIT PROM. OFERTA",
+            "confidence": 0.956,
+            "box": {
+                "x": 684,
+                "y": 880,
+                "width": 486,
+                "height": 59
+            }
+        },
+        {
+            "text": "TOTAL",
+            "confidence": 1,
+            "box": {
+                "x": 1229,
+                "y": 880,
+                "width": 141,
+                "height": 61
+            }
+        },
+        {
+            "text": "1",
+            "confidence": 0.973,
+            "box": {
+                "x": 161,
+                "y": 931,
+                "width": 89,
+                "height": 79
+            }
+        },
+        {
+            "text": "CAFELATANESCA",
+            "confidence": 1,
+            "box": {
+                "x": 317,
+                "y": 943,
+                "width": 346,
+                "height": 53
+            }
+        },
+        {
+            "text": "215.00",
+            "confidence": 1,
+            "box": {
+                "x": 706,
+                "y": 940,
+                "width": 158,
+                "height": 59
+            }
+        },
+        {
+            "text": "215.00",
+            "confidence": 1,
+            "box": {
+                "x": 1205,
+                "y": 940,
+                "width": 160,
+                "height": 60
+            }
+        },
+        {
+            "text": "i",
+            "confidence": 0.781,
+            "box": {
+                "x": 164,
+                "y": 989,
+                "width": 133,
+                "height": 77
+            }
+        },
+        {
+            "text": "GALLETA CANELIT",
+            "confidence": 0.988,
+            "box": {
+                "x": 318,
+                "y": 1004,
+                "width": 346,
+                "height": 54
+            }
+        },
+        {
+            "text": "10.00",
+            "confidence": 1,
+            "box": {
+                "x": 727,
+                "y": 1000,
+                "width": 136,
+                "height": 60
+            }
+        },
+        {
+            "text": "10.00",
+            "confidence": 1,
+            "box": {
+                "x": 1225,
+                "y": 1000,
+                "width": 134,
+                "height": 60
+            }
+        },
+        {
+            "text": "0.455 KIWI",
+            "confidence": 0.999,
+            "box": {
+                "x": 182,
+                "y": 1057,
+                "width": 245,
+                "height": 61
+            }
+        },
+        {
+            "text": "119.90 OFERTA S",
+            "confidence": 0.96,
+            "box": {
+                "x": 711,
+                "y": 1062,
+                "width": 346,
+                "height": 55
+            }
+        },
+        {
+            "text": "99.90",
+            "confidence": 1,
+            "box": {
+                "x": 1024,
+                "y": 1060,
+                "width": 138,
+                "height": 58
+            }
+        },
+        {
+            "text": "45.45",
+            "confidence": 1,
+            "box": {
+                "x": 1220,
+                "y": 1058,
+                "width": 138,
+                "height": 62
+            }
+        },
+        {
+            "text": "13.54 SANDIA RAYADA",
+            "confidence": 0.98,
+            "box": {
+                "x": 197,
+                "y": 1121,
+                "width": 425,
+                "height": 53
+            }
+        },
+        {
+            "text": "25.90 OFERTA",
+            "confidence": 0.994,
+            "box": {
+                "x": 731,
+                "y": 1122,
+                "width": 284,
+                "height": 54
+            }
+        },
+        {
+            "text": "18.90",
+            "confidence": 1,
+            "box": {
+                "x": 1024,
+                "y": 1118,
+                "width": 137,
+                "height": 60
+            }
+        },
+        {
+            "text": "255.91",
+            "confidence": 1,
+            "box": {
+                "x": 1196,
+                "y": 1117,
+                "width": 153,
+                "height": 60
+            }
+        },
+        {
+            "text": "1",
+            "confidence": 0.999,
+            "box": {
+                "x": 182,
+                "y": 1169,
+                "width": 87,
+                "height": 71
+            }
+        },
+        {
+            "text": "YERBABUENA",
+            "confidence": 1,
+            "box": {
+                "x": 324,
+                "y": 1180,
+                "width": 238,
+                "height": 54
+            }
+        },
+        {
+            "text": "19.90",
+            "confidence": 1,
+            "box": {
+                "x": 727,
+                "y": 1178,
+                "width": 136,
+                "height": 60
+            }
+        },
+        {
+            "text": "19.90",
+            "confidence": 1,
+            "box": {
+                "x": 1216,
+                "y": 1177,
+                "width": 131,
+                "height": 59
+            }
+        },
+        {
+            "text": "TOTAL",
+            "confidence": 1,
+            "box": {
+                "x": 683,
+                "y": 1236,
+                "width": 141,
+                "height": 65
+            }
+        },
+        {
+            "text": "546.26",
+            "confidence": 1,
+            "box": {
+                "x": 1189,
+                "y": 1234,
+                "width": 160,
+                "height": 61
+            }
+        },
+        {
+            "text": "TARJETA",
+            "confidence": 0.983,
+            "box": {
+                "x": 459,
+                "y": 1293,
+                "width": 360,
+                "height": 58
+            }
+        },
+        {
+            "text": "546.26",
+            "confidence": 1,
+            "box": {
+                "x": 1192,
+                "y": 1291,
+                "width": 149,
+                "height": 59
+            }
+        },
+        {
+            "text": "CAMBIO",
+            "confidence": 0.999,
+            "box": {
+                "x": 666,
+                "y": 1353,
+                "width": 153,
+                "height": 54
+            }
+        },
+        {
+            "text": "0.00",
+            "confidence": 1,
+            "box": {
+                "x": 1226,
+                "y": 1349,
+                "width": 116,
+                "height": 60
+            }
+        },
+        {
+            "text": "(G) IVA:",
+            "confidence": 0.874,
+            "box": {
+                "x": 216,
+                "y": 1389,
+                "width": 193,
+                "height": 65
+            }
+        },
+        {
+            "text": "$0.00",
+            "confidence": 1,
+            "box": {
+                "x": 687,
+                "y": 1406,
+                "width": 132,
+                "height": 59
+            }
+        },
+        {
+            "text": "USTED AHORRA $103.88",
+            "confidence": 0.964,
+            "box": {
+                "x": 580,
+                "y": 1459,
+                "width": 453,
+                "height": 97
+            }
+        },
+        {
+            "text": "29/10/2026",
+            "confidence": 0.603,
+            "box": {
+                "x": 226,
+                "y": 1635,
+                "width": 499,
+                "height": 133
+            }
+        },
+        {
+            "text": "Articulos = 6",
+            "confidence": 0.961,
+            "box": {
+                "x": 660,
+                "y": 1628,
+                "width": 309,
+                "height": 77
+            }
+        }
+    ]
+}

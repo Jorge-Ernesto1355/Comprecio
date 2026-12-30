@@ -1,0 +1,296 @@
+{
+    "chain": "Abarrotera Avila",
+    "model": "ppu-paddle-ocr 6.12.0 V6_SMALL",
+    "expected": {
+        "store": "avila",
+        "date": null,
+        "total": 53.42,
+        "items": [
+            ["HILE EN POLVO TAJIN 1/142gr", 1, 37.05, null, 37.05],
+            ["HURRITOS DE MAIZ BLANCAS 1/40gr", 1, 5.65, null, 5.65],
+            ["GUA PURIFICADA CIEL 1/1000ml", 1, 10.72, null, 10.72]
+        ]
+    },
+    "boxes": [
+        {
+            "text": "一",
+            "confidence": 0.755,
+            "box": {
+                "x": 1299,
+                "y": 53,
+                "width": 165,
+                "height": 145
+            }
+        },
+        {
+            "text": "ROTERA AVILA",
+            "confidence": 0.998,
+            "box": {
+                "x": 743,
+                "y": 364,
+                "width": 358,
+                "height": 60
+            }
+        },
+        {
+            "text": "IDALGO,#47-C,CP:81890",
+            "confidence": 0.88,
+            "box": {
+                "x": 670,
+                "y": 408,
+                "width": 573,
+                "height": 72
+            }
+        },
+        {
+            "text": "MOCHICAHUI,10,SIN",
+            "confidence": 0.981,
+            "box": {
+                "x": 697,
+                "y": 471,
+                "width": 354,
+                "height": 49
+            }
+        },
+        {
+            "text": "V020404B81",
+            "confidence": 0.977,
+            "box": {
+                "x": 544,
+                "y": 532,
+                "width": 205,
+                "height": 37
+            }
+        },
+        {
+            "text": "General de Ley Personas Morales",
+            "confidence": 0.999,
+            "box": {
+                "x": 626,
+                "y": 569,
+                "width": 502,
+                "height": 47
+            }
+        },
+        {
+            "text": "1:10/2026 10:23:28 a. m.",
+            "confidence": 0.955,
+            "box": {
+                "x": 430,
+                "y": 672,
+                "width": 360,
+                "height": 35
+            }
+        },
+        {
+            "text": "JDIGO",
+            "confidence": 0.995,
+            "box": {
+                "x": 426,
+                "y": 758,
+                "width": 118,
+                "height": 43
+            }
+        },
+        {
+            "text": "CANTIDAD",
+            "confidence": 1,
+            "box": {
+                "x": 636,
+                "y": 753,
+                "width": 175,
+                "height": 41
+            }
+        },
+        {
+            "text": "PRECIO",
+            "confidence": 1,
+            "box": {
+                "x": 968,
+                "y": 750,
+                "width": 142,
+                "height": 41
+            }
+        },
+        {
+            "text": "IMPORTE",
+            "confidence": 1,
+            "box": {
+                "x": 1201,
+                "y": 750,
+                "width": 170,
+                "height": 41
+            }
+        },
+        {
+            "text": "-IILE EN POLVO TAJIN 1/142gr",
+            "confidence": 0.953,
+            "box": {
+                "x": 430,
+                "y": 843,
+                "width": 461,
+                "height": 48
+            }
+        },
+        {
+            "text": "483W*W*1.0000",
+            "confidence": 0.957,
+            "box": {
+                "x": 430,
+                "y": 883,
+                "width": 359,
+                "height": 55
+            }
+        },
+        {
+            "text": "$37.05",
+            "confidence": 1,
+            "box": {
+                "x": 961,
+                "y": 882,
+                "width": 145,
+                "height": 48
+            }
+        },
+        {
+            "text": "$37.05",
+            "confidence": 1,
+            "box": {
+                "x": 1210,
+                "y": 883,
+                "width": 157,
+                "height": 53
+            }
+        },
+        {
+            "text": "-IURRITOS DE MAIZ BLANCAS 1/40gr",
+            "confidence": 0.99,
+            "box": {
+                "x": 435,
+                "y": 935,
+                "width": 552,
+                "height": 49
+            }
+        },
+        {
+            "text": "344W *W 1.00",
+            "confidence": 0.962,
+            "box": {
+                "x": 435,
+                "y": 977,
+                "width": 310,
+                "height": 55
+            }
+        },
+        {
+            "text": "$5.65",
+            "confidence": 1,
+            "box": {
+                "x": 977,
+                "y": 976,
+                "width": 131,
+                "height": 55
+            }
+        },
+        {
+            "text": "$5.65",
+            "confidence": 0.999,
+            "box": {
+                "x": 1227,
+                "y": 981,
+                "width": 145,
+                "height": 62
+            }
+        },
+        {
+            "text": "3UA PURIFICADA CIEL 1/1000ml",
+            "confidence": 0.931,
+            "box": {
+                "x": 435,
+                "y": 1027,
+                "width": 488,
+                "height": 53
+            }
+        },
+        {
+            "text": "0142W *W * 1.0000",
+            "confidence": 0.921,
+            "box": {
+                "x": 438,
+                "y": 1072,
+                "width": 351,
+                "height": 53
+            }
+        },
+        {
+            "text": "$10.72",
+            "confidence": 1,
+            "box": {
+                "x": 956,
+                "y": 1073,
+                "width": 150,
+                "height": 53
+            }
+        },
+        {
+            "text": "$10.72",
+            "confidence": 1,
+            "box": {
+                "x": 1205,
+                "y": 1082,
+                "width": 162,
+                "height": 60
+            }
+        },
+        {
+            "text": "TOTAL:",
+            "confidence": 0.999,
+            "box": {
+                "x": 902,
+                "y": 1170,
+                "width": 145,
+                "height": 55
+            }
+        },
+        {
+            "text": "RECIBIDO:",
+            "confidence": 0.994,
+            "box": {
+                "x": 860,
+                "y": 1215,
+                "width": 185,
+                "height": 59
+            }
+        },
+        {
+            "text": "$53.42",
+            "confidence": 1,
+            "box": {
+                "x": 1202,
+                "y": 1191,
+                "width": 164,
+                "height": 66
+            }
+        },
+        {
+            "text": "CAMBIO",
+            "confidence": 0.998,
+            "box": {
+                "x": 887,
+                "y": 1265,
+                "width": 154,
+                "height": 54
+            }
+        },
+        {
+            "text": "$53.42",
+            "confidence": 0.999,
+            "box": {
+                "x": 1201,
+                "y": 1242,
+                "width": 163,
+                "height": 61
+            }
+        }
+    ]
+}

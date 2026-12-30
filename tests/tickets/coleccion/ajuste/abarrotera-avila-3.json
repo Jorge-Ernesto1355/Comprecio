@@ -1,0 +1,305 @@
+{
+    "chain": "Abarrotera Avila",
+    "model": "ppu-paddle-ocr 6.12.0 V6_SMALL",
+    "expected": {
+        "store": "avila",
+        "date": null,
+        "total": 370.74,
+        "items": [
+            ["APA RUSSET 1/1kg", 18.62, 18.9, null, 351.92],
+            ["ALL PRINCIPES MARINELA 1/105gr", 1, 18.82, null, 18.82]
+        ]
+    },
+    "boxes": [
+        {
+            "text": "十",
+            "confidence": 0.617,
+            "box": {
+                "x": 98,
+                "y": 86,
+                "width": 121,
+                "height": 84
+            }
+        },
+        {
+            "text": "1",
+            "confidence": 0.944,
+            "box": {
+                "x": 98,
+                "y": 207,
+                "width": 114,
+                "height": 102
+            }
+        },
+        {
+            "text": " superAvila",
+            "confidence": 0.89,
+            "box": {
+                "x": 349,
+                "y": 186,
+                "width": 914,
+                "height": 336
+            }
+        },
+        {
+            "text": "ABARROTERA AVILA",
+            "confidence": 1,
+            "box": {
+                "x": 477,
+                "y": 534,
+                "width": 487,
+                "height": 53
+            }
+        },
+        {
+            "text": "MIGUELHIDALGO,#47-C,CP:81890",
+            "confidence": 0.984,
+            "box": {
+                "x": 329,
+                "y": 591,
+                "width": 783,
+                "height": 53
+            }
+        },
+        {
+            "text": "MOCHICAHUI,10,SIN",
+            "confidence": 0.957,
+            "box": {
+                "x": 526,
+                "y": 652,
+                "width": 387,
+                "height": 42
+            }
+        },
+        {
+            "text": "RFC:AAV020404B61",
+            "confidence": 0.929,
+            "box": {
+                "x": 250,
+                "y": 704,
+                "width": 330,
+                "height": 47
+            }
+        },
+        {
+            "text": "General de Ley Personas Morales",
+            "confidence": 0.994,
+            "box": {
+                "x": 441,
+                "y": 759,
+                "width": 559,
+                "height": 48
+            }
+        },
+        {
+            "text": "1.02/2024 03:06:10 p. m.",
+            "confidence": 0.973,
+            "box": {
+                "x": 192,
+                "y": 862,
+                "width": 439,
+                "height": 59
+            }
+        },
+        {
+            "text": "JDIGO",
+            "confidence": 0.997,
+            "box": {
+                "x": 192,
+                "y": 1018,
+                "width": 143,
+                "height": 49
+            }
+        },
+        {
+            "text": "CANTIDAD",
+            "confidence": 1,
+            "box": {
+                "x": 504,
+                "y": 1018,
+                "width": 202,
+                "height": 47
+            }
+        },
+        {
+            "text": "PRECIO IMPORTE",
+            "confidence": 0.995,
+            "box": {
+                "x": 826,
+                "y": 1016,
+                "width": 370,
+                "height": 53
+            }
+        },
+        {
+            "text": "NPA RUSSET 1/1kg",
+            "confidence": 0.942,
+            "box": {
+                "x": 187,
+                "y": 1125,
+                "width": 351,
+                "height": 55
+            }
+        },
+        {
+            "text": "132",
+            "confidence": 0.939,
+            "box": {
+                "x": 181,
+                "y": 1167,
+                "width": 116,
+                "height": 66
+            }
+        },
+        {
+            "text": "18.62",
+            "confidence": 1,
+            "box": {
+                "x": 496,
+                "y": 1168,
+                "width": 146,
+                "height": 60
+            }
+        },
+        {
+            "text": "$18.90",
+            "confidence": 1,
+            "box": {
+                "x": 820,
+                "y": 1170,
+                "width": 174,
+                "height": 58
+            }
+        },
+        {
+            "text": "$351.92",
+            "confidence": 0.999,
+            "box": {
+                "x": 1038,
+                "y": 1170,
+                "width": 208,
+                "height": 66
+            }
+        },
+        {
+            "text": "A.L PRINCIPES MARINELA 1/105gr",
+            "confidence": 0.956,
+            "box": {
+                "x": 187,
+                "y": 1223,
+                "width": 617,
+                "height": 53
+            }
+        },
+        {
+            "text": "625",
+            "confidence": 0.979,
+            "box": {
+                "x": 181,
+                "y": 1262,
+                "width": 118,
+                "height": 71
+            }
+        },
+        {
+            "text": "1",
+            "confidence": 0.708,
+            "box": {
+                "x": 483,
+                "y": 1262,
+                "width": 80,
+                "height": 65
+            }
+        },
+        {
+            "text": "$18.82",
+            "confidence": 0.997,
+            "box": {
+                "x": 819,
+                "y": 1266,
+                "width": 175,
+                "height": 61
+            }
+        },
+        {
+            "text": "$18.82",
+            "confidence": 0.999,
+            "box": {
+                "x": 1066,
+                "y": 1266,
+                "width": 184,
+                "height": 71
+            }
+        },
+        {
+            "text": "TOTAL:",
+            "confidence": 0.998,
+            "box": {
+                "x": 750,
+                "y": 1377,
+                "width": 167,
+                "height": 59
+            }
+        },
+        {
+            "text": "$370.74",
+            "confidence": 1,
+            "box": {
+                "x": 1033,
+                "y": 1387,
+                "width": 212,
+                "height": 77
+            }
+        },
+        {
+            "text": "RECIBIDO.",
+            "confidence": 0.989,
+            "box": {
+                "x": 701,
+                "y": 1436,
+                "width": 208,
+                "height": 59
+            }
+        },
+        {
+            "text": "$371.00",
+            "confidence": 0.998,
+            "box": {
+                "x": 1029,
+                "y": 1444,
+                "width": 223,
+                "height": 85
+            }
+        },
+        {
+            "text": "CAMBIO.",
+            "confidence": 0.986,
+            "box": {
+                "x": 731,
+                "y": 1493,
+                "width": 184,
+                "height": 65
+            }
+        },
+        {
+            "text": "$0.26",
+            "confidence": 1,
+            "box": {
+                "x": 1081,
+                "y": 1511,
+                "width": 176,
+                "height": 85
+            }
+        },
+        {
+            "text": "M",
+            "confidence": 0.914,
+            "box": {
+                "x": 455,
+                "y": 1585,
+                "width": 37,
+                "height": 12
+            }
+        }
+    ]
+}

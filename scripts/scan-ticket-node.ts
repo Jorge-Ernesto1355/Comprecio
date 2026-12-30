@@ -30,7 +30,11 @@ async function recognize({ data, width, height }: Gray): Promise<TextBox[]> {
     return (result as { results: TextBox[] }).results
 }
 
-export async function readTicketFile(filePath: string): Promise<Reading> {
+export async function readTicketFile(
+    filePath: string,
+    /** Recibe las cajas de cada intento. */
+    onBoxes?: (boxes: TextBox[]) => void,
+): Promise<Reading> {
     const upright = await sharp(filePath).rotate().toBuffer({ resolveWithObject: true })
     const size = workingSize(upright.info.width, upright.info.height)
     const rgba = await sharp(upright.data)
@@ -38,7 +42,11 @@ export async function readTicketFile(filePath: string): Promise<Reading> {
         .ensureAlpha()
         .raw()
         .toBuffer()
-    return readTicket(fromRgba(rgba, size.width, size.height), recognize)
+    return readTicket(fromRgba(rgba, size.width, size.height), async (image) => {
+        const boxes = await recognize(image)
+        onBoxes?.(boxes)
+        return boxes
+    })
 }
 
 export const scanTicketFile = async (filePath: string): Promise<ParsedTicket> =>
