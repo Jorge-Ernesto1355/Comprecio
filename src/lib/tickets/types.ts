@@ -1,3 +1,5 @@
+import type { Promo } from '../promos'
+
 export interface TicketItem {
     /** Texto del producto como viene impreso, sin el código interno de la tienda. */
     name: string
@@ -7,6 +9,8 @@ export interface TicketItem {
     unitPrice: number
     /** Precio normal, solo cuando el ticket muestra una oferta. */
     regularPrice: number | null
+    /** Qué había que cumplir para ese precio, si el ticket lo dice. */
+    promo?: Promo
     total: number
     /** true cuando la lectura no se pudo comprobar y la persona debe revisarla. */
     needsReview: boolean

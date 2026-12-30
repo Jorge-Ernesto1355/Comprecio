@@ -48,10 +48,12 @@ interface Guardado {
     total: number
     needsReview: boolean
     storeKey: string | null
+    promo: string | null
 }
 const filas = consulta<Guardado>(`
     SELECT t."clientId" AS ticket, i.id AS item, i.name, i."productId", i.quantity, i."unitPrice",
-        i."regularPrice", i.total, i."needsReview", t."storeKey"
+        i."regularPrice", i.total, i."needsReview", t."storeKey",
+        to_jsonb(i)->>'promo' AS promo
     FROM "TicketItem" i JOIN "Ticket" t ON t.id = i."ticketId"
     WHERE t."clientId" LIKE 'r${ronda}-%' ORDER BY i.id`)
 const enBase = Map.groupBy(filas, (f) => f.ticket)
@@ -155,6 +157,26 @@ for (const [producto, lista] of Map.groupBy(
 
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 10000) / 100 : 100)
 
+/** Cómo guarda la app cada condición impresa. */
+const CONDICION: Record<string, string> = {
+    '2X1': '2x1',
+    '3X2': '3x2',
+    '4X3': '4x3',
+    '2DO A MITAD': 'segundo',
+    'PRECIO SOCIO': 'socio',
+    MAYOREO: 'mayoreo',
+    COMBO: 'combo',
+}
+
+const leidoBien = (r: Respuesta, s: Salida) => {
+    const importes = (lista: number[]) => lista.toSorted((a, b) => a - b).join()
+    return (
+        igual(s.resultado!.total, r.total) &&
+        importes(s.resultado!.items.map((i) => i.total)) ===
+            importes(r.renglones.map((i) => i.importe))
+    )
+}
+
 function metricas(incluye: (r: Respuesta) => boolean) {
     const rs = respuestas.filter((r) => incluye(r) && salidas.has(r.id))
     const pub = publicas.filter((f) => incluye(f.respuesta))
@@ -182,6 +204,10 @@ function metricas(incluye: (r: Respuesta) => boolean) {
             salidas.get(r.copiaDe)?.final === 'guardado',
     )
     const promos = conReal.filter((f) => f.real!.condicion)
+    // Una promoción leída espera la revisión de la persona: se mide también antes de publicarse.
+    const conCondicion = todas.filter(
+        (f) => incluye(f.respuesta) && f.g.regularPrice && CONDICION[f.real?.condicion ?? ''],
+    )
     return {
         tickets: rs.length,
         caidas: rs.filter((r) => salidas.get(r.id)!.final === 'caida').length,
@@ -202,10 +228,18 @@ function metricas(incluye: (r: Respuesta) => boolean) {
         ),
         descuadresDetectados: pct(avisados.length, descuadres.length),
         descuadres: descuadres.length,
+        /** Sin aviso y con algún número mal. Los demás sin aviso se leyeron bien pese al daño. */
+        descuadresMalosSinAviso: descuadres.filter(
+            (r) => !avisados.includes(r) && !leidoBien(r, salidas.get(r.id)!),
+        ).length,
         repetidosContados: copias.filter((r) => salidas.get(r.id)!.final === 'guardado').length,
         repetidos: copias.length,
         promosComoNormal: promos.filter((f) => !(f.g.regularPrice! > f.g.unitPrice)).length,
         promos: promos.length,
+        condicionCorrecta: pct(
+            conCondicion.filter((f) => f.g.promo === CONDICION[f.real!.condicion!]).length,
+            conCondicion.length,
+        ),
         tiendaCorrecta: pct(
             rs.filter(
                 (r) =>

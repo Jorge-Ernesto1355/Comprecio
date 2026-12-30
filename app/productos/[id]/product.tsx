@@ -9,7 +9,8 @@ import { secondaryLink, ServiceError } from '../../_error/service-error'
 import { RollingNumber } from '../../_fx/rolling-number'
 import { artFor } from '../../_home/art'
 import { BackHeader, headerTitle } from '../../_home/back-header'
-import { daysSince, longAgo, longDate, money, readable } from '../../_home/format'
+import { offerText, type Promo } from '@/src/lib/promos'
+import { daysSince, longAgo, longDate, money, perUnit, readable } from '../../_home/format'
 import { CategoryIcon } from '../../_home/category-icon'
 import {
     Bar,
@@ -25,7 +26,8 @@ import {
 import { History } from './history'
 import { ProductPhoto } from './photo'
 
-type Entry = { store: string; price: number; date: string; offer?: boolean }
+type Entry = { store: string; price: number; date: string; offer?: boolean; promo?: Promo }
+type Content = { amount: number; unit: string } | null
 type Similar = Entry & { id: string; name: string }
 type Order = 'low' | 'high' | 'recent'
 
@@ -97,6 +99,7 @@ export function ProductScreen({ id }: { id: string }) {
                             id={id}
                             name={data.name}
                             unit={data.unit}
+                            content={data.content}
                             category={data.category}
                             list={data.prices}
                             history={data.history}
@@ -156,6 +159,7 @@ function Product({
     id,
     name,
     unit,
+    content,
     category,
     list,
     history,
@@ -164,6 +168,7 @@ function Product({
     id: string
     name: string
     unit?: 'kilo' | 'pieza' | null
+    content?: Content
     category?: { slug: string; label: string }
     list: Entry[]
     history: StoreHistory[]
@@ -231,6 +236,12 @@ function Product({
                             <RollingNumber value={best.price} format={money} />
                         </p>
                         {unit && <p className="font-semibold">por {unit}</p>}
+                        {content && <p className="font-semibold">{perUnit(best.price, content)}</p>}
+                        {best.winners.every((entry) => entry.offer) && (
+                            <p className={`${small} font-medium text-success`}>
+                                {offerText(best.winners[0], 'Es precio de oferta')}
+                            </p>
+                        )}
                         {best.savings > 0 && (
                             <p className={`${small} font-medium text-success`}>
                                 Ahorras {money(best.savings)} contra la tienda más cara
@@ -244,7 +255,7 @@ function Product({
                             </p>
                         )}
                     </section>
-                    <Stores list={list} best={best} />
+                    <Stores list={list} best={best} content={content} />
                     <Link href="/tiendas" className={outline}>
                         <MapPin aria-hidden className="size-5 shrink-0" />
                         Ver tiendas cerca de mí
@@ -305,7 +316,15 @@ function Alike({ list }: { list: Similar[] }) {
     )
 }
 
-function Stores({ list, best }: { list: Entry[]; best: ReturnType<typeof cheapest> }) {
+function Stores({
+    list,
+    best,
+    content,
+}: {
+    list: Entry[]
+    best: ReturnType<typeof cheapest>
+    content?: Content
+}) {
     const [order, setOrder] = useState<Order>('low')
     const [moved, setMoved] = useState(false)
     const rows = useRef<HTMLOListElement>(null)
@@ -385,7 +404,12 @@ function Stores({ list, best }: { list: Entry[]; best: ReturnType<typeof cheapes
                             </span>
                             {entry.offer && (
                                 <span className={`${small} block font-medium text-success`}>
-                                    En oferta
+                                    {offerText(entry)}
+                                </span>
+                            )}
+                            {content && (
+                                <span className={`${small} block text-muted`}>
+                                    {perUnit(entry.price, content)}
                                 </span>
                             )}
                             {more !== 0 && (

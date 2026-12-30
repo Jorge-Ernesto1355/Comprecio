@@ -10,10 +10,12 @@ import {
 } from '@/src/lib/tickets/draft'
 import { cents } from '@/src/lib/tickets/math'
 import {
+    findSuspect,
     itemCauses,
     money,
     SEVERAL,
     SHIFTED,
+    taxNote,
     type Cause,
     type FieldName,
     type ProblemKey,
@@ -245,6 +247,7 @@ export function SumCard({
     onTotal,
     onAdd,
     onRemove,
+    onFix,
     onShowList,
     onDone,
 }: {
@@ -258,6 +261,7 @@ export function SumCard({
     onTotal: (value: string) => void
     onAdd: (amount: number) => void
     onRemove: (item: DraftItem) => void
+    onFix: (item: DraftItem, next: Partial<DraftItem>) => void
     onShowList: () => void
     onDone: () => void
 }) {
@@ -266,6 +270,7 @@ export function SumCard({
     const sum = draftSum(draft)
     const missing = total === null ? 0 : (cents(total) - cents(sum)) / 100
     const extra = draft.items.find((i) => cents(parseAmount(i.total) ?? 0) === cents(-missing))
+    const suspect = extra ? null : findSuspect(draft)
     const title = matches
         ? 'La suma ya cuadra'
         : total === null
@@ -306,7 +311,8 @@ export function SumCard({
                         )}
                         <li>El total pudo leerse mal.</li>
                     </ul>
-                    {doubtful > 0 && (
+                    {suspect && <p className="font-semibold">{suspect.message}</p>}
+                    {doubtful > 0 && !suspect && (
                         <p className="font-semibold">
                             Empieza por{' '}
                             {doubtful === 1
@@ -325,6 +331,15 @@ export function SumCard({
                 value={draft.total}
                 onChange={onTotal}
             />
+            {!matches && suspect && (
+                <button
+                    type="button"
+                    className={secondary}
+                    onClick={(event) => act(event, () => onFix(suspect.item, suspect.apply))}
+                >
+                    Poner {amountOf(suspect.apply.total)} en «{suspect.item.name}»
+                </button>
+            )}
             {!matches && missing > 0 && (
                 <button
                     type="button"
@@ -455,6 +470,7 @@ export function GroupCard({
     // Confirmar los precios normales cubre también lo demás: tiene que estar dicho aquí.
     const also = [
         draft.several && SEVERAL,
+        draft.taxApart && taxNote(draft.taxApart),
         shifted && 'El papel se ve corrido: confirma que cada precio es de su producto.',
         draft.unmatched && 'La suma no cuadraba al leer: compara también los importes.',
     ].filter(Boolean)
@@ -462,16 +478,20 @@ export function GroupCard({
         ? 'Los precios normales no se pudieron comprobar'
         : draft.several
           ? 'Hay dos tickets en la foto'
-          : shifted
-            ? 'Los precios pudieron quedar recorridos'
-            : 'Dales un vistazo antes de guardar'
+          : draft.taxApart
+            ? 'El impuesto viene aparte'
+            : shifted
+              ? 'Los precios pudieron quedar recorridos'
+              : 'Dales un vistazo antes de guardar'
     const message = savings
         ? 'El ahorro impreso no coincide con las ofertas leídas. Revisa cada precio normal.'
         : draft.several
           ? SEVERAL
-          : shifted
-            ? 'El papel se ve corrido: confirma que cada precio es de su producto.'
-            : 'La suma no cuadraba al leer el ticket. Compara estos productos con tu ticket.'
+          : draft.taxApart
+            ? taxNote(draft.taxApart)
+            : shifted
+              ? 'El papel se ve corrido: confirma que cada precio es de su producto.'
+              : 'La suma no cuadraba al leer el ticket. Compara estos productos con tu ticket.'
     return (
         <Card
             id={`p-${kind}`}

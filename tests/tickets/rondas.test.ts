@@ -1,8 +1,8 @@
 /** Fallos encontrados con los datos de las rondas (docs/casos.md). */
 import { describe, expect, it } from 'vitest'
 import { findDate, findStore } from '@/src/lib/tickets/header'
-import { toDraft } from '@/src/lib/tickets/draft'
-import { findProblems } from '@/src/lib/tickets/problems'
+import { draftMatches, toDraft, toResult } from '@/src/lib/tickets/draft'
+import { findProblems, findSuspect } from '@/src/lib/tickets/problems'
 import { parseBoxes } from '@/src/lib/tickets/parse'
 import { oneLine, ticketBoxes, type Line } from './boxes'
 
@@ -68,6 +68,106 @@ describe('cargos entre los productos', () => {
             expect(ticket.items, label).toHaveLength(1)
         }
     })
+})
+
+describe('condición de la promoción', () => {
+    it.each([
+        ['PROMOCION 2X1', '2x1'],
+        ['PROMO 3X2', '3x2'],
+        ['2DO A MITAD', 'segundo'],
+        ['PRECIO SOCIO', 'socio'],
+        ['MAYOREO', 'mayoreo'],
+    ])('«%s» se guarda con el precio normal y el pagado', (label, promo) => {
+        const reading = read(
+            chain(row('ATUN TUNY 130G', '40.00'), row(label, '-10.00'), row('TOTAL', '30.00')),
+        )
+        expect(reading.ticket.items).toMatchObject([
+            { unitPrice: 30, regularPrice: 40, total: 30, promo, needsReview: true },
+        ])
+        const draft = toDraft(reading.ticket, reading.ticket, reading)
+        expect(toResult(draft).items[0].promo).toBe(promo)
+        // Sin precio normal ya no hay oferta de qué hablar.
+        draft.items[0].regularPrice = ''
+        expect(toResult(draft).items[0]).not.toHaveProperty('promo')
+    })
+})
+
+describe('impuesto aparte', () => {
+    const reading = read(
+        chain(
+            row('ATUN TUNY 130G', '20.00'),
+            row('JABON DOVE 135G', '30.00'),
+            row('SUBTOTAL', '50.00'),
+            row('IVA 16%', '8.00'),
+            row('TOTAL', '58.00'),
+        ),
+    )
+    const draft = () => toDraft(reading.ticket, reading.ticket, reading)
+    it('lo reconoce sin tocar ningún precio', () => {
+        expect(reading.taxApart).toBe(8)
+        expect(reading.ticket).toMatchObject({ total: 58, totalMatches: false })
+        expect(reading.ticket.items.map((i) => i.total)).toEqual([20, 30])
+        expect(findProblems(draft(), new Set())).toEqual(['list'])
+    })
+    it('aunque la persona confirme, esos precios no se publican', () => {
+        const confirmed = draft()
+        confirmed.items.forEach((item) => (item.needsReview = false))
+        expect(toResult(confirmed).items.every((i) => i.needsReview)).toBe(true)
+    })
+    it('un IVA que ya viene incluido no cambia nada', () => {
+        const included = read(
+            chain(row('ATUN TUNY 130G', '58.00'), row('IVA 16%', '8.00'), row('TOTAL', '58.00')),
+        )
+        expect(included.taxApart).toBeNull()
+        expect(included.ticket.totalMatches).toBe(true)
+    })
+})
+
+describe('qué producto descuadra la suma', () => {
+    const make = (amounts: string[], total: string, quantity = '1') => {
+        const { ticket } = read(
+            chain(...amounts.map((a, i) => row(`PRODUCTO ${'ABC'[i]}X`, a)), row('TOTAL', total)),
+        )
+        const draft = toDraft(ticket, ticket)
+        draft.items[0].quantity = quantity
+        return draft
+    }
+    it('diez veces mayor', () => {
+        const draft = make(['185.00', '20.00', '31.00'], '69.50')
+        const suspect = findSuspect(draft)!
+        expect(suspect.item.id).toBe(0)
+        expect(suspect.apply).toEqual({ total: '18.50', unitPrice: '18.50' })
+        Object.assign(draft.items[0], suspect.apply)
+        expect(draftMatches(draft)).toBe(true)
+    })
+    it('una cifra cambiada', () => {
+        expect(findSuspect(make(['78.00', '20.00'], '38.00'))!.apply.total).toBe('18.00')
+    })
+    it('cantidad por precio dice cuál es', () => {
+        const draft = make(['78.00', '68.00'], '86.00', '2')
+        draft.items[0].unitPrice = '9.00'
+        expect(findSuspect(draft)!.apply).toEqual({ total: '18.00' })
+    })
+    it('con dos posibles o ninguno no adivina', () => {
+        expect(findSuspect(make(['78.00', '78.00'], '96.00'))).toBeNull()
+        expect(findSuspect(make(['20.00', '30.00'], '97.13'))).toBeNull()
+        expect(findSuspect(make(['20.00', '30.00'], '50.00'))).toBeNull()
+    })
+})
+
+describe('el encabezado no es un producto', () => {
+    it.each(['NUEVA WAL MART DE MEXICO S DE RL DE CV', 'TSO991022PB6', 'SUC. JUAREZ', 'OXXO'])(
+        'si no se lee el primer nombre, «%s» no lo sustituye',
+        (heading) => {
+            const { ticket } = read([
+                [[300, heading]],
+                [[1100, '18.00']],
+                row('ATUN TUNY 130G', '20.00'),
+                row('TOTAL', '38.00'),
+            ])
+            expect(ticket.items.map((i) => i.name)).not.toContain(heading)
+        },
+    )
 })
 
 describe('datos personales', () => {

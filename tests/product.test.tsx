@@ -12,11 +12,13 @@ const ago = (days: number) => {
 }
 const entry = (store: string, price: number, days = 1) => ({ store, price, date: ago(days) })
 
-function serve(prices: unknown[], status = () => 200, similar: unknown[] = []) {
+function serve(prices: unknown[], status = () => 200, similar: unknown[] = [], extra = {}) {
     const fetch = vi.fn(async (url: string) => {
         expect(url).toMatch(/\/products\/p1\/prices$/)
         return new Response(
-            JSON.stringify({ data: { id: 'p1', name: 'LECHE ENTERA 1L', prices, similar } }),
+            JSON.stringify({
+                data: { id: 'p1', name: 'LECHE ENTERA 1L', prices, similar, ...extra },
+            }),
             { status: status() },
         )
     })
@@ -42,6 +44,23 @@ afterEach(() => {
 })
 
 describe('página de producto', () => {
+    it('compara por litro y dice la condición de la oferta', async () => {
+        serve(
+            [{ ...entry('Ley', 18), offer: true, promo: '2x1' }, entry('Soriana', 24)],
+            undefined,
+            [],
+            { content: { amount: 0.6, unit: 'litro' } },
+        )
+        const best = await featured('El más barato')
+        expect(best).toHaveTextContent('$30.00 por litro')
+        expect(best).toHaveTextContent('Es precio de oferta: 2x1')
+        expect(screen.getByText('$40.00 por litro')).toBeInTheDocument()
+    })
+    it('una condición desconocida no deja sin precios', async () => {
+        serve([{ ...entry('Ley', 18), offer: true, promo: 'nueva' }])
+        expect(await featured('Precio')).toHaveTextContent(/Es precio de oferta(?!:)/)
+    })
+
     // Como llega del servidor: de barato a caro.
     const list = [
         entry('Ley', 20, 5),

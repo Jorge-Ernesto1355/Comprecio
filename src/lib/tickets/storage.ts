@@ -3,6 +3,7 @@
  * Solo se guardan tienda, fecha, productos y precios: ni la foto ni el texto leído.
  */
 import { z } from 'zod'
+import { isPromo, type Promo } from '../promos'
 import { emptyLearned, learn, type Correction } from './learning'
 
 export const TICKETS_KEY = 'comprecio:tickets:v1'
@@ -13,6 +14,7 @@ export const itemSchema = z.object({
     quantity: amount,
     unitPrice: amount,
     regularPrice: amount.nullable(),
+    promo: z.custom<Promo>((value) => typeof value === 'string' && isPromo(value)).optional(),
     total: amount,
     needsReview: z.boolean(),
 })

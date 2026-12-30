@@ -590,6 +590,56 @@ combina('M-dos-cargos', 'C-recarga', 'C-comision')
 combina('M-diez+omitido', 'E-diez-veces', 'B-renglon-omitido')
 combina('M-dos-promos', 'F-2x1', 'F-mayoreo')
 
+/** Casos que se agregan en cada ronda; las anteriores no cambian. */
+const NUEVOS: Record<number, Record<string, Problema>> = { 2: {}, 3: {} }
+const junta =
+    (...pasos: Problema[]): Problema =>
+    (t, azar) =>
+        pasos.forEach((paso) => paso(t, azar))
+const linea = (s: string, v: number): Linea => [[560, s], derecha(m(v), 1130)]
+
+Object.assign(NUEVOS[2], {
+    'N-pesos-mn': (t) => {
+        const conMn = (l: Linea): Linea =>
+            l.map(([x, s]) => [x, esDinero(s) && x > 950 ? `${s} MN` : s])
+        t.cuerpo = t.cuerpo.map((b) => b.map(conMn))
+        t.pie = t.pie.map(conMn)
+    },
+    'N-frontera': (t) => {
+        const en = t.pie.findIndex((l) => l[0][1] === 'TOTAL')
+        t.pie.splice(
+            en + 1,
+            0,
+            linea('TOTAL DLLS', c(t.real.total! / 17.5)),
+            linea('TIPO DE CAMBIO', 17.5),
+        )
+    },
+    'N-total-usd': (t) => {
+        t.pie = t.pie.map((l) => l.map(([x, s]) => [x, s === 'TOTAL' ? 'TOTAL USD' : s]))
+        Object.assign(t.real, { decision: 'rechazar', legible: false })
+    },
+    'N-total-articulos': (t) => {
+        const en = t.pie.findIndex((l) => l[0][1] === 'TOTAL')
+        t.pie.splice(en, 0, [[100, `TOTAL ARTICULOS ${t.cuerpo.length}`]])
+    },
+    'N-otra-fecha': (t) => {
+        t.pie.push([[100, 'PROMOCION VIGENTE AL 31/12/2027']])
+    },
+    'N-4x3': (t, azar) => promo(t, azar, '4X3', 4, 3),
+    'N-combo': (t, azar) => promo(t, azar, 'COMBO', 2, 1.7),
+    'N-2x1+diez': junta(COMUNES['F-2x1'], COMUNES['E-diez-veces']),
+    'N-iva+omitido': junta(COMUNES['G-iva-aparte'], COMUNES['B-renglon-omitido']),
+    'N-cancelado+repetido': junta(COMUNES['C-cancelacion'], COMUNES['B-renglon-repetido']),
+    'N-mayoreo+futura': junta(COMUNES['F-mayoreo'], COMUNES['I-fecha-futura']),
+    'N-comision+propina': junta(COMUNES['C-comision'], COMUNES['G-propina']),
+    'N-servicio+pago-mixto': junta(COMUNES['C-servicio'], COMUNES['G-pago-mixto']),
+    'N-corta+sin-tienda': junta(COMUNES['I-fecha-corta'], COMUNES['H-sin-tienda']),
+    'N-bolsa+redondeo': junta(COMUNES['C-bolsa'], COMUNES['G-redondeo-total']),
+    'N-personales+coma': junta(EXTREMOS['J-datos-personales'], COMUNES['B-coma-decimal']),
+    'N-socio+cupon': junta(COMUNES['F-socio'], COMUNES['F-cupon-total']),
+    'N-partido+omitido': junta(COMUNES['B-nombre-partido'], COMUNES['B-renglon-omitido']),
+} satisfies Record<string, Problema>)
+
 export { EXTREMOS }
 
 /** Pasos que dependen de los tickets anteriores: copias y precios inflados. */
@@ -605,7 +655,14 @@ export function generar(ronda: number, cuantos = 2000) {
     const respuestas: Respuesta[] = []
     const hechos: Ticket[] = []
     const comunes = Object.keys(COMUNES)
-    const extremos = Object.keys(EXTREMOS)
+    const nuevos: Record<string, Problema> = Object.assign(
+        {},
+        ...Object.entries(NUEVOS)
+            .filter(([desde]) => ronda >= Number(desde))
+            .map(([, casos]) => casos),
+    )
+    const casosExtremos = { ...EXTREMOS, ...nuevos }
+    const extremos = Object.keys(casosExtremos)
 
     for (let n = 0; n < cuantos; n++) {
         const id = `r${ronda}-${String(n).padStart(4, '0')}`
@@ -724,7 +781,7 @@ export function generar(ronda: number, cuantos = 2000) {
             savedAt: `${dia}T19:${String(azar.entero(10, 59))}:00.000Z`,
         }
         if (grupo === 'comun') COMUNES[caso](t, azar)
-        if (grupo === 'extremo') EXTREMOS[caso](t, azar)
+        if (grupo === 'extremo') casosExtremos[caso](t, azar)
         emitir(t, id)
         hechos.push(t)
     }

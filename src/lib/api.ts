@@ -1,5 +1,6 @@
 /** Cliente del backend. El teléfono se identifica con un token aleatorio, sin cuenta. */
 import { z } from 'zod'
+import { isPromo, type Promo } from './promos'
 
 const BASE = `${process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000'}/api/v1`
 export const TOKEN_KEY = 'comprecio:token:v1'
@@ -55,7 +56,17 @@ export async function request(path: string, init: RequestInit = {}): Promise<unk
     }
 }
 
-const price = z.object({ store: z.string(), price: z.number(), date: z.string() })
+const price = z.object({
+    store: z.string(),
+    price: z.number(),
+    date: z.string(),
+    offer: z.boolean().optional(),
+    // Una condición que esta versión no conoce no deja sin precios.
+    promo: z
+        .custom<Promo>((value) => typeof value === 'string' && isPromo(value))
+        .optional()
+        .catch(undefined),
+})
 
 const category = z.object({ slug: z.string(), label: z.string() })
 
@@ -82,7 +93,11 @@ const productPrices = z.object({
         // Opcionales: la app puede actualizarse antes que el servidor.
         unit: z.enum(['kilo', 'pieza']).nullish(),
         category: category.optional(),
-        prices: z.array(price.extend({ offer: z.boolean().optional() })),
+        /** Cuánto trae la presentación, para comparar por unidad. */
+        content: z
+            .object({ amount: z.number().positive(), unit: z.enum(['litro', 'kilo', 'pieza']) })
+            .nullish(),
+        prices: z.array(price),
         history: z.array(history).default(() => []),
         /** Otros productos que podrían ser este mismo. */
         similar: z.array(price.extend({ id: z.string(), name: z.string() })),

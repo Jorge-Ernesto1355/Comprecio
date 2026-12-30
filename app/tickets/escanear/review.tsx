@@ -526,6 +526,18 @@ export function Review({
                         wanted.current = 'p-sum'
                         change({ items: draft.items.filter((i) => i.id !== item.id) })
                     }}
+                    onFix={(item, next) => {
+                        hold('sum', [])
+                        setActive('sum')
+                        forget(item.id)
+                        const undo = {
+                            label: `Cambiaste el importe de ${item.name}`,
+                            items: snapshot([item]),
+                        }
+                        setUndos((stack) => [...stack, undo])
+                        setAnnounce(undo.label)
+                        change({ items: patch(item.id, next) })
+                    }}
                     listed={listed.length}
                     onShowList={() => {
                         const first = cards.find((k) => k.startsWith('item-'))

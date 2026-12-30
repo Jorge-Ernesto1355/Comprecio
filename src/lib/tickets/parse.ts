@@ -5,6 +5,7 @@
 import { cents, sumMatches, fitsArithmetic } from './math'
 import { findDate, findStore, storeKeys } from './header'
 import { UNNAMED } from './learning'
+import { promoIn } from '../promos'
 import type { ParsedTicket, TicketItem } from './types'
 
 export interface TextBox {
@@ -57,6 +58,8 @@ export interface Reading {
     several: boolean
     /** El ahorro impreso no comprueba los precios normales. */
     savingsDoubt: boolean
+    /** Los precios no traen el impuesto: el ticket lo suma al final. */
+    taxApart: number | null
     /** El ticket está en otra moneda: la app solo compara pesos mexicanos. */
     foreign: boolean
 }
@@ -193,6 +196,9 @@ const PERSONAL =
     /^\W*(CLIENTE|SOCIO|MEMBRESIA|TEL|CEL|TELEFONO|RFC|CAJER[OA]|(LE |LO )?ATENDIO|NOMBRE)\b/
 const NOT_ITEM = /\bIVA\b|\bIEPS\b|AHORR|PUNTOS|DESCUENTO|CUPON|PROPINA|REDONDEO|SALDO|MONEDERO/
 const TOTAL_EXCLUDED = /ARTIC|\bARTS\b|AHORR|PUNTOS|\bIVA\b|\bIEPS\b|DESCUENTO/
+/** Razón social, RFC y domicilio. */
+const HEADING =
+    /\bS ?\.?A\.?( ?P\.?I\.?)? DE C|\bS\.? DE R|\bRFC\b|\b[A-Z&]{3,4}\d{6}[A-Z0-9]{3}\b|^\W*(SUC|AV|CALLE|COL|BLVD|CP|C\.P|LOCAL)\b/
 /** Los tickets de frontera también imprimen el total en dólares. */
 const OTHER_CURRENCY = /(?<![A-Z])(USD|US ?\$|DLLS?|DLS|DOLAR(ES)?|EUR|EUROS?)(?![A-Z])/
 const EXCHANGE_RATE = /TIPO DE CAMBIO|\bT\.? ?C\.? /
@@ -285,7 +291,7 @@ function applyTimes(candidate: Candidate, { quantity, price }: Times) {
 }
 
 /** Si el descuento deja el importe en cero o menos no se aplica: la suma no cuadrará. */
-function applyDiscount(candidate: Candidate, discount: number) {
+function applyDiscount(candidate: Candidate, discount: number, label: string) {
     const { item } = candidate
     const total = (cents(item.total) + cents(discount)) / 100
     if (total <= 0) return
@@ -293,6 +299,8 @@ function applyDiscount(candidate: Candidate, discount: number) {
     item.regularPrice ??= item.unitPrice
     item.unitPrice = Math.round((total / item.quantity) * 100) / 100
     item.total = total
+    const promo = promoIn(label)
+    if (promo) item.promo = promo
 }
 
 interface Candidate {
@@ -479,7 +487,7 @@ export function parseBoxes(boxes: TextBox[]): Reading {
             const label = hasDescription(priceRow!.lead)
                 ? text
                 : `${plain(rows[i - 1].text)} ${text}`
-            if (previous && !TICKET_WIDE.test(label)) applyDiscount(previous, discount)
+            if (previous && !TICKET_WIDE.test(label)) applyDiscount(previous, discount, label)
             name = null
             continue
         }
@@ -493,7 +501,10 @@ export function parseBoxes(boxes: TextBox[]): Reading {
             continue
         }
         if (!priceRow) {
-            if (hasDescription(row.words)) {
+            // El encabezado no es el nombre del primer producto aunque el suyo no se lea.
+            const heading =
+                candidates.length === 0 && (HEADING.test(text) || findStore([row.text]) !== null)
+            if (hasDescription(row.words) && !heading) {
                 const confidence = Math.min(...row.words.map((w) => w.confidence))
                 name = { text: cleanName(row.words), confidence, row }
             }
@@ -617,8 +628,24 @@ export function parseBoxes(boxes: TextBox[]): Reading {
         shifted,
         several,
         savingsDoubt,
+        taxApart: totalMatches
+            ? null
+            : findTaxApart(
+                  footer,
+                  candidates.reduce((sum, c) => sum + c.item.total, 0),
+                  total,
+              ),
         foreign: isForeign(rows.map((r) => plain(r.text))),
     }
+}
+
+/** El impuesto impreso es justo lo que le falta a la suma (con dos centavos de redondeo). */
+function findTaxApart(footer: Row[], sum: number, total: number | null) {
+    const missing = cents(total ?? 0) - cents(sum)
+    if (missing <= 0) return null
+    const taxes = amountsFor(footer, (t) => /\bI\.?V\.?A\b|\bIEPS\b/.test(t))
+    const all = taxes.reduce((s, tax) => s + tax, 0)
+    return [...taxes, all].some((tax) => Math.abs(cents(tax) - missing) <= 2) ? missing / 100 : null
 }
 
 /** Declara otra moneda, o ningún total está en pesos. */

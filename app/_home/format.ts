@@ -55,9 +55,14 @@ export function longAgo(days: number) {
     return months < 24 ? `hace ${months} meses` : `hace ${Math.floor(days / 365.25)} años`
 }
 
+/** «$41.67 por litro». */
+export const perUnit = (price: number, content: { amount: number; unit: string }) =>
+    `${money(price / content.amount)} por ${content.unit}`
+
 /** «Desde $20.00 en Ley», o null si no hay precio. */
 export const bestPrice = ({ best, unit }: Pick<Product, 'best' | 'unit'>) =>
-    best && `Desde ${money(best.price)}${unit ? ' por kilo' : ''} en ${best.store}`
+    best &&
+    `Desde ${money(best.price)}${unit ? ' por kilo' : ''} en ${best.store}${best.offer ? ', en oferta' : ''}`
 
 /** Los nombres del ticket vienen en mayúsculas; solo cambia cómo se ven. */
 export function readable(name: string) {

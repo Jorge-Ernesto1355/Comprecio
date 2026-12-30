@@ -1,8 +1,8 @@
 /** El ticket mientras la persona lo corrige: los números son texto para poder teclear a medias. */
-import { cents, fitsArithmetic, sumOf } from './math'
+import { cents, fitsArithmetic, sumMatches, sumOf } from './math'
 import { isRealDate } from './header'
 import type { Reading, Reason, Region } from './parse'
-import type { ParsedTicket } from './types'
+import type { ParsedTicket, TicketItem } from './types'
 
 export interface DraftItem {
     id: number
@@ -14,6 +14,7 @@ export interface DraftItem {
     quantity: string
     unitPrice: string
     regularPrice: string
+    promo?: TicketItem['promo']
     total: string
     needsReview: boolean
     reasons: Reason[]
@@ -33,6 +34,8 @@ export interface Draft {
     savingsDoubt: boolean
     /** Había más de un ticket en la foto. */
     several?: boolean
+    /** Impuesto que el ticket suma aparte: con él, la cuenta sí da. */
+    taxApart?: number | null
 }
 
 export function parseAmount(text: string): number | null {
@@ -51,12 +54,13 @@ export function toDraft(
     read: ParsedTicket,
     shown: ParsedTicket,
     doubts?: Pick<Reading, 'reasons' | 'shifted' | 'savingsDoubt'> &
-        Partial<Pick<Reading, 'regions' | 'several'>>,
+        Partial<Pick<Reading, 'regions' | 'several' | 'taxApart'>>,
 ): Draft {
     return {
         unmatched: !shown.totalMatches,
         shifted: doubts?.shifted ?? false,
         several: doubts?.several ?? false,
+        taxApart: doubts?.taxApart ?? null,
         savingsDoubt: doubts?.savingsDoubt ?? false,
         store: shown.store ?? '',
         date: shown.date ?? '',
@@ -69,6 +73,7 @@ export function toDraft(
             quantity: show(item.quantity),
             unitPrice: showMoney(item.unitPrice),
             regularPrice: showMoney(item.regularPrice),
+            promo: item.promo,
             total: showMoney(item.total),
             needsReview: item.needsReview,
             reasons: doubts?.reasons[id] ?? [],
@@ -96,7 +101,8 @@ export function draftSum(draft: Draft) {
 
 export function draftMatches(draft: Draft) {
     const total = parseAmount(draft.total)
-    return total !== null && draft.items.length > 0 && cents(draftSum(draft)) === cents(total)
+    const sum = cents(draftSum(draft)) + cents(draft.taxApart ?? 0)
+    return total !== null && draft.items.length > 0 && sum === cents(total)
 }
 
 const positive = (text: string) => (parseAmount(text) ?? 0) > 0
@@ -142,18 +148,27 @@ export function findProblem(draft: Draft): { field: string; message: string } | 
 }
 
 export function toResult(draft: Draft) {
+    const total = parseAmount(draft.total)
+    // Un precio sin su impuesto no se puede comparar con los demás: se guarda, no se publica.
+    const untaxed = !!draft.taxApart && draftMatches(draft)
+    const items = draft.items.map((item) => {
+        const unitPrice = parseAmount(item.unitPrice)!
+        const regularPrice = parseAmount(item.regularPrice)
+        return {
+            name: item.name.trim(),
+            quantity: parseAmount(item.quantity)!,
+            unitPrice,
+            regularPrice,
+            ...(item.promo && (regularPrice ?? 0) > unitPrice && { promo: item.promo }),
+            total: parseAmount(item.total)!,
+            needsReview: item.needsReview || untaxed,
+        }
+    })
     return {
         store: draft.store.trim() || null,
         date: draft.date || null,
-        total: parseAmount(draft.total),
-        totalMatches: draftMatches(draft),
-        items: draft.items.map((item) => ({
-            name: item.name.trim(),
-            quantity: parseAmount(item.quantity)!,
-            unitPrice: parseAmount(item.unitPrice)!,
-            regularPrice: parseAmount(item.regularPrice),
-            total: parseAmount(item.total)!,
-            needsReview: item.needsReview,
-        })),
+        total,
+        totalMatches: sumMatches(items, total),
+        items,
     }
 }

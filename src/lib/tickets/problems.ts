@@ -5,6 +5,7 @@
 import {
     arithmeticFails,
     draftMatches,
+    draftSum,
     figures,
     invalidFields,
     parseAmount,
@@ -12,7 +13,8 @@ import {
     type DraftItem,
 } from './draft'
 import { isRealDate } from './header'
-import { cents } from './math'
+import { cents, fitsArithmetic } from './math'
+import { PROMOS, type Promo } from '../promos'
 import type { NumberField, Reason } from './parse'
 
 export type FieldName = 'name' | NumberField
@@ -33,6 +35,9 @@ export const SHIFTED = 'El papel se ve corrido: los precios pueden estar en otro
 
 export const SEVERAL =
     'Parece que hay dos tickets en la foto. Solo leímos el primero: toma una foto de cada uno.'
+
+export const taxNote = (tax: number) =>
+    `Este ticket cobra el impuesto aparte (${money(tax)}): sus precios no lo traen. Se guarda en tus gastos, pero no se usa para comparar tiendas.`
 
 /** La cuenta no da y la persona todavía no la dio por buena. */
 export const arithmeticWarns = (item: DraftItem) =>
@@ -58,6 +63,7 @@ export const ticketDoubts = (item: DraftItem, draft: Draft) => [
     ...(draft.unmatched ? ['La suma no cuadraba al leer: compara este producto.'] : []),
     ...(draft.shifted ? ['El papel se ve corrido: confirma que este precio es suyo.'] : []),
     ...(draft.several ? [SEVERAL] : []),
+    ...(draft.taxApart ? [taxNote(draft.taxApart)] : []),
     ...(draft.savingsDoubt && item.regularPrice
         ? ['El ahorro impreso no comprueba este precio normal.']
         : []),
@@ -150,7 +156,7 @@ function describe(reason: Reason, item: DraftItem): Omit<Cause, 'reason'> {
         case 'discount':
             return {
                 short: 'Descuento restado',
-                message: `Le restamos un descuento: el importe era ${money(reason.before)} y quedó en ${money(total)}.`,
+                message: `Le restamos un descuento${item.promo ? ` (${PROMOS[item.promo]})` : ''}: el importe era ${money(reason.before)} y quedó en ${money(total)}.`,
                 fields: ['total', 'regularPrice'],
             }
         case 'times': {
@@ -235,6 +241,52 @@ function describe(reason: Reason, item: DraftItem): Omit<Cause, 'reason'> {
     }
 }
 
+const oneDigitApart = (a: number, b: number) => {
+    const [x, y] = [String(a), String(b)]
+    return x.length === y.length && [...x].filter((digit, i) => digit !== y[i]).length === 1
+}
+
+/**
+ * El único producto cuyo importe, corregido de una forma creíble, hace cuadrar la suma. Con dos
+ * posibles no se adivina. Nunca cambia nada solo: es un botón.
+ */
+export function findSuspect(draft: Draft) {
+    const total = parseAmount(draft.total)
+    if (total === null || draftMatches(draft)) return null
+    const missing = cents(total) - cents(draftSum(draft))
+    const options = draft.items.flatMap((item) => {
+        const [q, u, t] = [item.quantity, item.unitPrice, item.total].map(
+            (v) => parseAmount(v) ?? 0,
+        )
+        const [was, wanted] = [cents(t), cents(t) + missing]
+        if (was <= 0 || wanted <= 0) return []
+        const rank =
+            fitsArithmetic(q, u, wanted / 100) && !fitsArithmetic(q, u, t)
+                ? 0
+                : [10, 100].some((n) => was === wanted * n || wanted === was * n)
+                  ? 1
+                  : oneDigitApart(was, wanted)
+                    ? 2
+                    : null
+        if (rank === null) return []
+        const each = wanted / q
+        return [
+            {
+                item,
+                rank,
+                message: `Con ${money(wanted / 100)} en «${item.name}», en vez de ${money(t)}, la suma cuadra.`,
+                apply: {
+                    total: toMoney(wanted / 100),
+                    // El precio también estaba mal si la cuenta daba con el importe equivocado.
+                    ...(rank > 0 && Number.isInteger(each) && { unitPrice: toMoney(each / 100) }),
+                } satisfies Partial<DraftItem>,
+            },
+        ]
+    })
+    const best = options.filter((o) => o.rank === Math.min(...options.map((x) => x.rank)))
+    return best.length === 1 ? best[0] : null
+}
+
 /** 2x1, 3x2 y 4x3: se pagan menos piezas de las que se llevan. */
 function findPromo(item: DraftItem): Cause | null {
     const [taken, price, total] = [item.quantity, item.unitPrice, item.total].map(
@@ -256,7 +308,11 @@ function findPromo(item: DraftItem): Cause | null {
         fields: ['unitPrice', 'regularPrice'],
         fix: {
             label: `Sí, era ${group}x${group - 1}: ${money(each)} cada uno`,
-            apply: { unitPrice: toMoney(each), regularPrice: toMoney(price) },
+            apply: {
+                unitPrice: toMoney(each),
+                regularPrice: toMoney(price),
+                promo: `${group as 2 | 3 | 4}x${(group - 1) as 1 | 2 | 3}` as Promo,
+            },
         },
     }
 }
