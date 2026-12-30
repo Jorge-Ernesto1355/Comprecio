@@ -14,7 +14,7 @@ export function Screen({ title, children }: { title: string; children: React.Rea
                 <h1 className={headerTitle}>{title}</h1>
             </BackHeader>
             <main className="flex flex-1 flex-col bg-[#f8faf9] text-base leading-normal break-words">
-                <div className="mx-auto flex w-full max-w-md flex-col gap-4 px-5 pt-5 pb-10">
+                <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-5 pt-5">
                     {children}
                 </div>
             </main>

@@ -52,6 +52,18 @@ export function useFailed(
     )
 }
 
+/**
+ * La acción principal de una pantalla, fija abajo y a todo el ancho. Va al final de su columna
+ * (px-5); mientras exista, la barra de navegación no aparece (globals.css).
+ */
+export function ActionBar({ children }: { children: React.ReactNode }) {
+    return (
+        <div className="action-bar sticky bottom-0 z-10 -mx-5 mt-auto flex flex-col gap-2 border-t border-line bg-surface px-5 pt-3 shadow-[0_-6px_16px_-8px_rgb(16_23_41/0.18)] sm:rounded-t-2xl sm:border-x">
+            {children}
+        </div>
+    )
+}
+
 /** Hueco de un dato que todavía no llega. */
 export function Bar({ className }: { className: string }) {
     return <span aria-hidden className={`beat block max-w-full rounded-md bg-line ${className}`} />

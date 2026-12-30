@@ -5,20 +5,27 @@ import {
     Bell,
     Camera,
     ChartColumn,
-    ChevronDown,
     ChevronRight,
+    Ellipsis,
     House,
+    LayoutGrid,
+    ListChecks,
+    MapPin,
     ReceiptText,
+    Search,
     UserRound,
+    type LucideIcon,
 } from 'lucide-react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { useRef, useState } from 'react'
 import { loadTickets } from '@/src/lib/tickets/storage'
 import { Words } from '../_fx/words'
 import { CameraTicketArt, ScanArt, ScanMark } from './art'
 import { useNavVisibility } from './nav-scroll'
-import { Popover } from './popover'
-import { main, outline } from './ui'
+import { SearchSheet } from './search'
+import { leaveSheet, openFrom, Sheet } from './sheet'
+import { main } from './ui'
 
 // Carga completa: el escáner necesita sus propios encabezados para usar varios hilos.
 const SCAN = '/tickets/escanear'
@@ -26,68 +33,41 @@ const column = 'mx-auto w-full max-w-3xl px-4'
 const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 
 export function Header({ notices }: { notices: string[] }) {
-    // Uno solo: nunca quedan los dos abiertos.
     const [open, setOpen] = useState<'menu' | 'bell' | null>(null)
-    const user = useRef<HTMLButtonElement>(null)
-    const bell = useRef<HTMLButtonElement>(null)
     const close = () => setOpen(null)
-    const toggle = (panel: 'menu' | 'bell') => setOpen(open === panel ? null : panel)
-    // Encima del fondo que cierra, para pasar de un panel al otro con un toque.
-    const trigger = `${focus} press relative z-30 flex size-[48px] shrink-0 items-center justify-center rounded-full`
+    const trigger = `${focus} press relative flex size-[48px] shrink-0 items-center justify-center rounded-full`
 
     return (
         <header className="border-b border-line">
-            <div className={`${column} relative flex min-h-16 items-center gap-3 py-2`}>
+            <div className={`${column} flex min-h-16 items-center gap-3 py-2`}>
                 <button
-                    ref={user}
                     type="button"
                     aria-label="Tu menú"
-                    aria-expanded={open === 'menu'}
+                    aria-haspopup="dialog"
                     className={`${trigger} bg-line text-muted`}
-                    onClick={() => toggle('menu')}
+                    onClick={openFrom(() => setOpen('menu'))}
                 >
                     <UserRound aria-hidden className="size-[24px]" />
-                    <span
-                        aria-hidden
-                        className="absolute -right-0.5 -bottom-0.5 flex size-[20px] items-center justify-center rounded-full border border-line bg-surface"
-                    >
-                        <ChevronDown
-                            className={`size-[14px] motion-safe:transition-transform ${open === 'menu' ? 'rotate-180' : ''}`}
-                        />
-                    </span>
                 </button>
                 <p className="min-w-0 flex-1 text-[1.0625rem] font-semibold tracking-tight">
                     Hola • Comprecio
                 </p>
                 <button
-                    ref={bell}
                     type="button"
                     aria-label={notices.length ? `Avisos: ${notices.length}` : 'Avisos'}
-                    aria-expanded={open === 'bell'}
+                    aria-haspopup="dialog"
                     className={`${trigger} -mr-3`}
-                    onClick={() => toggle('bell')}
+                    onClick={openFrom(() => setOpen('bell'))}
                 >
                     <Bell aria-hidden className="size-[24px]" />
                     {notices.length > 0 && (
                         <span className="absolute top-[10px] right-[12px] size-[10px] rounded-full border-2 border-surface bg-danger" />
                     )}
                 </button>
-                <Popover
-                    open={open === 'menu'}
-                    onClose={close}
-                    trigger={user}
-                    label="Tu menú"
-                    className="left-4 w-80 max-w-[calc(100%-2rem)] origin-top-left p-2"
-                >
-                    <MenuOptions onChoose={close} />
-                </Popover>
-                <Popover
-                    open={open === 'bell'}
-                    onClose={close}
-                    trigger={bell}
-                    label="Avisos"
-                    className="right-4 left-4 origin-top-right p-4 sm:left-auto sm:w-96"
-                >
+            </div>
+            {open === 'menu' && <MoreSheet label="Tu menú" onClose={close} />}
+            {open === 'bell' && (
+                <Sheet label="Avisos" onClose={close}>
                     {notices.length ? (
                         <ul className="divide-y divide-line">
                             {notices.map((notice) => (
@@ -99,61 +79,65 @@ export function Header({ notices }: { notices: string[] }) {
                     ) : (
                         <p>No tienes avisos</p>
                     )}
-                    <button
-                        type="button"
-                        className={`${outline} mt-3 w-full`}
-                        onClick={() => {
-                            close()
-                            bell.current?.focus()
-                        }}
-                    >
-                        Cerrar
-                    </button>
-                </Popover>
-            </div>
+                </Sheet>
+            )}
         </header>
     )
 }
 
-/** Solo se monta al abrir el menú, ya en el teléfono: por eso puede leer los tickets. */
-function MenuOptions({ onChoose }: { onChoose: () => void }) {
+const places = [
+    { href: '/canasta', label: 'Mi lista', Icon: ListChecks },
+    { href: '/tiendas', label: 'Tiendas cerca', Icon: MapPin },
+    { href: '/categorias', label: 'Categorías', Icon: LayoutGrid },
+    { href: '/cuenta', label: 'Mi cuenta', Icon: UserRound },
+]
+
+/** Solo se monta al abrirse, ya en el teléfono: por eso puede leer los tickets. */
+function MoreSheet({ label, onClose }: { label: string; onClose: () => void }) {
     const count = loadTickets().length
-    const row = `${focus} press flex min-h-14 items-center gap-[12px] rounded-xl p-[8px] hover:bg-primary-soft`
+    const path = usePathname()
+    const link = (href: string) => ({
+        href,
+        // Ocupa la parada del panel: «atrás» regresa a la página, no al menú abierto.
+        replace: true,
+        'data-sound': true,
+        'aria-current': path === href ? ('page' as const) : undefined,
+        onClick: () => {
+            leaveSheet()
+            onClose()
+        },
+    })
+    const option = `${focus} press flex min-h-14 min-w-0 items-center gap-[12px] rounded-xl border border-line p-[8px] hover:bg-primary-soft aria-[current]:border-primary aria-[current]:bg-primary-soft`
+    const icon =
+        'flex size-[40px] shrink-0 items-center justify-center rounded-full bg-primary-soft text-success'
+    const text = 'min-w-0 flex-1 text-[min(1rem,8vw)] leading-tight font-semibold'
     return (
-        <div className="stagger">
-            <Link href="/tickets" data-sound onClick={onChoose} className={row}>
-                <span
-                    aria-hidden
-                    className="flex size-[44px] shrink-0 items-center justify-center rounded-full bg-primary-soft text-success"
-                >
-                    <ReceiptText className="draw size-[24px]" />
-                </span>
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                    <span className="block text-[min(1rem,8vw)] font-semibold">Mis tickets</span>
-                    <span className="block text-[min(0.9375rem,7vw)] text-muted">
-                        {count === 0
-                            ? 'Aún no tienes'
-                            : `${count} ${count === 1 ? 'guardado' : 'guardados'}`}
+        <Sheet label={label} onClose={onClose}>
+            <div className="stagger grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2">
+                <Link {...link('/tickets')} data-first className={`${option} col-span-full`}>
+                    <span aria-hidden className={icon}>
+                        <ReceiptText className="draw size-[24px]" />
                     </span>
-                </span>
-                <ChevronRight aria-hidden className="size-[20px] shrink-0 text-muted" />
-            </Link>
-            <Link href="/cuenta" data-sound onClick={onChoose} className={row}>
-                <span
-                    aria-hidden
-                    className="flex size-[44px] shrink-0 items-center justify-center rounded-full bg-primary-soft text-success"
-                >
-                    <UserRound className="draw size-[24px]" />
-                </span>
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                    <span className="block text-[min(1rem,8vw)] font-semibold">Mi cuenta</span>
-                    <span className="block text-[min(0.9375rem,7vw)] text-muted">
-                        Para usar varios teléfonos
+                    <span className={text}>
+                        Mis tickets
+                        <span className="block text-[min(0.9375rem,7vw)] font-normal text-muted">
+                            {count === 0
+                                ? 'Aún no tienes'
+                                : `${count} ${count === 1 ? 'guardado' : 'guardados'}`}
+                        </span>
                     </span>
-                </span>
-                <ChevronRight aria-hidden className="size-[20px] shrink-0 text-muted" />
-            </Link>
-        </div>
+                    <ChevronRight aria-hidden className="size-[20px] shrink-0 text-muted" />
+                </Link>
+                {places.map(({ href, label: name, Icon }) => (
+                    <Link key={href} {...link(href)} className={option}>
+                        <span aria-hidden className={icon}>
+                            <Icon className="draw size-[24px]" />
+                        </span>
+                        <span className={text}>{name}</span>
+                    </Link>
+                ))}
+            </div>
+        </Sheet>
     )
 }
 
@@ -201,58 +185,112 @@ export function Banner() {
 const behavior = (): ScrollBehavior =>
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
 
+/** En qué parte de la barra está cada pantalla. */
+const sectionOf = (path: string) =>
+    path === '/' ? 'home' : /^\/(productos|categorias)/.test(path) ? 'search' : 'more'
+
 export function BottomNav() {
     const nav = useRef<HTMLElement>(null)
     const { show, hold } = useNavVisibility(nav)
-    // El tope en vw evita que con letra muy grande los tres se encimen.
-    const label = 'max-w-full text-[min(0.9375rem,5vw)] leading-tight'
-    const item = `${focus} press flex min-h-14 min-w-0 flex-col items-center justify-end gap-[6px] rounded-2xl text-center`
-    const spot = 'flex h-[32px] w-[56px] max-w-full items-center justify-center rounded-full'
+    const [open, setOpen] = useState<'search' | 'more' | null>(null)
+    const close = () => setOpen(null)
+    const path = usePathname() ?? '/'
+    const here = sectionOf(path)
+    // El tope en vw evita que con letra muy grande las partes se encimen.
+    const label = 'max-w-full text-[min(0.875rem,3.7vw)] leading-tight'
+    const item = `${focus} press nav-hide flex min-h-14 min-w-0 flex-col items-center justify-end gap-[6px] rounded-2xl text-center`
+    const part = (section: string) => ({
+        className: `${item} ${here === section ? 'font-semibold text-success' : 'text-muted'}`,
+        'aria-current':
+            here !== section ? undefined : path === '/' ? ('page' as const) : ('true' as const),
+    })
+    const face = (section: string, Icon: LucideIcon, text: string) => (
+        <>
+            <span
+                className={`flex h-[32px] w-[48px] max-w-full items-center justify-center rounded-full ${here === section ? 'bg-primary-soft' : ''}`}
+            >
+                <Icon aria-hidden className="draw size-[24px]" />
+            </span>
+            <span className={label}>{text}</span>
+        </>
+    )
+    const atHome = path === '/'
     return (
-        <nav
-            ref={nav}
-            aria-label="Principal"
-            onFocus={(event) => event.target.matches(':focus-visible') && show()}
-            className="floating-nav fixed inset-x-0 z-10 mx-auto grid w-[calc(100%-32px)] max-w-[26rem] grid-cols-3 items-end gap-[8px] rounded-[28px] border border-line bg-surface px-[8px] py-[8px] shadow-lift"
-        >
-            <button
-                type="button"
-                aria-current="page"
-                className={`${item} font-semibold text-success`}
-                onClick={() => window.scrollTo({ top: 0, behavior: behavior() })}
+        <>
+            <nav
+                ref={nav}
+                aria-label="Principal"
+                onFocus={(event) => event.target.matches(':focus-visible') && show()}
+                className="floating-nav pointer-events-none fixed inset-x-0 z-10 mx-auto grid w-[calc(100%-16px)] max-w-[28rem] grid-cols-5 items-end gap-[8px] p-[8px] *:pointer-events-auto"
             >
-                <span className={`${spot} bg-primary-soft`}>
-                    <House aria-hidden className="draw size-[24px] fill-[#bfead6]" />
-                </span>
-                <span className={label}>Inicio</span>
-            </button>
-            {/* El botón redondo sobresale de la barra; todo el conjunto es un solo enlace. */}
-            <a
-                href={SCAN}
-                data-sound
-                className={`${focus} group -mt-[30px] flex min-w-0 flex-col items-center justify-end gap-[6px] rounded-2xl text-center font-semibold text-success`}
-            >
-                <span className="press press-solid flex size-[64px] shrink-0 items-center justify-center rounded-full bg-primary text-white ring-4 ring-white drop-shadow-[0_8px_10px_rgb(4_120_87/0.35)] group-hover:bg-primary-deep group-active:scale-95">
-                    <ScanMark className="draw size-[30px]" />
-                </span>
-                <span className={label}>Escanear ticket</span>
-            </a>
-            <button
-                type="button"
-                className={`${item} text-muted`}
-                onClick={() => {
-                    // El salto a los gastos no debe esconder la barra.
-                    hold()
-                    const month = document.getElementById('mes')
-                    month?.focus({ preventScroll: true })
-                    month?.scrollIntoView?.({ block: 'start', behavior: behavior() })
-                }}
-            >
-                <span className={spot}>
-                    <ChartColumn aria-hidden className="draw size-[24px]" />
-                </span>
-                <span className={label}>Mis gastos</span>
-            </button>
-        </nav>
+                <span
+                    aria-hidden
+                    className="nav-hide absolute inset-0 -z-10 rounded-[28px] border border-line bg-surface shadow-lift"
+                />
+                {atHome ? (
+                    <button
+                        type="button"
+                        {...part('home')}
+                        onClick={() => window.scrollTo({ top: 0, behavior: behavior() })}
+                    >
+                        {face('home', House, 'Inicio')}
+                    </button>
+                ) : (
+                    <Link href="/" {...part('home')}>
+                        {face('home', House, 'Inicio')}
+                    </Link>
+                )}
+                <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    {...part('search')}
+                    onClick={openFrom(() => setOpen('search'))}
+                >
+                    {face('search', Search, 'Buscar')}
+                </button>
+                {/* El botón redondo sobresale de la barra; todo el conjunto es un solo enlace. */}
+                <a
+                    href={SCAN}
+                    data-sound
+                    aria-label="Escanear ticket"
+                    className={`${focus} nav-scan group -mt-[30px] flex min-w-0 flex-col items-center justify-end gap-[6px] rounded-2xl text-center font-semibold text-success`}
+                >
+                    <span className="press press-solid flex size-[60px] shrink-0 items-center justify-center rounded-full bg-primary text-white ring-4 ring-white drop-shadow-[0_8px_10px_rgb(4_120_87/0.35)] group-hover:bg-primary-deep group-active:scale-95">
+                        <ScanMark className="draw size-[30px]" />
+                    </span>
+                    <span className={`${label} nav-hide`}>Escanear</span>
+                </a>
+                {atHome ? (
+                    <button
+                        type="button"
+                        aria-label="Mis gastos"
+                        {...part('month')}
+                        onClick={() => {
+                            // El salto a los gastos no debe esconder la barra.
+                            hold()
+                            const month = document.getElementById('mes')
+                            month?.focus({ preventScroll: true })
+                            month?.scrollIntoView?.({ block: 'start', behavior: behavior() })
+                        }}
+                    >
+                        {face('month', ChartColumn, 'Gastos')}
+                    </button>
+                ) : (
+                    <Link href="/#mes" aria-label="Mis gastos" {...part('month')}>
+                        {face('month', ChartColumn, 'Gastos')}
+                    </Link>
+                )}
+                <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    {...part('more')}
+                    onClick={openFrom(() => setOpen('more'))}
+                >
+                    {face('more', Ellipsis, 'Más')}
+                </button>
+            </nav>
+            {open === 'search' && <SearchSheet onClose={close} />}
+            {open === 'more' && <MoreSheet label="Más" onClose={close} />}
+        </>
     )
 }

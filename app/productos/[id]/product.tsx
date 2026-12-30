@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { Camera, Check, ListPlus, MapPin } from 'lucide-react'
+import { Camera, Check, ListPlus, MapPin, Search } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ApiError, getPrices, type ProductPrices, type StoreHistory } from '@/src/lib/api'
@@ -23,7 +23,10 @@ import {
     readable,
 } from '../../_home/format'
 import { CategoryIcon } from '../../_home/category-icon'
+import { SearchSheet } from '../../_home/search'
+import { openFrom } from '../../_home/sheet'
 import {
+    ActionBar,
     Bar,
     card,
     heading,
@@ -139,7 +142,7 @@ export function ProductScreen({ id, early }: { id: string; early?: ProductPrices
                 <p className={headerTitle}>Producto</p>
             </BackHeader>
             <main className="flex flex-1 flex-col bg-[#f8faf9] text-base leading-normal break-words">
-                <div className="mx-auto flex w-full max-w-md flex-col gap-5 px-5 pt-5 pb-10">
+                <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-5 pt-5">
                     {data ? (
                         <Product
                             id={id}
@@ -189,9 +192,51 @@ export function ProductScreen({ id, early }: { id: string; early?: ProductPrices
                             <Bar className="h-20 w-full" />
                         </div>
                     )}
+                    <Actions
+                        product={data && data.prices.length > 0 ? { id, name: data.name } : null}
+                    />
                 </div>
             </main>
         </>
+    )
+}
+
+/** Lo que se hace de pie en la tienda: apuntarlo y buscar el siguiente. */
+function Actions({ product }: { product: { id: string; name: string } | null }) {
+    const [searching, setSearching] = useState(false)
+    const inList = useList().some((item) => item.productId === product?.id)
+    return (
+        <ActionBar>
+            <div className="flex flex-wrap gap-2 *:flex-auto">
+                <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    className={outline}
+                    onClick={openFrom(() => setSearching(true))}
+                >
+                    <Search aria-hidden className="size-5 shrink-0" />
+                    Buscar otro
+                </button>
+                {product && (
+                    <button
+                        type="button"
+                        aria-pressed={inList}
+                        className={
+                            inList ? `${outline} border-primary bg-primary-soft` : `${main} px-3`
+                        }
+                        onClick={() => toggleInList(product.id, product.name)}
+                    >
+                        {inList ? (
+                            <Check aria-hidden className="size-5 shrink-0" />
+                        ) : (
+                            <ListPlus aria-hidden className="size-5 shrink-0" />
+                        )}
+                        {inList ? 'Está en mi lista' : 'Agregar a mi lista'}
+                    </button>
+                )}
+            </div>
+            {searching && <SearchSheet onClose={() => setSearching(false)} />}
+        </ActionBar>
     )
 }
 
@@ -230,7 +275,6 @@ function Product({
     const best = list.length ? cheapest(list, freshDays) : null
     const several = list.length > 1
     const listedIn = new Set(all.map((entry) => entry.store)).size
-    const inList = useList().some((item) => item.productId === id)
     const others = similar.length > 0 && <Alike list={similar} />
 
     return (
@@ -254,21 +298,6 @@ function Product({
                     <p className="text-muted">
                         Lo encontramos en {listedIn} {listedIn === 1 ? 'tienda' : 'tiendas'}
                     </p>
-                )}
-                {best && (
-                    <button
-                        type="button"
-                        aria-pressed={inList}
-                        className={`${outline} mt-2 aria-pressed:border-primary aria-pressed:bg-primary-soft`}
-                        onClick={() => toggleInList(id, name)}
-                    >
-                        {inList ? (
-                            <Check aria-hidden className="size-5 shrink-0" />
-                        ) : (
-                            <ListPlus aria-hidden className="size-5 shrink-0" />
-                        )}
-                        {inList ? 'Está en mi lista' : 'Agregar a mi lista'}
-                    </button>
                 )}
             </div>
 

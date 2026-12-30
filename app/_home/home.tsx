@@ -8,7 +8,7 @@ import { getHome } from '@/src/lib/api'
 import { syncTickets, ticketStatus } from '@/src/lib/tickets/sync'
 import { secondaryLink, ServiceError } from '../_error/service-error'
 import { Words } from '../_fx/words'
-import { Banner, BottomNav, Header } from './chrome'
+import { Banner, Header } from './chrome'
 import { CityPicker } from './city'
 import { ProductSearch, type SearchHandle } from './search'
 import { CheapestIn, HowItWorks, Month, MostBought, Popular } from './summary'
@@ -93,7 +93,7 @@ export function HomeScreen() {
         return (
             <>
                 <Header notices={notices} />
-                <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-5 pb-32 text-base leading-normal break-words">
+                <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-5 text-base leading-normal break-words">
                     <ServiceError
                         scene="server"
                         title={online ? 'No pudimos conectar con Comprecio' : 'No tienes internet'}
@@ -110,18 +110,26 @@ export function HomeScreen() {
                         <p>Tus tickets siguen guardados en este teléfono.</p>
                     </ServiceError>
                 </main>
-                <BottomNav />
             </>
         )
 
     return (
         <>
             <Header notices={notices} />
-            <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-7 px-4 pt-5 pb-32 text-base leading-normal break-words">
+            <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-7 px-4 pt-5 text-base leading-normal break-words">
                 <div className="flex flex-col gap-3">
                     <ProductSearch ref={search} />
                     <CityPicker />
-                    <nav aria-label="Explorar" className="flex flex-wrap gap-2">
+                </div>
+                <div>
+                    <h1 className="text-[length:clamp(1.625rem,7vw,1.75rem)] leading-tight font-bold tracking-tight text-balance">
+                        <Words text="Ahorra en cada ticket del súper" />
+                    </h1>
+                    <p className="mt-1.5 text-[0.9375rem] leading-snug text-muted">
+                        Compara precios, escanea tickets y descubre dónde te conviene comprar
+                    </p>
+                    {/* Aquí y no arriba: a media pantalla ya los alcanza el pulgar. */}
+                    <nav aria-label="Explorar" className="mt-4 flex flex-wrap gap-2">
                         <Link href="/canasta" className={`${outline} flex-auto`}>
                             <ListChecks aria-hidden className="size-5 shrink-0" />
                             Mi lista
@@ -135,14 +143,6 @@ export function HomeScreen() {
                             Tiendas cerca
                         </Link>
                     </nav>
-                </div>
-                <div>
-                    <h1 className="text-[length:clamp(1.625rem,7vw,1.75rem)] leading-tight font-bold tracking-tight text-balance">
-                        <Words text="Ahorra en cada ticket del súper" />
-                    </h1>
-                    <p className="mt-1.5 text-[0.9375rem] leading-snug text-muted">
-                        Compara precios, escanea tickets y descubre dónde te conviene comprar
-                    </p>
                 </div>
                 {/* La invitación es solo para quien aún no sube su primer ticket. */}
                 {!hasTickets && (tickets ? <Banner /> : <Bar className="h-56 w-full" />)}
@@ -166,7 +166,6 @@ export function HomeScreen() {
                     ciudad, la fecha, los productos y sus precios, sin tu nombre.
                 </p>
             </main>
-            <BottomNav />
         </>
     )
 }

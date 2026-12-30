@@ -174,7 +174,7 @@ describe('página de producto', () => {
         const { fetch } = serve([], () => 404)
         expect(await screen.findByRole('alert')).toHaveTextContent('No encontramos este producto.')
         expect(screen.queryByText(/intento automático/)).not.toBeInTheDocument()
-        expect(screen.queryByRole('button')).not.toBeInTheDocument()
+        expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Buscar otro'])
         expect(fetch).toHaveBeenCalledTimes(1)
     })
 

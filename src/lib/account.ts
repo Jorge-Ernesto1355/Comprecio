@@ -4,6 +4,7 @@ import { ApiError, deviceToken, forgetToken, request } from './api'
 import { saveCity } from './city'
 import { LIST_KEY } from './list'
 import { forgetPhotos } from './product-photo'
+import { forgetSearches } from './searches'
 import { forgetPending } from './tickets/pending'
 import { recoverTickets } from './tickets/recover'
 import { forgetTickets, loadDeleted } from './tickets/storage'
@@ -65,6 +66,7 @@ export class PendingError extends Error {}
 async function leaveDevice() {
     localStorage.removeItem(LIST_KEY)
     saveCity('')
+    forgetSearches()
     await Promise.all([forgetPending(), forgetPhotos()])
     forgetTickets()
     forgetMarks()

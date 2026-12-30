@@ -88,9 +88,17 @@ export function useNavVisibility(nav: RefObject<HTMLElement | null>) {
             else delete element!.dataset.keyboard
         }
 
+        // El alto real, que cambia con el tamaño de letra: la página aparta ese espacio.
+        const size = new ResizeObserver(() => {
+            const height = element.offsetHeight
+            if (height) document.documentElement.style.setProperty('--nav', `${height}px`)
+        })
+        size.observe(element)
+
         window.addEventListener('scroll', onScroll, { passive: true })
         viewport?.addEventListener('resize', onViewport)
         return () => {
+            size.disconnect()
             window.removeEventListener('scroll', onScroll)
             viewport?.removeEventListener('resize', onViewport)
             window.cancelAnimationFrame(frame)

@@ -21,13 +21,13 @@ export function CityPicker() {
     if (!options.length) return null
     const chosen = options.find((one) => sameCity(one, city)) ?? ''
     return (
-        <label className="flex min-h-12 items-center gap-2 rounded-xl border border-edge bg-surface px-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary">
+        <label className="flex min-h-12 flex-wrap items-center gap-x-2 rounded-xl border border-edge bg-surface px-3 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary">
             <MapPin aria-hidden className="size-5 shrink-0 text-primary-deep" />
             <span className="shrink-0 text-[0.9375rem] text-muted">Precios de</span>
             <select
                 value={chosen}
                 onChange={(event) => saveCity(event.target.value)}
-                className="min-h-12 w-full min-w-0 bg-transparent font-semibold text-ellipsis focus-visible:outline-none"
+                className="min-h-12 min-w-0 flex-1 basis-32 bg-transparent font-semibold text-ellipsis focus-visible:outline-none"
             >
                 <option value="">Todas las ciudades</option>
                 {options.map((one) => (

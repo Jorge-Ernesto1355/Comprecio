@@ -337,7 +337,7 @@ export function Popular() {
                     Todavía no hay productos. Aparecerán cuando se escaneen más tickets.
                 </p>
             ) : (
-                <ol className="stagger mt-3 grid gap-2 md:grid-cols-2">
+                <ol className="stagger mt-3 grid grid-cols-1 gap-2 md:grid-cols-2">
                     {items
                         ? items.map((item, i) => (
                               <li key={item.id}>

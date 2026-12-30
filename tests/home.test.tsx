@@ -12,12 +12,13 @@ import {
     shortName,
     shiftMonth,
 } from '@/app/_home/format'
+import { BottomNav } from '@/app/_home/chrome'
 import { HomeScreen } from '@/app/_home/home'
 import { ProductSearch } from '@/app/_home/search'
 import ErrorScreen from '@/app/error'
 
 const push = vi.fn()
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }), usePathname: () => '/' }))
 
 const product = (id: string, name: string) => ({
     id,
@@ -75,7 +76,10 @@ describe('buscador', () => {
         await user.click(input)
         await screen.findByRole('option', { name: /Pan/ })
         await user.keyboard('{ArrowUp}')
-        expect(input).toHaveAttribute('aria-activedescendant', 'producto-2')
+        expect(input).toHaveAttribute(
+            'aria-activedescendant',
+            screen.getByRole('option', { name: /Pan/ }).id,
+        )
         await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
         expect(input).toHaveAttribute('aria-expanded', 'false')
         expect(push).toHaveBeenCalledWith('/productos/2')
@@ -396,7 +400,8 @@ describe('inicio', () => {
         const exits = [
             () => user.keyboard('{Escape}'),
             () => user.click(screen.getByRole('button', { name: 'Cerrar' })),
-            () => user.click(screen.getByRole('dialog').previousElementSibling!),
+            // El fondo oscuro es parte del panel: tocarlo es tocar el panel mismo.
+            () => user.click(screen.getByRole('dialog')),
         ]
         for (const exit of exits) {
             const panel = await notices(user, 'Avisos')
@@ -435,7 +440,12 @@ describe('inicio', () => {
         const scroll = vi.fn()
         vi.stubGlobal('scrollTo', scroll)
         serve(full)
-        show(<HomeScreen />)
+        show(
+            <>
+                <HomeScreen />
+                <BottomNav />
+            </>,
+        )
         const user = userEvent.setup()
         const bar = screen.getByRole('navigation', { name: 'Principal' })
         await user.click(within(bar).getByRole('button', { name: 'Inicio' }))
@@ -475,7 +485,12 @@ describe('inicio', () => {
                 return new Promise<Response>((resolve) => (answer = resolve))
             }),
         )
-        show(<HomeScreen />)
+        show(
+            <>
+                <HomeScreen />
+                <BottomNav />
+            </>,
+        )
         expect(await screen.findByRole('alert')).toHaveTextContent(
             'No pudimos conectar con ComprecioTus tickets siguen guardados en este teléfono.',
         )
