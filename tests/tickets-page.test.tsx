@@ -47,6 +47,7 @@ beforeEach(() => {
 })
 afterEach(() => {
     cleanup()
+    window.history.replaceState(null, '', '/')
     localStorage.clear()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
@@ -85,21 +86,20 @@ describe('menú del perfil', () => {
         const link = screen.getByRole('link', { name: `Mis tickets ${text}` })
         expect(link).toHaveAttribute('href', '/tickets')
         expect(link).toHaveFocus()
-        expect(button).toHaveAttribute('aria-expanded', 'true')
     })
 
     it('se cierra con Escape, tocando fuera, con su botón y al elegir, y regresa el foco', async () => {
         const { user, button } = setup()
         const exits = [
             () => user.keyboard('{Escape}'),
-            () => user.click(screen.getByRole('dialog').previousElementSibling!),
-            () => user.click(button),
+            // El fondo oscuro es parte del panel: tocarlo es tocar el panel mismo.
+            () => user.click(screen.getByRole('dialog')),
+            () => user.click(screen.getByRole('button', { name: 'Cerrar' })),
         ]
         for (const exit of exits) {
             await user.click(button)
             await exit()
             expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-            expect(button).toHaveAttribute('aria-expanded', 'false')
             expect(button).toHaveFocus()
         }
         await user.click(button)

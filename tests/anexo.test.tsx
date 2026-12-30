@@ -259,7 +259,7 @@ describe('ticket a medias', () => {
         const user = show(<Scanner />)
         await upload(user)
         await screen.findByText(/productos? listos/)
-        await user.click(screen.getByRole('button', { name: /^Cambiar tienda, ciudad/ }))
+        await user.click(screen.getByRole('button', { name: /^Editar tienda, ciudad/ }))
         const store = screen.getByLabelText('Tienda')
         await user.clear(store)
         await user.type(store, 'Soriana Centro')

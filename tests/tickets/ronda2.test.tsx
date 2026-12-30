@@ -98,7 +98,7 @@ describe('deshacer devuelve lo de justo antes del toque', () => {
 })
 
 describe('panel Editar', () => {
-    const openPanel = (user: User) => click(user, 'Cambiar tienda, ciudad, fecha o total')
+    const openPanel = (user: User) => click(user, 'Editar tienda, ciudad, fecha o total')
 
     it('el total no se muda a una tarjeta mientras se teclea', async () => {
         const { user, onSaved } = setup(['PAN'], { total: 20 })

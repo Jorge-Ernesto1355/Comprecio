@@ -20,6 +20,7 @@ import { Review, usePreloadedReview } from './lazy-review'
 import { Reading } from './reading'
 import { SwapNotice } from './swap-notice'
 import { money } from '@/src/lib/tickets/problems'
+import { ActionBar } from '../../_home/ui'
 import { button, primary, secondary } from './ui'
 
 /** Un ticket leído, abierto para revisarlo. */
@@ -128,6 +129,7 @@ export function Scanner() {
     const turn = useRef(0)
 
     const [pending, setPending] = useState<Pending | null>(null)
+    const [dropping, setDropping] = useState(false)
     const saving = useRef<ReturnType<typeof setTimeout>>(undefined)
 
     useEffect(() => cancelScan, [])
@@ -148,6 +150,7 @@ export function Scanner() {
     function forget() {
         clearTimeout(saving.current)
         setPending(null)
+        setDropping(false)
         void forgetPending()
     }
     function resume({ photos, review }: Pending) {
@@ -262,7 +265,7 @@ export function Scanner() {
 
     if (state.step === 'review')
         return (
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-1 flex-col gap-3">
                 {state.note && (
                     <p
                         role="status"
@@ -298,7 +301,7 @@ export function Scanner() {
 
     if (state.step === 'reading')
         return (
-            <div className="enter">
+            <div className="enter flex flex-1 flex-col">
                 <Reading file={state.file} progress={state.progress} onCancel={cancel} />
             </div>
         )
@@ -355,9 +358,38 @@ export function Scanner() {
                     <button type="button" className={primary} onClick={() => resume(pending)}>
                         {pending.review ? 'Continuar' : 'Leerla ahora'}
                     </button>
-                    <button type="button" className={secondary} onClick={forget}>
-                        Descartarlo
-                    </button>
+                    {dropping ? (
+                        <div className="enter mt-2 flex flex-col gap-2 border-t border-line pt-3">
+                            <p role="alert">
+                                {pending.review
+                                    ? 'Se perderá el ticket con lo que corregiste.'
+                                    : 'Se perderá la foto.'}
+                            </p>
+                            <button
+                                type="button"
+                                className={`${secondary} text-danger`}
+                                onClick={forget}
+                            >
+                                Sí, descartar
+                            </button>
+                            <button
+                                type="button"
+                                autoFocus
+                                className={secondary}
+                                onClick={() => setDropping(false)}
+                            >
+                                No
+                            </button>
+                        </div>
+                    ) : (
+                        <button
+                            type="button"
+                            className={secondary}
+                            onClick={() => setDropping(true)}
+                        >
+                            Descartarlo
+                        </button>
+                    )}
                 </section>
             )}
             {state.saved && (
@@ -397,46 +429,40 @@ export function Scanner() {
                     Procesamiento 100% privado en tu dispositivo
                 </p>
             </div>
-            <div className="flex flex-col gap-3">
-                <label className={`${primary} ${picker} py-2.5`}>
-                    <span className="flex items-center gap-2 text-lg leading-snug">
-                        <Camera aria-hidden className="size-6" />
-                        Tomar foto
-                    </span>
-                    <span className="text-[0.9375rem] leading-snug font-normal">Usar cámara</span>
-                    {input('Tomar foto', 'environment')}
-                </label>
-                {/* Se puede soltar en toda la página; aquí se ve dónde cae. */}
-                <label
-                    data-dragging={dragging}
-                    className={`${button} ${picker} group border-2 border-dashed border-primary bg-surface py-4 text-primary-deep transition hover:bg-primary-soft data-[dragging=true]:scale-[1.03] data-[dragging=true]:border-solid data-[dragging=true]:bg-primary-soft data-[dragging=true]:shadow-lg`}
-                >
-                    <span
-                        aria-hidden
-                        className={`mb-1.5 flex size-12 items-center justify-center rounded-full transition motion-reduce:transition-none ${dragging ? 'hover-bob bg-primary text-white' : 'bg-primary-soft group-hover:-translate-y-0.5'}`}
-                    >
-                        <ImageUp className="size-6" />
-                    </span>
-                    <span className="text-lg leading-snug">
-                        {dragging ? 'Suelta la foto aquí' : 'Subir una foto'}
-                    </span>
-                    <span className="text-center text-[0.9375rem] leading-snug font-normal text-muted group-data-[dragging=true]:invisible">
-                        {/* Con el dedo no se arrastra: ahí se dice otra cosa. */}
-                        <span className="hidden pointer-fine:inline">
-                            Arrástrala aquí o haz clic para elegirla
-                        </span>
-                        <span className="pointer-fine:hidden">
-                            Toca para elegirla de tu galería
-                        </span>
-                    </span>
-                    {input('Subir una foto')}
-                </label>
-            </div>
-            <p className="-mx-5 mt-auto flex items-center justify-center gap-2 border-t border-line px-5 pt-3 text-sm leading-snug text-muted">
+            <p className="flex items-center justify-center gap-2 pb-3 text-sm leading-snug text-muted">
                 <Lock aria-hidden className="size-4 shrink-0" />
                 Al guardar solo compartimos la tienda, su ciudad, la fecha, los productos y sus
                 precios, sin tu nombre.
             </p>
+            {/* Se puede soltar en toda la página; en la barra se ve dónde cae. */}
+            <ActionBar>
+                <div className="flex flex-wrap gap-2 *:flex-1 *:basis-48">
+                    <label className={`${primary} ${picker} min-h-14 py-1.5`}>
+                        <span className="flex items-center gap-2 text-lg leading-snug">
+                            <Camera aria-hidden className="size-6" />
+                            Tomar foto
+                        </span>
+                        {input('Tomar foto', 'environment')}
+                    </label>
+                    <label
+                        data-dragging={dragging}
+                        className={`${button} ${picker} border-2 border-dashed border-primary bg-surface py-1.5 text-primary-deep transition hover:bg-primary-soft data-[dragging=true]:border-solid data-[dragging=true]:bg-primary-soft data-[dragging=true]:shadow-lg`}
+                    >
+                        <span className="flex items-center gap-2 leading-snug">
+                            <ImageUp
+                                aria-hidden
+                                className={`size-5 ${dragging ? 'hover-bob' : ''}`}
+                            />
+                            {dragging ? 'Suelta la foto aquí' : 'Subir una foto'}
+                        </span>
+                        {/* Con el dedo no se arrastra. */}
+                        <span className="hidden text-center text-[0.9375rem] leading-snug font-normal text-muted pointer-fine:inline">
+                            Arrástrala aquí o haz clic para elegirla
+                        </span>
+                        {input('Subir una foto')}
+                    </label>
+                </div>
+            </ActionBar>
         </div>
     )
 }

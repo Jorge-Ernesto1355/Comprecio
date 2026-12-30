@@ -134,7 +134,7 @@ export function TicketsScreen() {
                 <h1 className={headerTitle}>{correcting ? 'Corregir ticket' : 'Mis tickets'}</h1>
             </BackHeader>
             <main className="flex flex-1 flex-col bg-[#f8faf9] text-base leading-normal break-words">
-                <div className="mx-auto flex w-full max-w-md flex-col gap-6 px-5 pt-5 pb-10">
+                <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 px-5 pt-5">
                     {correcting ? (
                         <Review
                             savedId={correcting.id}

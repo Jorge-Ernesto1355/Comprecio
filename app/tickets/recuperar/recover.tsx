@@ -78,7 +78,7 @@ export function Recover() {
     }
 
     return (
-        <section className={`${card} flex flex-col gap-3 p-5 text-center`}>
+        <section className={`${card} mt-auto flex flex-col gap-3 p-5 text-center`}>
             <h2 ref={title} tabIndex={-1} className={heading}>
                 {titles[state.step]}
             </h2>

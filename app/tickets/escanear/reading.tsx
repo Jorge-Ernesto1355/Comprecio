@@ -3,6 +3,7 @@
 import { Check } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Progress } from '@/src/lib/tickets/ocr.worker'
+import { ActionBar } from '../../_home/ui'
 import { secondary, useObjectUrl, useThumbnail } from './ui'
 
 const MODEL_MB = 31
@@ -50,7 +51,7 @@ export function Reading({
     const label = stage === 'download' ? 'Descargar el lector (solo la primera vez)' : STEPS[at]
 
     return (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-1 flex-col gap-4">
             <h2
                 ref={heading}
                 tabIndex={-1}
@@ -58,7 +59,7 @@ export function Reading({
             >
                 Leyendo tu ticket
             </h2>
-            <div className="relative h-[34vh] overflow-hidden rounded-2xl border border-edge bg-surface">
+            <div className="relative h-[34svh] overflow-hidden rounded-2xl border border-edge bg-surface">
                 {small && !broken && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -142,9 +143,11 @@ export function Reading({
                     </p>
                 )}
             </div>
-            <button type="button" className={secondary} onClick={onCancel}>
-                Cancelar
-            </button>
+            <ActionBar>
+                <button type="button" className={secondary} onClick={onCancel}>
+                    Cancelar
+                </button>
+            </ActionBar>
         </div>
     )
 }

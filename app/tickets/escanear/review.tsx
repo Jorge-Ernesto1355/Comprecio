@@ -47,6 +47,8 @@ import { cardId, DateCard, EmptyCard, GroupCard, ItemCard, SumCard, type Act } f
 import { ItemEditor } from './item-editor'
 import { findOddDate } from './odd-date'
 import { longDate } from '../../_home/format'
+import { useBack } from '../../_home/sheet'
+import { ActionBar } from '../../_home/ui'
 import {
     button,
     Field,
@@ -97,7 +99,7 @@ function Photos({ files, zoom }: { files: File[]; zoom: Region | null }) {
     }, [zoom])
     return (
         <details ref={details} className="group">
-            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 text-primary-deep">
+            <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-2 px-3 text-primary-deep">
                 {files.length > 1 ? 'Ver las fotos del ticket' : 'Ver la foto del ticket'}
                 <ChevronDown
                     aria-hidden
@@ -239,6 +241,12 @@ export function Review({
     const lastTap = useRef({ at: 0, x: 0, y: 0 })
 
     useEffect(() => heading.current?.focus(), [])
+    // «Atrás» sale de la corrección, no de la página; con cambios, primero pregunta.
+    useBack(correcting, () => {
+        if (draft === initial) return onDiscard()
+        setDiscarding(true)
+        return true
+    })
     const changed = useEffectEvent((next: Draft) => onDraft?.(next))
     useEffect(() => {
         if (draft !== initial) changed(draft)
@@ -758,7 +766,7 @@ export function Review({
                 if (event.key === 'Enter' && (typing || event.repeat)) event.preventDefault()
             }}
             noValidate
-            className="stagger flex flex-col gap-3"
+            className="stagger flex flex-1 flex-col gap-3"
         >
             <h2 ref={heading} tabIndex={-1} className="sr-only">
                 {correcting ? 'Corrige tu ticket' : 'Revisa tu ticket'}
@@ -813,7 +821,7 @@ export function Review({
                     <button
                         type="button"
                         aria-expanded={dataOpen}
-                        aria-label="Cambiar tienda, ciudad, fecha o total"
+                        aria-label="Editar tienda, ciudad, fecha o total"
                         className={`${button} -mr-3 min-w-11 shrink-0 px-3 text-primary-deep underline`}
                         onClick={() => setDataOpen(!dataOpen)}
                     >
@@ -934,60 +942,9 @@ export function Review({
                 </ol>
             )}
 
-            {error && (
-                <p role="alert" className="enter rounded-xl border-2 border-danger p-3">
-                    {error}
-                </p>
-            )}
-            {repeated ? (
-                <div className="enter flex flex-col gap-2 rounded-xl border-2 border-danger p-3">
-                    <div role="alert">
-                        <p className="font-semibold">Parece que ya guardaste este ticket</p>
-                        <p>
-                            {repeated.store || 'Tienda sin nombre'} ·{' '}
-                            {repeated.date && isRealDate(repeated.date)
-                                ? longDate(repeated.date)
-                                : 'sin fecha'}
-                        </p>
-                        {doubts && <p>Además, todavía hay datos por revisar.</p>}
-                    </div>
-                    <button
-                        type="button"
-                        autoFocus
-                        className={`${primary} min-h-12 py-2`}
-                        onClick={(event) => act(event, onDiscard)}
-                    >
-                        No guardarlo otra vez
-                    </button>
-                    <button
-                        type="button"
-                        data-sound
-                        className={`${secondary} min-h-12 py-2`}
-                        onClick={(event) => act(event, commit)}
-                    >
-                        Guardar de todos modos
-                    </button>
-                </div>
-            ) : (
-                <button
-                    id="save"
-                    type="submit"
-                    data-sound
-                    // La única acción principal; con tarjetas pendientes o al descartar, no es esta.
-                    className={
-                        cards.length || pending || discarding
-                            ? secondary
-                            : `${primary} min-h-14 text-lg`
-                    }
-                    onClick={(event) => act(event, () => {})}
-                >
-                    {confirmed ? 'Guardar de todos modos' : 'Guardar ticket'}
-                </button>
-            )}
-
             {/* Para consultar: juntos y más quietos que lo que resuelve o guarda. */}
             {(photos || listed.length > 0) && (
-                <div className="rounded-2xl border border-line bg-surface [&>*+*]:border-t [&>*+*]:border-line">
+                <div className="flex flex-col gap-2 *:rounded-2xl *:border *:border-line *:bg-surface">
                     {listed.length > 0 && (
                         <section>
                             <button
@@ -1022,7 +979,7 @@ export function Review({
                                                 id={`item-${item.id}`}
                                                 tabIndex={-1}
                                                 aria-label={`Producto ${number}${item.needsReview ? ', sin comprobar' : ''}`}
-                                                className="flex flex-col gap-2 px-3 py-1 outline-none focus-visible:outline-2 focus-visible:outline-primary"
+                                                className="flex flex-col gap-2 px-3 py-2 outline-none focus-visible:outline-2 focus-visible:outline-primary"
                                             >
                                                 <div className="flex items-center gap-2">
                                                     <p className="min-w-0 flex-1 break-words">
@@ -1157,30 +1114,91 @@ export function Review({
             <button
                 id="discard"
                 type="button"
-                className={`${button} mt-4 rounded-none! border-t border-line px-2 text-sm font-normal text-muted underline`}
+                className={`${button} my-4 px-2 text-sm font-normal text-muted underline`}
                 onClick={() => (draft === initial && !resumed ? onDiscard() : setDiscarding(true))}
             >
                 {correcting ? 'Salir sin cambios' : 'Descartar y escanear otro'}
             </button>
-            {discarding && (
-                <div className="enter flex flex-col gap-2 rounded-xl border-2 border-danger p-3">
-                    <p role="alert">Se perderán los cambios que hiciste.</p>
-                    <button type="button" className={secondary} onClick={onDiscard}>
-                        {correcting ? 'Sí, salir sin cambios' : 'Sí, descartar'}
-                    </button>
-                    <button
-                        type="button"
-                        autoFocus
-                        className={cardPrimary ? secondary : primary}
-                        onClick={() => {
-                            wanted.current = 'discard'
-                            setDiscarding(false)
-                        }}
-                    >
-                        {correcting ? 'Seguir corrigiendo' : 'Seguir revisando'}
-                    </button>
-                </div>
-            )}
+            {/* Siempre a la vista: cuánto suma y guardarlo, con lo que haya que contestar antes. */}
+            <ActionBar>
+                {error && (
+                    <p role="alert" className="enter rounded-xl border-2 border-danger p-3">
+                        {error}
+                    </p>
+                )}
+                {discarding ? (
+                    <div className="enter flex flex-col gap-2">
+                        <p role="alert">Se perderán los cambios que hiciste.</p>
+                        <button
+                            type="button"
+                            className={`${secondary} text-danger`}
+                            onClick={onDiscard}
+                        >
+                            {correcting ? 'Sí, salir sin cambios' : 'Sí, descartar'}
+                        </button>
+                        <button
+                            type="button"
+                            autoFocus
+                            className={cardPrimary ? secondary : primary}
+                            onClick={() => {
+                                wanted.current = 'discard'
+                                setDiscarding(false)
+                            }}
+                        >
+                            {correcting ? 'Seguir corrigiendo' : 'Seguir revisando'}
+                        </button>
+                    </div>
+                ) : repeated ? (
+                    <div className="enter flex flex-col gap-2">
+                        <div role="alert">
+                            <p className="font-semibold">Parece que ya guardaste este ticket</p>
+                            <p>
+                                {repeated.store || 'Tienda sin nombre'} ·{' '}
+                                {repeated.date && isRealDate(repeated.date)
+                                    ? longDate(repeated.date)
+                                    : 'sin fecha'}
+                            </p>
+                            {doubts && <p>Además, todavía hay datos por revisar.</p>}
+                        </div>
+                        <button
+                            type="button"
+                            autoFocus
+                            className={`${primary} py-2`}
+                            onClick={(event) => act(event, onDiscard)}
+                        >
+                            No guardarlo otra vez
+                        </button>
+                        <button
+                            type="button"
+                            data-sound
+                            className={`${secondary} py-2`}
+                            onClick={(event) => act(event, commit)}
+                        >
+                            Guardar de todos modos
+                        </button>
+                    </div>
+                ) : (
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                        {/* El resumen de arriba ya se lo dice al lector de pantalla. */}
+                        <p aria-hidden className="shrink-0 leading-tight">
+                            <span className="block text-sm text-muted">Total</span>
+                            <span className="text-xl font-bold">
+                                {total === null ? '$ ?' : money(total)}
+                            </span>
+                        </p>
+                        <button
+                            id="save"
+                            type="submit"
+                            data-sound
+                            // La única acción principal; con tarjetas pendientes, no es esta.
+                            className={`${cards.length || pending ? secondary : `${primary} text-lg`} min-h-14 flex-1 basis-40`}
+                            onClick={(event) => act(event, () => {})}
+                        >
+                            {confirmed ? 'Guardar de todos modos' : 'Guardar ticket'}
+                        </button>
+                    </div>
+                )}
+            </ActionBar>
         </form>
     )
 }

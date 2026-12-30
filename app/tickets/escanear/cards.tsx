@@ -67,13 +67,13 @@ function Card({
         >
             {active ? (
                 <div className="enter flex flex-col gap-2 p-3">
-                    <h4 className="flex items-start gap-2 font-semibold break-words">
+                    <h3 className="flex items-start gap-2 font-semibold break-words">
                         <Icon
                             aria-hidden
                             className={`mt-0.5 size-5 shrink-0 ${tone} ${done ? 'pop' : ''}`}
                         />
                         <span className="min-w-0">{title}</span>
-                    </h4>
+                    </h3>
                     {children}
                 </div>
             ) : (

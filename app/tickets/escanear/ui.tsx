@@ -5,38 +5,50 @@ import type { Region } from '@/src/lib/tickets/parse'
 import { thumbnail } from '@/src/lib/webp'
 
 export const button =
-    'press flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+    'press flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
 export const primary = `${button} press-solid bg-primary text-white hover:bg-primary-deep`
 export const secondary = `${button} border border-edge bg-surface text-primary-deep hover:bg-primary-soft`
 /** Lo opcional: sigue siendo un botón, pero sin caja que compita. */
 export const tertiary = `${button} px-2 text-primary-deep underline hover:bg-primary-soft`
 
 const input =
-    'min-h-11 w-full min-w-0 rounded-lg border border-edge bg-surface px-2 text-base focus-visible:outline-2 focus-visible:outline-primary'
+    'min-h-12 w-full min-w-0 rounded-lg border border-edge bg-surface px-2 text-base focus-visible:outline-2 focus-visible:outline-primary'
 
 export function Field({
     id,
     label,
     value,
     onChange,
+    error,
     ...props
 }: {
     id: string
     label: string
+    /** Qué corregir; se lee junto con el campo. */
+    error?: string
     value: string
     onChange: (value: string) => void
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange'>) {
     return (
-        <label htmlFor={id} className="flex min-w-0 flex-col gap-1 text-sm text-muted">
-            {label}
-            <input
-                {...props}
-                id={id}
-                value={value}
-                onChange={(event) => onChange(event.target.value)}
-                className={`${input} text-foreground`}
-            />
-        </label>
+        <div className="flex min-w-0 flex-col gap-1 text-sm text-muted">
+            <label htmlFor={id} className="flex min-w-0 flex-1 flex-col gap-1">
+                {label}
+                <input
+                    {...props}
+                    id={id}
+                    value={value}
+                    onChange={(event) => onChange(event.target.value)}
+                    aria-invalid={!!error || undefined}
+                    aria-describedby={error ? `${id}-error` : undefined}
+                    className={`${input} text-foreground aria-invalid:border-2 aria-invalid:border-danger`}
+                />
+            </label>
+            {error && (
+                <p id={`${id}-error`} role="alert" className="font-semibold text-danger">
+                    {error}
+                </p>
+            )}
+        </div>
     )
 }
 
@@ -101,7 +113,7 @@ export function Crop({ file, region, onZoom }: { file: File; region: Region; onZ
             type="button"
             aria-label="Ampliar la foto en este producto"
             onClick={onZoom}
-            className="relative min-h-11 w-full shrink-0 overflow-hidden rounded-lg border border-edge bg-background focus-visible:outline-2 focus-visible:outline-primary"
+            className="relative min-h-12 w-full shrink-0 overflow-hidden rounded-lg border border-edge bg-background focus-visible:outline-2 focus-visible:outline-primary"
             style={{ aspectRatio: ratio }}
         >
             {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -11,7 +11,7 @@ export default function ScanPage() {
                 <h1 className={headerTitle}>Escanear ticket</h1>
             </BackHeader>
             <main className="flex flex-1 flex-col bg-[#f8faf9]">
-                <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-4 pb-3">
+                <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-5 pt-4">
                     <Scanner />
                 </div>
             </main>
