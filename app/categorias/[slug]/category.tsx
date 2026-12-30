@@ -1,7 +1,7 @@
 'use client'
 
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, SearchX } from 'lucide-react'
 import Link from 'next/link'
 import { useContext, useEffect } from 'react'
 import { ApiError, getCategory, type CategoryPage } from '@/src/lib/api'
@@ -9,7 +9,11 @@ import { ServedCity, useCity } from '@/src/lib/city'
 import { bestPrice, shortName } from '../../_home/format'
 import { CityPicker } from '../../_home/city'
 import { Screen, Waiting } from '../../_home/screen'
-import { card, heading, main, outline } from '../../_home/ui'
+import { heading } from '../../_home/ui'
+import { Button } from '../../_ui/button'
+import { Alert } from '../../_ui/alert'
+import { Card } from '../../_ui/card'
+import { Empty } from '../../_ui/empty'
 
 /** `early`: la primera página, que el servidor ya puso; se confirma al abrir. */
 export function CategoryScreen({ slug, early }: { slug: string; early?: CategoryPage }) {
@@ -38,12 +42,15 @@ export function CategoryScreen({ slug, early }: { slug: string; early?: Category
     if (error instanceof ApiError && error.status === 404)
         return (
             <Screen title="Categoría">
-                <div role="alert" className={`${card} p-5 text-center`}>
-                    <h2 className={heading}>No encontramos esta categoría.</h2>
-                    <Link href="/categorias" className={`${main} mt-4`}>
+                <Empty
+                    role="alert"
+                    icon={<SearchX />}
+                    title={<h2 className={heading}>No encontramos esta categoría.</h2>}
+                >
+                    <Button className="w-full" render={<Link href="/categorias" />}>
                         Ver todas
-                    </Link>
-                </div>
+                    </Button>
+                </Empty>
             </Screen>
         )
     return (
@@ -57,9 +64,14 @@ export function CategoryScreen({ slug, early }: { slug: string; early?: Category
                     <ul className="stagger flex flex-col gap-2">
                         {products.map((product) => (
                             <li key={product.id}>
-                                <Link
-                                    href={`/productos/${encodeURIComponent(product.id)}`}
-                                    className={`${card} press lift flex min-h-16 items-center gap-3 p-4`}
+                                <Card
+                                    press
+                                    className="flex min-h-16 items-center gap-3 p-4"
+                                    render={
+                                        <Link
+                                            href={`/productos/${encodeURIComponent(product.id)}`}
+                                        />
+                                    }
                                 >
                                     <span className="min-w-0 flex-1 leading-snug">
                                         <span className="line-clamp-3 font-semibold">
@@ -73,28 +85,25 @@ export function CategoryScreen({ slug, early }: { slug: string; early?: Category
                                         aria-hidden
                                         className="size-5 shrink-0 text-edge"
                                     />
-                                </Link>
+                                </Card>
                             </li>
                         ))}
                     </ul>
                     {query.hasNextPage && (
-                        <button
-                            type="button"
+                        <Button
                             aria-disabled={query.isFetchingNextPage}
-                            className={outline}
                             onClick={() => void query.fetchNextPage({ cancelRefetch: false })}
+                            variant="outline"
                         >
                             {query.isFetchingNextPage ? 'Cargando…' : 'Ver más productos'}
-                        </button>
+                        </Button>
                     )}
                     {query.isFetchNextPageError && (
-                        <p role="alert" className="text-center font-medium text-danger">
-                            No pudimos cargar más. Revisa tu conexión.
-                        </p>
+                        <Alert variant="error">No pudimos cargar más. Revisa tu conexión.</Alert>
                     )}
-                    <Link href="/categorias" className={outline}>
+                    <Button variant="outline" render={<Link href="/categorias" />}>
                         Ver todas las categorías
-                    </Link>
+                    </Button>
                 </>
             )}
         </Screen>
