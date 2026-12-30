@@ -2,7 +2,7 @@
 
 import type { DraftItem } from '@/src/lib/tickets/draft'
 import { LABELS, type FieldName } from '@/src/lib/tickets/problems'
-import { Field } from './ui'
+import { Field } from '../../_ui/field'
 
 const NUMBERS = ['quantity', 'unitPrice', 'total', 'regularPrice'] as const
 

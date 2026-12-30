@@ -21,7 +21,10 @@ import {
     type ProblemKey,
 } from '@/src/lib/tickets/problems'
 import { ItemEditor } from './item-editor'
-import { button, Crop, Field, primary, secondary, Suggestions, tertiary } from './ui'
+import { Crop, Suggestions } from './ui'
+import { Button } from '../../_ui/button'
+import { Card } from '../../_ui/card'
+import { Field } from '../../_ui/field'
 
 /** Toque que resuelve algo: la pantalla decide si fue un toque repetido. */
 export type Act = (event: React.MouseEvent, run: () => void) => void
@@ -29,7 +32,7 @@ export type Act = (event: React.MouseEvent, run: () => void) => void
 export const cardId = (key: ProblemKey) => (key.startsWith('item-') ? key : `p-${key}`)
 
 /** Tarjeta de un problema: la activa se ve completa; las demás, en un renglón que la abre. */
-function Card({
+function TaskCard({
     id,
     label,
     title,
@@ -53,17 +56,10 @@ function Card({
     const Icon = done ? Check : TriangleAlert
     const tone = done ? 'text-success' : 'text-danger'
     return (
-        <li
-            id={id}
-            tabIndex={-1}
-            aria-label={label}
-            className={`enter rounded-2xl bg-surface outline-none focus-visible:outline-2 focus-visible:outline-primary ${
-                done
-                    ? 'border-2 border-success'
-                    : active
-                      ? 'border-2 border-danger'
-                      : 'border border-dashed border-danger'
-            }`}
+        <Card
+            tone={done ? 'success' : 'error'}
+            className={`enter ${active || done ? '' : 'border-dashed'}`}
+            render={<li id={id} tabIndex={-1} aria-label={label} />}
         >
             {active ? (
                 <div className="enter flex flex-col gap-2 p-3">
@@ -91,7 +87,7 @@ function Card({
                     {amount && <span className="shrink-0 font-semibold">{amount}</span>}
                 </button>
             )}
-        </li>
+        </Card>
     )
 }
 
@@ -149,17 +145,16 @@ export function ItemCard({
         item.name === item.shownName &&
         causes.some((c) => c.reason?.kind === 'name' && c.fields.includes('name'))
     const fixButton = (cause: Cause) => (
-        <button
+        <Button
             key={cause.message}
-            type="button"
-            className={cause === numeric[0] ? primary : secondary}
+            variant={cause === numeric[0] ? 'default' : 'outline'}
             onClick={(event) => act(event, () => onFix(cause))}
         >
             {cause.fix!.label}
-        </button>
+        </Button>
     )
     return (
-        <Card
+        <TaskCard
             id={`item-${item.id}`}
             label={`Producto ${number}, ${causes.length ? 'por revisar' : 'por confirmar'}`}
             title={name}
@@ -193,47 +188,46 @@ export function ItemCard({
                 main={guessFirst}
                 onPick={(event, picked) => act(event, () => onSuggest(picked))}
             />
-            <button
-                type="button"
-                className={numeric.length || guessFirst ? secondary : primary}
+            <Button
+                variant={numeric.length || guessFirst ? 'outline' : 'default'}
                 onClick={(event) => act(event, onConfirm)}
             >
                 <Check aria-hidden className="size-5" />
                 Está correcto
-            </button>
+            </Button>
             {(!showAll || onOffer) && (
                 <div className="flex flex-wrap items-center gap-x-2">
                     {!showAll && (
-                        <button type="button" className={tertiary} onClick={onShowAll}>
+                        <Button onClick={onShowAll} variant="link" size="text">
                             Ver todos los datos
-                        </button>
+                        </Button>
                     )}
                     {onOffer && (
-                        <button
-                            type="button"
-                            className={tertiary}
+                        <Button
                             aria-label={`Oferta: agregar precio normal del producto ${number}`}
                             onClick={onOffer}
+                            variant="link"
+                            size="text"
                         >
                             + Oferta
-                        </button>
+                        </Button>
                     )}
                 </div>
             )}
             {/* Lo que borra va aparte, lejos de los demás toques. */}
             <div className="mt-1 flex justify-end border-t border-line pt-1">
-                <button
-                    type="button"
-                    className={`${button} min-w-11 px-2 text-sm text-danger`}
+                <Button
                     aria-label={`Quitar producto ${number}: ${item.name}`}
                     title="Quitar producto"
                     onClick={(event) => act(event, onRemove)}
+                    variant="destructive-ghost"
+                    size="sm"
                 >
                     <Trash2 aria-hidden className="size-4" />
                     Quitar
-                </button>
+                </Button>
             </div>
-        </Card>
+        </TaskCard>
     )
 }
 
@@ -277,7 +271,7 @@ export function SumCard({
           ? 'Falta el total del ticket'
           : `La suma no cuadra: ${missing > 0 ? 'faltan' : 'sobran'} ${money(Math.abs(missing))}`
     return (
-        <Card
+        <TaskCard
             id="p-sum"
             label={title}
             title={title}
@@ -332,38 +326,27 @@ export function SumCard({
                 onChange={onTotal}
             />
             {!matches && suspect && (
-                <button
-                    type="button"
-                    className={secondary}
+                <Button
                     onClick={(event) => act(event, () => onFix(suspect.item, suspect.apply))}
+                    variant="outline"
                 >
                     Poner {amountOf(suspect.apply.total)} en «{suspect.item.name}»
-                </button>
+                </Button>
             )}
             {!matches && missing > 0 && (
-                <button
-                    type="button"
-                    className={secondary}
-                    onClick={(event) => act(event, () => onAdd(missing))}
-                >
+                <Button onClick={(event) => act(event, () => onAdd(missing))} variant="outline">
                     Agregar el producto que falta ({money(missing)})
-                </button>
+                </Button>
             )}
             {!matches && missing < 0 && extra && (
-                <button
-                    type="button"
-                    className={secondary}
-                    onClick={(event) => act(event, () => onRemove(extra))}
-                >
+                <Button onClick={(event) => act(event, () => onRemove(extra))} variant="outline">
                     Quitar «{extra.name}» ({amountOf(extra.total)})
-                </button>
+                </Button>
             )}
             {matches ? (
-                <button type="button" className={primary} onClick={(e) => act(e, onDone)}>
-                    Continuar
-                </button>
+                <Button onClick={(e) => act(e, onDone)}>Continuar</Button>
             ) : (
-                <button type="button" className={primary} onClick={onShowList}>
+                <Button onClick={onShowList}>
                     {listed
                         ? 'Comparar todos los productos'
                         : doubtful === 0
@@ -371,9 +354,9 @@ export function SumCard({
                           : doubtful === 1
                             ? 'Ver el producto con dudas'
                             : 'Ver el primer producto con dudas'}
-                </button>
+                </Button>
             )}
-        </Card>
+        </TaskCard>
     )
 }
 
@@ -396,7 +379,7 @@ export function DateCard({
 }) {
     const title = valid ? 'Fecha corregida' : 'La fecha no es válida'
     return (
-        <Card
+        <TaskCard
             id="p-date"
             label={title}
             title={title}
@@ -406,12 +389,8 @@ export function DateCard({
             onOpen={onOpen}
         >
             <Field id="date" label="Fecha" type="date" value={value} onChange={onChange} />
-            {valid && (
-                <button type="button" className={primary} onClick={(e) => act(e, onDone)}>
-                    Continuar
-                </button>
-            )}
-        </Card>
+            {valid && <Button onClick={(e) => act(e, onDone)}>Continuar</Button>}
+        </TaskCard>
     )
 }
 
@@ -425,7 +404,7 @@ export function EmptyCard({
     correcting?: boolean
 }) {
     return (
-        <Card
+        <TaskCard
             id="p-empty"
             label="No hay productos"
             title="No hay productos"
@@ -437,7 +416,7 @@ export function EmptyCard({
                 Agrega al menos un producto con el botón de abajo
                 {correcting ? '.' : ', o escanea otra foto.'}
             </p>
-        </Card>
+        </TaskCard>
     )
 }
 
@@ -493,7 +472,7 @@ export function GroupCard({
               ? 'El papel se ve corrido: confirma que cada precio es de su producto.'
               : 'La suma no cuadraba al leer el ticket. Compara estos productos con tu ticket.'
     return (
-        <Card
+        <TaskCard
             id={`p-${kind}`}
             label={title}
             title={title}
@@ -523,14 +502,14 @@ export function GroupCard({
                                 </span>
                             )}
                         </span>
-                        <button
-                            type="button"
-                            className={`${button} min-w-11 px-2 text-primary-deep underline`}
+                        <Button
                             aria-label={`Corregir ${item.name}`}
                             onClick={() => onEdit(item)}
+                            variant="link"
+                            size="text"
                         >
                             Corregir
-                        </button>
+                        </Button>
                         {active && (
                             <Suggestions
                                 names={suggest(item.name)}
@@ -540,10 +519,10 @@ export function GroupCard({
                     </li>
                 ))}
             </ul>
-            <button type="button" className={primary} onClick={(e) => act(e, onConfirm)}>
+            <Button onClick={(e) => act(e, onConfirm)}>
                 <Check aria-hidden className="size-5" />
                 {items.length === 1 ? 'Está correcto' : `Los ${items.length} están correctos`}
-            </button>
-        </Card>
+            </Button>
+        </TaskCard>
     )
 }

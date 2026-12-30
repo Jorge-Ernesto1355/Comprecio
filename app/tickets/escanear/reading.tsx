@@ -2,13 +2,15 @@
 
 import { Check } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import type { Progress } from '@/src/lib/tickets/ocr.worker'
+import type { Progress as Step } from '@/src/lib/tickets/ocr.worker'
 import { ActionBar } from '../../_home/ui'
-import { secondary, useObjectUrl, useThumbnail } from './ui'
+import { useObjectUrl, useThumbnail } from './ui'
+import { Button } from '../../_ui/button'
+import { Progress } from '../../_ui/progress'
 
 const MODEL_MB = 31
 const STEPS = ['Abrir la foto', 'Preparar el lector', 'Leer el ticket', 'Comprobar']
-const AT: Record<Progress['stage'], number> = {
+const AT: Record<Step['stage'], number> = {
     open: 0,
     prepare: 1,
     download: 1,
@@ -23,7 +25,7 @@ export function Reading({
     onCancel,
 }: {
     file: File
-    progress: Progress
+    progress: Step
     onCancel: () => void
 }) {
     const small = useThumbnail(file)
@@ -127,12 +129,7 @@ export function Reading({
                             value={megas}
                             aria-label={label}
                         />
-                        <div aria-hidden className="h-2 overflow-hidden rounded-full bg-line">
-                            <div
-                                className="h-full origin-left bg-primary transition-transform duration-300 motion-reduce:transition-none"
-                                style={{ transform: `scaleX(${Math.min(megas / MODEL_MB, 1)})` }}
-                            />
-                        </div>
+                        <Progress value={Math.min(megas / MODEL_MB, 1)} />
                     </>
                 )}
                 {slowFor === clock && (
@@ -144,9 +141,9 @@ export function Reading({
                 )}
             </div>
             <ActionBar>
-                <button type="button" className={secondary} onClick={onCancel}>
+                <Button onClick={onCancel} variant="outline">
                     Cancelar
-                </button>
+                </Button>
             </ActionBar>
         </div>
     )

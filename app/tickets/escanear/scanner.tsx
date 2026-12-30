@@ -21,7 +21,9 @@ import { Reading } from './reading'
 import { SwapNotice } from './swap-notice'
 import { money } from '@/src/lib/tickets/problems'
 import { ActionBar } from '../../_home/ui'
-import { button, primary, secondary } from './ui'
+import { Button } from '../../_ui/button'
+import { Alert } from '../../_ui/alert'
+import { Card } from '../../_ui/card'
 
 /** Un ticket leído, abierto para revisarlo. */
 interface Open {
@@ -48,9 +50,6 @@ type State =
       }
     | { step: 'reading'; file: File; progress: Progress; base?: Open }
     | Open
-
-const picker =
-    'cursor-pointer flex-col gap-0! focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary'
 
 /**
  * Archivos soltados en cualquier parte de la página. Siempre se atrapan: si no, el navegador
@@ -267,17 +266,14 @@ export function Scanner() {
         return (
             <div className="flex flex-1 flex-col gap-3">
                 {state.note && (
-                    <p
-                        role="status"
-                        className="enter rounded-xl border-2 border-success bg-surface p-3 font-semibold"
-                    >
+                    <Alert variant="success" className="enter font-semibold">
                         {state.note}
-                    </p>
+                    </Alert>
                 )}
                 {state.error && (
-                    <p role="alert" className="enter rounded-xl border-2 border-danger p-3">
-                        {state.error} Tu ticket sigue como estaba.
-                    </p>
+                    <Alert variant="error" className="enter">
+                        <p>{state.error} Tu ticket sigue como estaba.</p>
+                    </Alert>
                 )}
                 {swapNotice}
                 <Review
@@ -328,24 +324,20 @@ export function Scanner() {
     const again = state.back || state.saved || state.error
     return (
         <div className={`${again ? 'enter ' : ''}flex flex-1 flex-col gap-4`}>
-            {state.error && (
-                <p role="alert" className="rounded-xl border-2 border-danger p-3">
-                    {state.error}
-                </p>
-            )}
+            {state.error && <Alert variant="error">{state.error}</Alert>}
             {state.retry && (
-                <button
-                    type="button"
-                    className={secondary}
+                <Button
                     onClick={() => void scan(state.retry!.file, undefined, state.retry!.force)}
+                    variant="outline"
                 >
                     {state.retry.label}
-                </button>
+                </Button>
             )}
             {pending && !state.retry && (
-                <section
-                    aria-labelledby="a-medias"
-                    className="enter flex flex-col gap-2 rounded-2xl border-2 border-primary bg-surface p-4"
+                <Card
+                    tone="accent"
+                    className="enter flex flex-col gap-2 p-4"
+                    render={<section aria-labelledby="a-medias" />}
                 >
                     <h2 id="a-medias" className="font-semibold">
                         {pending.review ? 'Tienes un ticket a medias' : 'Tienes una foto sin leer'}
@@ -355,9 +347,9 @@ export function Scanner() {
                             ? `${pending.review.draft.store || 'Tienda sin nombre'}. Tus correcciones siguen ahí.`
                             : 'Quedó guardada en este teléfono.'}
                     </p>
-                    <button type="button" className={primary} onClick={() => resume(pending)}>
+                    <Button onClick={() => resume(pending)}>
                         {pending.review ? 'Continuar' : 'Leerla ahora'}
-                    </button>
+                    </Button>
                     {dropping ? (
                         <div className="enter mt-2 flex flex-col gap-2 border-t border-line pt-3">
                             <p role="alert">
@@ -365,39 +357,27 @@ export function Scanner() {
                                     ? 'Se perderá el ticket con lo que corregiste.'
                                     : 'Se perderá la foto.'}
                             </p>
-                            <button
-                                type="button"
-                                className={`${secondary} text-danger`}
-                                onClick={forget}
-                            >
+                            <Button onClick={forget} variant="destructive-outline">
                                 Sí, descartar
-                            </button>
-                            <button
-                                type="button"
-                                autoFocus
-                                className={secondary}
-                                onClick={() => setDropping(false)}
-                            >
+                            </Button>
+                            <Button autoFocus onClick={() => setDropping(false)} variant="outline">
                                 No
-                            </button>
+                            </Button>
                         </div>
                     ) : (
-                        <button
-                            type="button"
-                            className={secondary}
-                            onClick={() => setDropping(true)}
-                        >
+                        <Button onClick={() => setDropping(true)} variant="outline">
                             Descartarlo
-                        </button>
+                        </Button>
                     )}
-                </section>
+                </Card>
             )}
             {state.saved && (
-                <div
+                <Card
+                    tone="success"
                     ref={(node) => node?.focus()}
                     tabIndex={-1}
                     role="status"
-                    className="flex flex-col items-center gap-2 rounded-2xl border-2 border-success bg-surface p-4 text-center"
+                    className="flex flex-col items-center gap-2 p-4 text-center"
                 >
                     <span className="pop-late flex size-14 items-center justify-center rounded-full bg-success text-white">
                         <Check aria-hidden className="size-8" />
@@ -409,7 +389,7 @@ export function Scanner() {
                         {state.saved.items} {state.saved.items === 1 ? 'producto' : 'productos'}
                         {state.saved.total !== null && ` · ${money(state.saved.total)}`}
                     </p>
-                </div>
+                </Card>
             )}
             {swapNotice}
             {/* Recién guardado, el aviso ocupa su lugar y los botones siguen a la vista. */}
@@ -437,16 +417,17 @@ export function Scanner() {
             {/* Se puede soltar en toda la página; en la barra se ve dónde cae. */}
             <ActionBar>
                 <div className="flex flex-wrap gap-2 *:flex-1 *:basis-48">
-                    <label className={`${primary} ${picker} min-h-14 py-1.5`}>
+                    <Button size="lg" render={<label />}>
                         <span className="flex items-center gap-2 text-lg leading-snug">
                             <Camera aria-hidden className="size-6" />
                             Tomar foto
                         </span>
                         {input('Tomar foto', 'environment')}
-                    </label>
-                    <label
-                        data-dragging={dragging}
-                        className={`${button} ${picker} border-2 border-dashed border-primary bg-surface py-1.5 text-primary-deep transition hover:bg-primary-soft data-[dragging=true]:border-solid data-[dragging=true]:bg-primary-soft data-[dragging=true]:shadow-lg`}
+                    </Button>
+                    <Button
+                        variant="outline"
+                        className="flex-col gap-0.5! border-dashed data-[dragging=true]:border-solid data-[dragging=true]:border-primary data-[dragging=true]:bg-primary-soft"
+                        render={<label data-dragging={dragging} />}
                     >
                         <span className="flex items-center gap-2 leading-snug">
                             <ImageUp
@@ -460,7 +441,7 @@ export function Scanner() {
                             Arrástrala aquí o haz clic para elegirla
                         </span>
                         {input('Subir una foto')}
-                    </label>
+                    </Button>
                 </div>
             </ActionBar>
         </div>

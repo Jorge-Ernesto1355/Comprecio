@@ -6,7 +6,9 @@ import { money } from '@/src/lib/tickets/problems'
 import { loadTickets, replaceTicket, StorageError } from '@/src/lib/tickets/storage'
 import { swapItems, type Swap } from '@/src/lib/tickets/swap'
 import { syncTickets } from '@/src/lib/tickets/sync'
-import { secondary } from './ui'
+import { Button } from '../../_ui/button'
+import { Alert } from '../../_ui/alert'
+import { Card } from '../../_ui/card'
 
 /** Pregunta por los precios que parecen estar en el renglón de al lado. Nada cambia solo. */
 export function SwapNotice({
@@ -39,9 +41,9 @@ export function SwapNotice({
     }
 
     return (
-        <section
-            aria-labelledby="cambiados"
-            className="enter flex flex-col gap-2 rounded-2xl border-2 border-edge bg-surface p-4"
+        <Card
+            className="enter flex flex-col gap-2 p-4"
+            render={<section aria-labelledby="cambiados" />}
         >
             <h2 id="cambiados" className="font-semibold">
                 {done ? 'Listo, los cambiamos' : '¿Estos precios están cambiados de lugar?'}
@@ -65,18 +67,18 @@ export function SwapNotice({
                     </li>
                 ))}
             </ul>
-            {error && <p role="alert">{error}</p>}
-            <button type="button" className={secondary} onClick={change}>
+            {error && <Alert variant="error">{error}</Alert>}
+            <Button onClick={change} variant="outline">
                 {done ? (
                     <Undo2 aria-hidden className="size-5" />
                 ) : (
                     <ArrowUpDown aria-hidden className="size-5" />
                 )}
                 {done ? 'Deshacer' : 'Sí, cambiarlos'}
-            </button>
-            <button type="button" className={secondary} onClick={onClose}>
+            </Button>
+            <Button onClick={onClose} variant="outline">
                 {done ? 'Cerrar' : 'No, están bien'}
-            </button>
-        </section>
+            </Button>
+        </Card>
     )
 }
