@@ -321,8 +321,10 @@ export function Scanner() {
         />
     )
 
+    // Al abrir la página el texto se ve de inmediato; se anima solo al volver a este paso.
+    const again = state.back || state.saved || state.error
     return (
-        <div className="enter flex flex-1 flex-col gap-4">
+        <div className={`${again ? 'enter ' : ''}flex flex-1 flex-col gap-4`}>
             {state.error && (
                 <p role="alert" className="rounded-xl border-2 border-danger p-3">
                     {state.error}
