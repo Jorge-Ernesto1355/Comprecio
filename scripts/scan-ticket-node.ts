@@ -2,7 +2,7 @@ import { PaddleOcrService, V6_SMALL_MODEL } from 'ppu-paddle-ocr'
 import sharp from 'sharp'
 import { fromRgba, workingSize, type Gray } from '../src/lib/tickets/image'
 import { readTicket } from '../src/lib/tickets/read'
-import type { TextBox } from '../src/lib/tickets/parse'
+import type { Reading, TextBox } from '../src/lib/tickets/parse'
 import type { ParsedTicket } from '../src/lib/tickets/types'
 
 let service: Promise<PaddleOcrService> | null = null
@@ -30,7 +30,7 @@ async function recognize({ data, width, height }: Gray): Promise<TextBox[]> {
     return (result as { results: TextBox[] }).results
 }
 
-export async function scanTicketFile(filePath: string): Promise<ParsedTicket> {
+export async function readTicketFile(filePath: string): Promise<Reading> {
     const upright = await sharp(filePath).rotate().toBuffer({ resolveWithObject: true })
     const size = workingSize(upright.info.width, upright.info.height)
     const rgba = await sharp(upright.data)
@@ -38,6 +38,8 @@ export async function scanTicketFile(filePath: string): Promise<ParsedTicket> {
         .ensureAlpha()
         .raw()
         .toBuffer()
-    const reading = await readTicket(fromRgba(rgba, size.width, size.height), recognize)
-    return reading.ticket
+    return readTicket(fromRgba(rgba, size.width, size.height), recognize)
 }
+
+export const scanTicketFile = async (filePath: string): Promise<ParsedTicket> =>
+    (await readTicketFile(filePath)).ticket
