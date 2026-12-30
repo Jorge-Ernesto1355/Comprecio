@@ -7,6 +7,7 @@ import { Scanner } from '@/app/tickets/escanear/scanner'
 import { scanPhoto } from '@/src/lib/tickets/client'
 import { parseBoxes, type Reading } from '@/src/lib/tickets/parse'
 import { loadTickets } from '@/src/lib/tickets/storage'
+import { swapItems, type Swap } from '@/src/lib/tickets/swap'
 import { ticketBoxes, type Line } from './boxes'
 
 vi.mock('@/src/lib/tickets/client', () => ({ scanPhoto: vi.fn(), cancelScan: vi.fn() }))
@@ -31,7 +32,7 @@ const milk = row('LECHE LALA 1L', '40.00')
 const rice = row('ARROZ SOS 900G', '28.00')
 const soap = row('JABON NEUTRO 100G', '18.00')
 
-let swaps: [number, number][] = []
+let swaps: Swap[] = []
 const uploads: string[] = []
 beforeEach(() => {
     localStorage.clear()
@@ -113,7 +114,7 @@ it('un ticket completo no pide otra foto', async () => {
 })
 
 it('pregunta por los precios cambiados, los cambia y se puede deshacer', async () => {
-    swaps = [[0, 1]]
+    swaps = [{ items: [0, 1], whole: false }]
     const user = await start(read(head, milk, rice, foot('68.00')))
     await user.click(save())
     await user.click(await screen.findByRole('button', { name: 'Sí, cambiarlos' }))
@@ -127,6 +128,31 @@ it('pregunta por los precios cambiados, los cambia y se puede deshacer', async (
     expect(items()[0]).toEqual(['LECHE LALA 1L', 40, 40])
     await user.click(screen.getByRole('button', { name: 'No, están bien' }))
     expect(screen.queryByText(/cambiados de lugar/)).not.toBeInTheDocument()
+})
+
+it('cambia el renglón entero con todo y cantidad, o solo el importe', () => {
+    const item = (name: string, quantity: number, unitPrice: number) => ({
+        name,
+        quantity,
+        unitPrice,
+        regularPrice: null,
+        total: quantity * unitPrice,
+        needsReview: false,
+    })
+    const figures = (whole: boolean) =>
+        swapItems([item('A', 2, 20), item('B', 1, 56)], [{ items: [0, 1], whole }]).map((i) => [
+            i.quantity,
+            i.unitPrice,
+            i.total,
+        ])
+    expect(figures(false)).toEqual([
+        [2, 28, 56],
+        [1, 40, 40],
+    ])
+    expect(figures(true)).toEqual([
+        [1, 56, 56],
+        [2, 20, 40],
+    ])
 })
 
 it('no manda nada hasta guardar', async () => {

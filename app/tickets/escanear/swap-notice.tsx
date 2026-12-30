@@ -22,12 +22,14 @@ export function SwapNotice({
     const [done, setDone] = useState(false)
     const [error, setError] = useState('')
     const ticket = loadTickets().find((saved) => saved.id === id)
+    const [before] = useState(ticket?.items ?? [])
     if (!ticket) return null
 
     function change() {
         try {
-            // Dos veces lo mismo lo deja como estaba.
-            setId(replaceTicket(id, { ...ticket!, items: swapItems(ticket!.items, swaps) }).id)
+            // Al deshacer vuelve lo que había, también la oferta que el cambio quitó.
+            const items = done ? before : swapItems(before, swaps)
+            setId(replaceTicket(id, { ...ticket!, items }).id)
             setDone(!done)
             setError('')
             void syncTickets()
@@ -50,9 +52,9 @@ export function SwapNotice({
                 </p>
             )}
             <ul className="divide-y divide-line">
-                {swaps.map((pair) => (
-                    <li key={pair[0]} className="py-2">
-                        {pair.map((i) => (
+                {swaps.map((swap) => (
+                    <li key={swap.items[0]} className="py-2">
+                        {swap.items.map((i) => (
                             <span key={i} className="flex justify-between gap-3">
                                 <span className="min-w-0 break-words">{ticket.items[i].name}</span>
                                 <span className="shrink-0 font-semibold tabular-nums">

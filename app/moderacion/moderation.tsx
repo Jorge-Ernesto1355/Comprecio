@@ -177,7 +177,7 @@ function ReportCard({
         <li className={`${card} flex flex-col gap-2 p-4`}>
             <Link
                 href={`/productos/${encodeURIComponent(report.productId)}`}
-                className="font-semibold text-primary-deep underline underline-offset-4"
+                className="flex min-h-11 items-center font-semibold text-primary-deep underline underline-offset-4"
             >
                 {readable(report.product)}
             </Link>
