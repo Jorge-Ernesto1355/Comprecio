@@ -4,7 +4,11 @@ import { useMutation } from '@tanstack/react-query'
 import { MapPin, Navigation } from 'lucide-react'
 import { directions, loadStores, nearest, readableDistance, whereAmI } from '@/src/lib/stores'
 import { Screen } from '../_home/screen'
-import { card, heading, main, outline, softCard } from '../_home/ui'
+import { heading } from '../_home/ui'
+import { Button } from '../_ui/button'
+import { Card } from '../_ui/card'
+import { Alert } from '../_ui/alert'
+import { Empty } from '../_ui/empty'
 
 const small = 'text-[0.9375rem]'
 
@@ -26,33 +30,32 @@ export function StoresScreen() {
     return (
         <Screen title="Tiendas cerca">
             {!found && (
-                <div className={`${softCard} mt-auto p-4 text-center`}>
-                    <MapPin aria-hidden className="mx-auto size-10 text-success" />
-                    <h2 className={`${heading} mt-2`}>Encuentra el súper más cercano</h2>
-                    <p className="mt-1 text-muted">
+                <Empty
+                    className="mt-auto"
+                    icon={<MapPin />}
+                    title={<h2 className={heading}>Encuentra el súper más cercano</h2>}
+                >
+                    <p className="text-muted">
                         Tu ubicación se usa solo en este teléfono. No la guardamos ni la enviamos.
                     </p>
                     {search.isError && (
-                        <p role="alert" className="mt-3 font-medium text-danger">
+                        <Alert variant="error">
                             {denied(search.error)
                                 ? 'No diste permiso para ver tu ubicación. Actívalo en los ajustes de tu navegador e intenta otra vez.'
                                 : 'No pudimos encontrar tu ubicación o cargar las tiendas. Intenta otra vez.'}
-                        </p>
+                        </Alert>
                     )}
-                    <button
-                        type="button"
-                        className={`${main} mt-4 w-full`}
+                    <Button
                         disabled={search.isPending}
                         onClick={() => search.mutate()}
+                        className="w-full"
                     >
                         {search.isPending ? 'Buscando…' : 'Usar mi ubicación'}
-                    </button>
-                </div>
+                    </Button>
+                </Empty>
             )}
             {found?.length === 0 && (
-                <p role="status" className={`${softCard} p-4 text-center`}>
-                    No conocemos tiendas a menos de 30 km de donde estás.
-                </p>
+                <Alert>No conocemos tiendas a menos de 30 km de donde estás.</Alert>
             )}
             {!!found?.length && (
                 <>
@@ -62,9 +65,10 @@ export function StoresScreen() {
                     </div>
                     <ul className="stagger flex flex-col gap-2">
                         {found.map(({ store, at, km }) => (
-                            <li
+                            <Card
                                 key={store}
-                                className={`${card} flex flex-wrap items-center justify-between gap-3 p-4`}
+                                className="flex flex-wrap items-center justify-between gap-3 p-4"
+                                render={<li />}
                             >
                                 <span className="min-w-0 leading-snug">
                                     <span className="block text-lg font-semibold">{store}</span>{' '}
@@ -72,17 +76,21 @@ export function StoresScreen() {
                                         a {readableDistance(km)}
                                     </span>
                                 </span>
-                                <a
-                                    href={directions(at)}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    aria-label={`Cómo llegar a ${store}`}
-                                    className={outline}
+                                <Button
+                                    variant="outline"
+                                    render={
+                                        <a
+                                            href={directions(at)}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            aria-label={`Cómo llegar a ${store}`}
+                                        />
+                                    }
                                 >
                                     <Navigation aria-hidden className="size-5 shrink-0" />
                                     Cómo llegar
-                                </a>
-                            </li>
+                                </Button>
+                            </Card>
                         ))}
                     </ul>
                 </>
