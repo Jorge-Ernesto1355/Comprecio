@@ -39,6 +39,42 @@ const send = (progress: Progress) =>
 const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)))
 const current = () => screen.getByRole('list').querySelector('[aria-current=step]')!.textContent
 
+describe('arrastrar y soltar', () => {
+    const photo = () => new File(['x'], 't.jpg', { type: 'image/jpeg' })
+    const drag = (type: 'dragOver' | 'drop', files: File[]) =>
+        // `false`: se atrapó y el navegador no abre el archivo.
+        fireEvent[type](document.body, { dataTransfer: { types: ['Files'], files } })
+
+    it('avisa dónde soltar, se apaga al salir y lee la foto soltada', async () => {
+        render(<Scanner />)
+        expect(drag('dragOver', [])).toBe(false)
+        expect(screen.getByText('Suelta la foto aquí')).toBeInTheDocument()
+        await wait(400)
+        expect(screen.queryByText('Suelta la foto aquí')).not.toBeInTheDocument()
+        drag('dragOver', [])
+        expect(drag('drop', [photo()])).toBe(false)
+        expect(screen.getByText('Foto agregada')).toBeInTheDocument()
+        expect(last().postMessage).toHaveBeenCalledOnce()
+    })
+
+    it('explica si sueltan varias fotos o algo que no es una foto', async () => {
+        render(<Scanner />)
+        drag('drop', [photo(), photo()])
+        expect(screen.getByRole('alert')).toHaveTextContent('Suelta una sola foto a la vez.')
+        drag('drop', [new File(['x'], 'lista.pdf', { type: 'application/pdf' })])
+        await wait(0)
+        expect(screen.getByRole('alert')).toHaveTextContent(SCAN_ERRORS.notImage)
+    })
+
+    it('mientras lee, otra foto soltada no interrumpe ni abre el archivo', () => {
+        start()
+        const reading = last()
+        expect(drag('drop', [photo()])).toBe(false)
+        expect(last()).toBe(reading)
+        expect(reading.postMessage).toHaveBeenCalledOnce()
+    })
+})
+
 describe('pantalla de lectura', () => {
     it('muestra la foto y la etapa de verdad, sin porcentaje inventado', () => {
         start()

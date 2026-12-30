@@ -4,8 +4,8 @@ import { useCallback } from 'react'
 import type { Region } from '@/src/lib/tickets/parse'
 
 export const button =
-    'flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold transition-transform motion-reduce:transition-none active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
-export const primary = `${button} bg-primary text-white hover:bg-primary-deep`
+    'press flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+export const primary = `${button} press-solid bg-primary text-white hover:bg-primary-deep`
 export const secondary = `${button} border border-edge bg-surface text-primary-deep hover:bg-primary-soft`
 /** Lo opcional: sigue siendo un botón, pero sin caja que compita. */
 export const tertiary = `${button} px-2 text-primary-deep underline hover:bg-primary-soft`
@@ -63,7 +63,7 @@ export function Suggestions({
 }
 
 /** Imagen local de un archivo; su URL se libera cuando la imagen sale de la pantalla. */
-export function useObjectUrl(file: File | undefined) {
+export function useObjectUrl(file: Blob | undefined) {
     return useCallback(
         (img: HTMLImageElement | null) => {
             if (!img || !file) return
@@ -94,6 +94,8 @@ export function Crop({ file, region, onZoom }: { file: File; region: Region; onZ
             <img
                 ref={show}
                 alt=""
+                // Son muchos recortes de una foto grande: solo opacidad.
+                onLoad={(event) => event.currentTarget.classList.add('fade-in')}
                 className="absolute top-1/2 left-1/2 h-auto max-w-none"
                 style={{
                     width: `${(frameWidth / width) * 100}%`,

@@ -1,0 +1,81 @@
+import type { Product } from '@/src/lib/api'
+
+const currency = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
+const dayMonth = new Intl.DateTimeFormat('es-MX', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+})
+// La misma zona con la que el servidor corta el mes.
+const month = new Intl.DateTimeFormat('es-MX', { month: 'long', timeZone: 'America/Mazatlan' })
+
+export const money = (value: number) => currency.format(value)
+
+/** AAAA-MM-DD en UTC de ida y vuelta, para que el día no se corra. */
+const utc = (day: string) => Date.parse(`${day}T00:00:00Z`)
+
+export const longDate = (day: string) => dayMonth.format(utc(day))
+
+export const monthName = (now = new Date()) => month.format(now)
+
+// Los meses van como AAAA-MM; el día 15 es el mismo mes en cualquier zona.
+const nameOf = (ym: string) => monthName(new Date(`${ym}-15T12:00:00Z`))
+
+export function shiftMonth(ym: string, by: number) {
+    const [year, number] = ym.split('-').map(Number)
+    return new Date(Date.UTC(year, number - 1 + by, 1)).toISOString().slice(0, 7)
+}
+
+/** «octubre», o «octubre de 2025» si no es del año en curso. */
+export const monthLabel = (ym: string, current: string) =>
+    ym.slice(0, 4) === current.slice(0, 4) ? nameOf(ym) : `${nameOf(ym)} de ${ym.slice(0, 4)}`
+
+/** «Octubre 2026». */
+export function monthTitle(ym: string) {
+    const name = nameOf(ym)
+    return `${name[0].toUpperCase()}${name.slice(1)} ${ym.slice(0, 4)}`
+}
+
+/** Días que han pasado desde esa fecha, contados en el calendario del teléfono. */
+export function daysSince(day: string, now = new Date()) {
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+    return Math.round((today - utc(day)) / 86_400_000)
+}
+
+export function daysAgo(day: string, now = new Date()) {
+    const days = daysSince(day, now)
+    if (days <= 0) return 'hoy'
+    return days === 1 ? 'ayer' : longAgo(days)
+}
+
+/** «hace 6 700 días» no se entiende: a partir de cuatro meses se cuenta en meses o años. */
+export function longAgo(days: number) {
+    if (days <= 120) return `hace ${days} días`
+    const months = Math.round(days / 30.44)
+    return months < 24 ? `hace ${months} meses` : `hace ${Math.floor(days / 365.25)} años`
+}
+
+/** «Desde $20.00 en Ley», o null si no hay precio. */
+export const bestPrice = ({ best, unit }: Pick<Product, 'best' | 'unit'>) =>
+    best && `Desde ${money(best.price)}${unit ? ' por kilo' : ''} en ${best.store}`
+
+/** Los nombres del ticket vienen en mayúsculas; solo cambia cómo se ven. */
+export function readable(name: string) {
+    // «1/40gr» no cuenta como escrito en minúsculas.
+    if (/\p{Ll}/u.test(name.replace(/\d ?\p{L}+/gu, ''))) return name
+    return name
+        .toLocaleLowerCase('es-MX')
+        .replace(/(\d ?)l(?!\p{L})/gu, '$1L')
+        .replace(/^\p{Ll}/u, (first) => first.toLocaleUpperCase('es-MX'))
+}
+
+/**
+ * Para listas: sin las claves de empaque del mayoreo («20/25PZ» → «25pz»). «1/2L» se queda:
+ * puede ser medio litro. La página del producto muestra el nombre completo.
+ */
+export const shortName = (name: string) =>
+    readable(
+        name
+            .replace(/(?<![\d/.])\d+\/(?=(?:1|\d{2,}) ?(?:pz|gr?|kg|ml|lt?)\b)/gi, '')
+            .replace(/ EU(?= )/i, ''),
+    )

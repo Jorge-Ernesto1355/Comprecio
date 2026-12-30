@@ -15,7 +15,9 @@ import {
     type Draft,
     type DraftItem,
 } from '@/src/lib/tickets/draft'
+import { findRepeated } from '@/src/lib/tickets/duplicate'
 import { isRealDate } from '@/src/lib/tickets/header'
+import { findOddPrice } from '@/src/lib/tickets/odd-price'
 import type { Region } from '@/src/lib/tickets/parse'
 import {
     findProblems,
@@ -31,10 +33,19 @@ import {
     type ProblemKey,
 } from '@/src/lib/tickets/problems'
 import { storeNames } from '@/src/lib/tickets/learning'
-import { loadLearned, saveTicket, StorageError } from '@/src/lib/tickets/storage'
+import {
+    loadLearned,
+    loadTickets,
+    replaceTicket,
+    saveTicket,
+    StorageError,
+    type SavedTicket,
+} from '@/src/lib/tickets/storage'
 import { suggestNames } from '@/src/lib/tickets/suggest'
 import { cardId, DateCard, EmptyCard, GroupCard, ItemCard, SumCard, type Act } from './cards'
 import { ItemEditor } from './item-editor'
+import { findOddDate } from './odd-date'
+import { longDate } from '../../_home/format'
 import { button, Field, primary, secondary, Suggestions, tertiary, useObjectUrl } from './ui'
 
 /** La foto se muestra desde el teléfono; su URL local se libera al salir de la revisión. */
@@ -76,6 +87,7 @@ function Photo({ file, zoom }: { file: File; zoom: Region | null }) {
                     <img
                         ref={show}
                         alt="Foto de tu ticket"
+                        onLoad={(event) => event.currentTarget.classList.add('blur-up')}
                         className={big ? 'w-[250%] max-w-none' : 'w-full'}
                     />
                 </div>
@@ -109,6 +121,7 @@ export function Review({
     storeKeys,
     onSaved,
     onDiscard,
+    savedId,
 }: {
     initial: Draft
     photo?: File
@@ -116,7 +129,11 @@ export function Review({
     storeKeys: string[]
     onSaved: (saved: { items: number; total: number | null }) => void
     onDiscard: () => void
+    /** Presente al corregir un ticket ya guardado. */
+    savedId?: string
 }) {
+    const correcting = savedId !== undefined
+    const [repeated, setRepeated] = useState<SavedTicket | null>(null)
     const [draft, setDraft] = useState(initial)
     const [error, setError] = useState('')
     const [confirmed, setConfirmed] = useState(false)
@@ -188,6 +205,7 @@ export function Review({
         setDraft((value) => ({ ...value, ...next }))
         setError('')
         setConfirmed(false)
+        setRepeated(null)
     }
     const patch = (id: number, next: Partial<DraftItem>) =>
         draft.items.map((i) => (i.id === id ? { ...i, ...next } : i))
@@ -402,35 +420,59 @@ export function Review({
     }
 
     function save() {
+        // Sin cambios no hay nada que reemplazar.
+        if (correcting && draft === initial) return onDiscard()
         const problem = findProblem(draft)
         if (problem) {
             setError(problem.message)
             reveal(problem.field)
             return
         }
-        if (doubts && !confirmed) {
-            setConfirmed(true)
-            const shifted = draft.shifted && draft.items.some((i) => i.needsReview)
-            setError(
-                `${shifted ? `${SHIFTED} ` : ''}Todavía hay datos por revisar o cuentas que no cuadran. Si así está bien, toca "Guardar de todos modos".`,
-            )
+        // El aviso de repetido ya dice lo dudoso: su «Guardar de todos modos» basta.
+        const same = findRepeated(toResult(draft), loadTickets(), savedId)
+        if (same) {
+            setError('')
+            setRepeated(same)
             return
         }
+        const odd = findOddPrice(toResult(draft).items, loadTickets(), savedId)
+        // Al corregir otra cosa no se vuelve a preguntar por la misma fecha.
+        const oddDate = correcting && draft.date === initial.date ? null : findOddDate(draft.date)
+        if ((doubts || odd || oddDate) && !confirmed) {
+            setConfirmed(true)
+            const shifted = draft.shifted && draft.items.some((i) => i.needsReview)
+            const reasons = [
+                shifted && SHIFTED,
+                oddDate,
+                odd,
+                doubts && 'Todavía hay datos por revisar o cuentas que no cuadran.',
+                'Si así está bien, toca "Guardar de todos modos".',
+            ]
+            setError(reasons.filter(Boolean).join(' '))
+            return
+        }
+        commit()
+    }
+
+    function commit() {
         try {
             const result = toResult(draft)
-            saveTicket(result, {
-                keys: storeKeys,
-                readStore,
-                store: result.store,
-                // Un nombre sin confirmar ni corregir no se aprende.
-                names: draft.items.flatMap((i) =>
-                    i.readName === null || (i.needsReview && i.name === i.shownName)
-                        ? []
-                        : [{ read: i.readName, final: i.name }],
-                ),
-            })
+            if (correcting) replaceTicket(savedId, result)
+            else
+                saveTicket(result, {
+                    keys: storeKeys,
+                    readStore,
+                    store: result.store,
+                    // Un nombre sin confirmar ni corregir no se aprende.
+                    names: draft.items.flatMap((i) =>
+                        i.readName === null || (i.needsReview && i.name === i.shownName)
+                            ? []
+                            : [{ read: i.readName, final: i.name }],
+                    ),
+                })
             onSaved({ items: result.items.length, total: result.total })
         } catch (cause) {
+            setRepeated(null)
             console.error(cause)
             setError(
                 cause instanceof StorageError
@@ -451,7 +493,8 @@ export function Review({
         const shown = key === current
         const onOpen = () => open(key)
         const done = () => resolve(key, draft.items, 'Listo')
-        if (key === 'empty') return <EmptyCard key={key} active={shown} onOpen={onOpen} />
+        if (key === 'empty')
+            return <EmptyCard key={key} active={shown} onOpen={onOpen} correcting={correcting} />
         if (key === 'sum')
             return (
                 <SumCard
@@ -618,7 +661,7 @@ export function Review({
             className="stagger flex flex-col gap-3"
         >
             <h2 ref={heading} tabIndex={-1} className="sr-only">
-                Revisa tu ticket
+                {correcting ? 'Corrige tu ticket' : 'Revisa tu ticket'}
             </h2>
             <p aria-live="polite" className="sr-only">
                 {announce}
@@ -628,18 +671,20 @@ export function Review({
                 aria-label="Resumen"
                 className="flex flex-col gap-2 rounded-2xl border border-line bg-surface px-4 pt-3 pb-1"
             >
-                <div className="flex items-end justify-between gap-3">
-                    <p className="min-w-0 break-words">
+                <div className="flex flex-wrap items-end justify-between gap-x-3">
+                    <p className="min-w-0 flex-1 basis-24 break-words">
                         <span className="block font-semibold">
                             {draft.store.trim() || 'Tienda sin nombre'}
                         </span>
                         <span className="text-sm text-muted">
                             {draft.date
                                 ? draft.date.split('-').reverse().join('/')
-                                : 'Sin fecha en la foto'}
+                                : correcting
+                                  ? 'Sin fecha'
+                                  : 'Sin fecha en la foto'}
                         </span>
                     </p>
-                    <p className="shrink-0 font-display text-3xl font-bold tabular-nums">
+                    <p className="ml-auto shrink-0 font-display text-[min(1.875rem,13vw)] leading-tight font-bold tabular-nums">
                         <span className="sr-only">Total </span>
                         {total === null ? '$ ?' : money(total)}
                     </p>
@@ -657,7 +702,7 @@ export function Review({
                         />
                     </div>
                 </div>
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                     <p key={String(matches)} className="pop text-sm text-muted">
                         {matches
                             ? 'La suma cuadra con el total.'
@@ -679,7 +724,7 @@ export function Review({
                             id="store"
                             label="Tienda"
                             value={draft.store}
-                            placeholder="No se ve en la foto"
+                            placeholder={correcting ? 'Sin nombre' : 'No se ve en la foto'}
                             maxLength={120}
                             onChange={(store) => change({ store })}
                         />
@@ -722,19 +767,51 @@ export function Review({
                     {error}
                 </p>
             )}
-            <button
-                id="save"
-                type="submit"
-                // La única acción principal; con tarjetas pendientes o al descartar, no es esta.
-                className={
-                    cards.length || pending || discarding
-                        ? secondary
-                        : `${primary} min-h-14 text-lg`
-                }
-                onClick={(event) => act(event, () => {})}
-            >
-                {confirmed ? 'Guardar de todos modos' : 'Guardar ticket'}
-            </button>
+            {repeated ? (
+                <div className="enter flex flex-col gap-2 rounded-xl border-2 border-danger p-3">
+                    <div role="alert">
+                        <p className="font-semibold">Parece que ya guardaste este ticket</p>
+                        <p>
+                            {repeated.store || 'Tienda sin nombre'} ·{' '}
+                            {repeated.date && isRealDate(repeated.date)
+                                ? longDate(repeated.date)
+                                : 'sin fecha'}
+                        </p>
+                        {doubts && <p>Además, todavía hay datos por revisar.</p>}
+                    </div>
+                    <button
+                        type="button"
+                        autoFocus
+                        className={`${primary} min-h-12 py-2`}
+                        onClick={(event) => act(event, onDiscard)}
+                    >
+                        No guardarlo otra vez
+                    </button>
+                    <button
+                        type="button"
+                        data-sound
+                        className={`${secondary} min-h-12 py-2`}
+                        onClick={(event) => act(event, commit)}
+                    >
+                        Guardar de todos modos
+                    </button>
+                </div>
+            ) : (
+                <button
+                    id="save"
+                    type="submit"
+                    data-sound
+                    // La única acción principal; con tarjetas pendientes o al descartar, no es esta.
+                    className={
+                        cards.length || pending || discarding
+                            ? secondary
+                            : `${primary} min-h-14 text-lg`
+                    }
+                    onClick={(event) => act(event, () => {})}
+                >
+                    {confirmed ? 'Guardar de todos modos' : 'Guardar ticket'}
+                </button>
+            )}
 
             {/* Para consultar: juntos y más quietos que lo que resuelve o guarda. */}
             {(photo || listed.length > 0) && (
@@ -911,13 +988,13 @@ export function Review({
                 className={`${button} mt-4 rounded-none! border-t border-line px-2 text-sm font-normal text-muted underline`}
                 onClick={() => (draft === initial ? onDiscard() : setDiscarding(true))}
             >
-                Descartar y escanear otro
+                {correcting ? 'Salir sin cambios' : 'Descartar y escanear otro'}
             </button>
             {discarding && (
                 <div className="enter flex flex-col gap-2 rounded-xl border-2 border-danger p-3">
                     <p role="alert">Se perderán los cambios que hiciste.</p>
                     <button type="button" className={secondary} onClick={onDiscard}>
-                        Sí, descartar
+                        {correcting ? 'Sí, salir sin cambios' : 'Sí, descartar'}
                     </button>
                     <button
                         type="button"
@@ -928,7 +1005,7 @@ export function Review({
                             setDiscarding(false)
                         }}
                     >
-                        Seguir revisando
+                        {correcting ? 'Seguir corrigiendo' : 'Seguir revisando'}
                     </button>
                 </div>
             )}

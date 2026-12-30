@@ -399,7 +399,15 @@ export function DateCard({
     )
 }
 
-export function EmptyCard({ active, onOpen }: { active: boolean; onOpen: () => void }) {
+export function EmptyCard({
+    active,
+    onOpen,
+    correcting,
+}: {
+    active: boolean
+    onOpen: () => void
+    correcting?: boolean
+}) {
     return (
         <Card
             id="p-empty"
@@ -409,7 +417,10 @@ export function EmptyCard({ active, onOpen }: { active: boolean; onOpen: () => v
             active={active}
             onOpen={onOpen}
         >
-            <p>Agrega al menos un producto con el botón de abajo, o escanea otra foto.</p>
+            <p>
+                Agrega al menos un producto con el botón de abajo
+                {correcting ? '.' : ', o escanea otra foto.'}
+            </p>
         </Card>
     )
 }

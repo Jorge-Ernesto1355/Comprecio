@@ -228,6 +228,32 @@ function describe(reason: Reason, item: DraftItem): Omit<Cause, 'reason'> {
     }
 }
 
+/** 2x1, 3x2 y 4x3: se pagan menos piezas de las que se llevan. */
+function findPromo(item: DraftItem): Cause | null {
+    const [taken, price, total] = [item.quantity, item.unitPrice, item.total].map(
+        (text) => parseAmount(text) ?? 0,
+    )
+    const group = [2, 3, 4].find(
+        (size) =>
+            taken > 0 &&
+            taken % size === 0 &&
+            cents(total) === cents((taken / size) * (size - 1) * price),
+    )
+    if (!group || total <= 0) return null
+    const each = total / taken
+    return {
+        short: `¿Era ${group}x${group - 1}?`,
+        // Si la lectura ya dudaba de la cuenta, esto lo explica.
+        reason: item.reasons.find((reason) => reason.kind === 'times'),
+        message: `Llevaste ${taken} y pagaste ${(taken / group) * (group - 1)}.`,
+        fields: ['unitPrice', 'regularPrice'],
+        fix: {
+            label: `Sí, era ${group}x${group - 1}: ${money(each)} cada uno`,
+            apply: { unitPrice: toMoney(each), regularPrice: toMoney(price) },
+        },
+    }
+}
+
 /** Todos los motivos de un producto: los de la lectura y los de lo que hay escrito ahora. */
 export function itemCauses(item: DraftItem): Cause[] {
     const causes: Cause[] = item.needsReview
@@ -242,6 +268,8 @@ export function itemCauses(item: DraftItem): Cause[] {
     if (arithmeticWarns(item)) {
         const [q, u] = [item.quantity, item.unitPrice].map((v) => parseAmount(v)!)
         const result = Math.round(q * u * 100) / 100
+        const promo = findPromo(item)
+        if (promo) causes.push(promo)
         causes.push({
             short: 'La cuenta no da',
             message: 'Cantidad por precio no da el importe.',

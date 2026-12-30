@@ -1,17 +1,19 @@
 'use client'
 
-import { Camera, Check, ImageUp } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Camera, Check, ImageUp, Lock } from 'lucide-react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { cancelScan, scanPhoto } from '@/src/lib/tickets/client'
 import { toDraft, type Draft } from '@/src/lib/tickets/draft'
 import { applyLearning } from '@/src/lib/tickets/learning'
 import type { Progress } from '@/src/lib/tickets/ocr.worker'
 import type { Reason } from '@/src/lib/tickets/parse'
 import { loadLearned } from '@/src/lib/tickets/storage'
+import { syncTickets } from '@/src/lib/tickets/sync'
+import { PhotoGuide } from './guide'
 import { Reading } from './reading'
 import { Review } from './review'
 import { money } from '@/src/lib/tickets/problems'
-import { primary, secondary } from './ui'
+import { button, primary } from './ui'
 
 type State =
     | {
@@ -29,6 +31,46 @@ type State =
           readStore: string | null
           storeKeys: string[]
       }
+
+const picker =
+    'cursor-pointer flex-col gap-0! focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary'
+
+/**
+ * Archivos soltados en cualquier parte de la página. Siempre se atrapan: si no, el navegador
+ * abre la foto y se pierde lo que se estaba revisando.
+ */
+function useFileDrop(active: boolean, onDrop: (files: FileList) => void) {
+    const [dragging, setDragging] = useState(false)
+    const over = useEffectEvent((data: DataTransfer) => {
+        data.dropEffect = active ? 'copy' : 'none'
+        setDragging(active)
+    })
+    const drop = useEffectEvent((files: FileList) => {
+        setDragging(false)
+        if (active && files.length) onDrop(files)
+    })
+    useEffect(() => {
+        let timer: ReturnType<typeof setTimeout>
+        const handle = (event: DragEvent) => {
+            const data = event.dataTransfer
+            if (!data?.types.includes('Files')) return
+            event.preventDefault()
+            clearTimeout(timer)
+            if (event.type === 'drop') return drop(data.files)
+            over(data)
+            // `dragover` se repite mientras haya algo encima; al salir solo deja de llegar.
+            timer = setTimeout(() => setDragging(false), 400)
+        }
+        window.addEventListener('dragover', handle)
+        window.addEventListener('drop', handle)
+        return () => {
+            clearTimeout(timer)
+            window.removeEventListener('dragover', handle)
+            window.removeEventListener('drop', handle)
+        }
+    }, [])
+    return dragging
+}
 
 export function Scanner() {
     const [state, setState] = useState<State>({ step: 'start' })
@@ -70,6 +112,12 @@ export function Scanner() {
         setState({ step: 'start', back: true })
     }
 
+    const dragging = useFileDrop(state.step === 'start', (files) => {
+        if (files.length > 1)
+            setState({ step: 'start', error: 'Suelta una sola foto a la vez.', back: true })
+        else scan(files[0])
+    })
+
     if (state.step === 'review')
         return (
             <div>
@@ -81,6 +129,8 @@ export function Scanner() {
                     onSaved={(saved) => {
                         window.scrollTo?.(0, 0)
                         setState({ step: 'start', saved })
+                        // En segundo plano: el ticket ya quedó guardado en el teléfono.
+                        void syncTickets()
                     }}
                     onDiscard={() => setState({ step: 'start', back: true })}
                 />
@@ -94,29 +144,26 @@ export function Scanner() {
             </div>
         )
 
-    const pick = (label: string, Icon: typeof Camera, style: string, capture?: 'environment') => (
-        <label
-            className={`${style} cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary`}
-        >
-            <Icon aria-hidden className="size-5" />
-            {label}
-            <input
-                ref={state.back && capture ? (node) => node?.focus() : undefined}
-                type="file"
-                accept="image/*"
-                capture={capture}
-                className="sr-only"
-                onChange={(event) => {
-                    scan(event.target.files?.[0])
-                    // Permite volver a elegir la misma foto después de un error.
-                    event.target.value = ''
-                }}
-            />
-        </label>
+    const input = (label: string, capture?: 'environment') => (
+        <input
+            aria-label={label}
+            // En el campo y no en la etiqueta: así suena una vez, con dedo o teclado.
+            data-sound={capture ? true : undefined}
+            ref={state.back && capture ? (node) => node?.focus() : undefined}
+            type="file"
+            accept="image/*"
+            capture={capture}
+            className="sr-only"
+            onChange={(event) => {
+                scan(event.target.files?.[0])
+                // Permite volver a elegir la misma foto después de un error.
+                event.target.value = ''
+            }}
+        />
     )
 
     return (
-        <div className="enter flex flex-col gap-4">
+        <div className="enter flex flex-1 flex-col gap-4">
             {state.error && (
                 <p role="alert" className="rounded-xl border-2 border-danger p-3">
                     {state.error}
@@ -141,12 +188,60 @@ export function Scanner() {
                     </p>
                 </div>
             )}
-            <p className="text-muted">
-                Toma la foto de frente, con buena luz y con todo el ticket dentro. La foto se lee en
-                tu teléfono: no se envía a ningún lado.
+            {/* Recién guardado, el aviso ocupa su lugar y los botones siguen a la vista. */}
+            {!state.saved && <PhotoGuide />}
+            <div className="flex flex-col gap-1.5 text-center text-balance">
+                <p className="text-[1.0625rem] leading-snug font-semibold">
+                    Toma la foto de frente, con buena luz y con todo el ticket dentro.
+                </p>
+                <p className="leading-snug text-muted">
+                    La foto se procesa en tu teléfono: no se envía a ningún lado.
+                </p>
+                <p className="mt-1 text-sm text-muted">
+                    <Lock aria-hidden className="mr-1.5 inline size-4 align-text-bottom" />
+                    Procesamiento 100% privado en tu dispositivo
+                </p>
+            </div>
+            <div className="flex flex-col gap-3">
+                <label className={`${primary} ${picker} py-2.5`}>
+                    <span className="flex items-center gap-2 text-lg leading-snug">
+                        <Camera aria-hidden className="size-6" />
+                        Tomar foto
+                    </span>
+                    <span className="text-[0.9375rem] leading-snug font-normal">Usar cámara</span>
+                    {input('Tomar foto', 'environment')}
+                </label>
+                {/* Se puede soltar en toda la página; aquí se ve dónde cae. */}
+                <label
+                    data-dragging={dragging}
+                    className={`${button} ${picker} group border-2 border-dashed border-primary bg-surface py-4 text-primary-deep transition hover:bg-primary-soft data-[dragging=true]:scale-[1.03] data-[dragging=true]:border-solid data-[dragging=true]:bg-primary-soft data-[dragging=true]:shadow-lg`}
+                >
+                    <span
+                        aria-hidden
+                        className={`mb-1.5 flex size-12 items-center justify-center rounded-full transition motion-reduce:transition-none ${dragging ? 'hover-bob bg-primary text-white' : 'bg-primary-soft group-hover:-translate-y-0.5'}`}
+                    >
+                        <ImageUp className="size-6" />
+                    </span>
+                    <span className="text-lg leading-snug">
+                        {dragging ? 'Suelta la foto aquí' : 'Subir una foto'}
+                    </span>
+                    <span className="text-center text-[0.9375rem] leading-snug font-normal text-muted group-data-[dragging=true]:invisible">
+                        {/* Con el dedo no se arrastra: ahí se dice otra cosa. */}
+                        <span className="hidden pointer-fine:inline">
+                            Arrástrala aquí o haz clic para elegirla
+                        </span>
+                        <span className="pointer-fine:hidden">
+                            Toca para elegirla de tu galería
+                        </span>
+                    </span>
+                    {input('Subir una foto')}
+                </label>
+            </div>
+            <p className="-mx-5 mt-auto flex items-center justify-center gap-2 border-t border-line px-5 pt-3 text-sm leading-snug text-muted">
+                <Lock aria-hidden className="size-4 shrink-0" />
+                Al guardar solo compartimos la tienda, la fecha, los productos y sus precios, sin tu
+                nombre.
             </p>
-            {pick('Tomar foto', Camera, primary, 'environment')}
-            {pick('Subir una foto', ImageUp, secondary)}
         </div>
     )
 }

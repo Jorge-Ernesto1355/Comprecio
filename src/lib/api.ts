@@ -1,0 +1,160 @@
+/** Cliente del backend. El teléfono se identifica con un token aleatorio, sin cuenta. */
+import { z } from 'zod'
+
+const BASE = `${process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000'}/api/v1`
+export const TOKEN_KEY = 'comprecio:token:v1'
+export const TOKEN = /^[A-Za-z0-9_-]{43}$/
+const TIMEOUT = 15_000
+
+let memoryToken: string | undefined
+
+export function deviceToken() {
+    try {
+        const saved = localStorage.getItem(TOKEN_KEY)
+        if (saved && TOKEN.test(saved)) return saved
+    } catch {
+        // Almacenamiento bloqueado: vale el de memoria mientras la página siga abierta.
+    }
+    memoryToken ??= btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '')
+    try {
+        localStorage.setItem(TOKEN_KEY, memoryToken)
+    } catch {
+        // Sin guardar.
+    }
+    return memoryToken
+}
+
+/** Pasa a ser el teléfono de ese token. Si no se puede guardar, falla sin cambiar nada. */
+export function adoptToken(token: string) {
+    localStorage.setItem(TOKEN_KEY, token)
+    memoryToken = token
+}
+
+export class ApiError extends Error {
+    constructor(public readonly status: number) {
+        super(`El servidor respondió ${status}`)
+    }
+}
+
+export async function request(path: string, init: RequestInit = {}): Promise<unknown> {
+    const controller = new AbortController()
+    const abort = () => controller.abort()
+    init.signal?.addEventListener('abort', abort)
+    if (init.signal?.aborted) abort()
+    const timer = setTimeout(abort, TIMEOUT)
+    try {
+        const response = await fetch(`${BASE}${path}`, { ...init, signal: controller.signal })
+        if (!response.ok) throw new ApiError(response.status)
+        return await response.json()
+    } finally {
+        clearTimeout(timer)
+        init.signal?.removeEventListener('abort', abort)
+    }
+}
+
+const price = z.object({ store: z.string(), price: z.number(), date: z.string() })
+
+const category = z.object({ slug: z.string(), label: z.string() })
+
+const product = z.object({
+    id: z.string(),
+    name: z.string(),
+    best: price.nullable(),
+    /** El precio es por kilo aunque el nombre no lo diga. */
+    unit: z.literal('kilo').optional(),
+})
+const products = z.object({ data: z.array(product) })
+export type Product = z.infer<typeof product>
+
+const history = z.object({
+    store: z.string(),
+    points: z.array(z.object({ date: z.string(), price: z.number() })),
+})
+export type StoreHistory = z.infer<typeof history>
+
+const productPrices = z.object({
+    data: z.object({
+        id: z.string(),
+        name: z.string(),
+        // Opcionales: la app puede actualizarse antes que el servidor.
+        unit: z.enum(['kilo', 'pieza']).nullish(),
+        category: category.optional(),
+        prices: z.array(price.extend({ offer: z.boolean().optional() })),
+        history: z.array(history).default(() => []),
+        /** Otros productos que podrían ser este mismo. */
+        similar: z.array(price.extend({ id: z.string(), name: z.string() })),
+    }),
+})
+
+const monthSummary = z.object({
+    /** Primer día del mes resumido. */
+    start: z.string(),
+    spent: z.number(),
+    tickets: z.number(),
+    saved: z.number().nullable(),
+    comparedItems: z.number(),
+})
+export type MonthSummary = z.infer<typeof monthSummary>
+
+const home = z.object({
+    data: z.object({
+        /** Siempre el mes actual. */
+        month: monthSummary,
+        /** Mes del ticket más viejo, y del más reciente antes del actual. */
+        firstMonth: z.string().nullable(),
+        lastMonth: z.string().nullable(),
+        mostBought: z.array(
+            z.object({
+                productId: z.string(),
+                name: z.string(),
+                price: z.number(),
+                store: z.string().nullable(),
+                date: z.string(),
+                change: z
+                    .object({ direction: z.enum(['up', 'down']), amount: z.number() })
+                    .nullable(),
+            }),
+        ),
+        cheapestIn: z.array(
+            price.extend({
+                productId: z.string(),
+                name: z.string(),
+                next: z.object({ store: z.string(), price: z.number() }),
+                difference: z.number(),
+            }),
+        ),
+    }),
+})
+export type Home = z.infer<typeof home>['data']
+
+export const getPopular = async (signal: AbortSignal) =>
+    products.parse(await request('/products/popular', { signal })).data
+
+export const getCategories = async (signal: AbortSignal) =>
+    z
+        .object({ data: z.array(category.extend({ products: z.number() })) })
+        .parse(await request('/products/categories', { signal })).data
+
+export const getCategory = async (slug: string, signal: AbortSignal) =>
+    z
+        .object({ data: category.extend({ products: z.array(product) }) })
+        .parse(await request(`/products/categories/${encodeURIComponent(slug)}`, { signal })).data
+
+export const searchProducts = async (q: string, signal: AbortSignal) =>
+    products.parse(await request(`/products/search?q=${encodeURIComponent(q)}`, { signal })).data
+
+export const getPrices = async (id: string, signal: AbortSignal) =>
+    productPrices.parse(await request(`/products/${encodeURIComponent(id)}/prices`, { signal }))
+        .data
+
+const mine = async (path: string, signal: AbortSignal) =>
+    request(path, { signal, headers: { 'x-device-token': deviceToken() } })
+
+export const getHome = async (signal: AbortSignal) => home.parse(await mine('/home', signal)).data
+
+/** El resumen de un mes pasado (`AAAA-MM`). */
+export const getMonth = async (month: string, signal: AbortSignal) =>
+    z.object({ data: monthSummary }).parse(await mine(`/home/month?month=${month}`, signal)).data

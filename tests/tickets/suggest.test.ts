@@ -75,6 +75,13 @@ describe('sugerencias de nombre', () => {
         expect(suggestNames(read)[0]).toBe(wanted)
     })
 
+    it('«FOC» junto a detergente es Foca, y repara lo que la cámara cambia por números', () => {
+        expect(suggestNames('DETERGENTE FOC')).toContain('DETERGENTE FOCA')
+        expect(suggestNames('LECHE LA1A 1L')).toEqual(['LECHE LALA 1L'])
+        expect(suggestNames('C0CA COLA 600ML')).toEqual(['COCA COLA 600ML'])
+        expect(suggestNames('ACElTE NUTRI0LI 850ML')).toEqual(['ACEITE NUTRIOLI 850ML'])
+    })
+
     it('no toca lo que está bien ni inventa', () => {
         expect(untouched.filter((name) => suggestNames(name).length)).toEqual([])
     })

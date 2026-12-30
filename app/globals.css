@@ -1,26 +1,144 @@
 @import 'tailwindcss';
 
 @theme inline {
-    --color-background: #f8fafe;
-    --color-foreground: #12234a;
+    --color-background: #ffffff;
+    --color-foreground: #0f172a;
     --color-surface: #ffffff;
-    --color-primary: #2451c5;
-    --color-primary-deep: #1e40af;
-    --color-primary-soft: #eaf0ff;
-    --color-muted: #65738a;
-    --color-line: #dce5f3;
-    /* Bordes de campos y botones: 3:1 o más sobre blanco y sobre el fondo. */
-    --color-edge: #6f83b0;
-    --color-success: #23814c;
+    --color-primary: #047857;
+    --color-primary-deep: #065f46;
+    --color-primary-soft: #ebfaf3;
+    --color-muted: #475569;
+    --color-line: #e2e8f0;
+    /* Bordes de campos y botones: 3:1 o más sobre blanco. */
+    --color-edge: #7c889b;
+    --color-success: #0b6b4a;
     --color-danger: #b42318;
-    --font-sans: var(--font-inter-tight);
-    --font-display: var(--font-sora);
+    --color-night: #101729;
+    --font-sans: var(--font-inter, system-ui), system-ui, sans-serif;
+    --font-display: var(--font-inter, system-ui), system-ui, sans-serif;
+    /* Sombras en capas: contacto, cuerpo y ambiente. */
+    --shadow-soft:
+        0 1px 2px rgb(16 23 41 / 0.06), 0 3px 8px -2px rgb(16 23 41 / 0.06),
+        0 10px 22px -10px rgb(16 23 41 / 0.1);
+    --shadow-lift:
+        0 2px 4px rgb(16 23 41 / 0.07), 0 8px 16px -4px rgb(16 23 41 / 0.1),
+        0 20px 36px -12px rgb(16 23 41 / 0.2);
+}
+
+/* Los números no bailan al cambiar. */
+body {
+    font-variant-numeric: tabular-nums;
+}
+
+@layer components {
+    /* Botón que se hunde. */
+    .press:active:not(:disabled, [aria-disabled='true']) {
+        box-shadow: none;
+    }
+    .press-solid {
+        box-shadow:
+            inset 0 -3px 0 rgb(0 0 0 / 0.22),
+            var(--shadow-soft);
+    }
+    .press-solid:active:not(:disabled, [aria-disabled='true']) {
+        box-shadow: inset 0 -1px 0 rgb(0 0 0 / 0.22);
+    }
+    /* Tarjeta que se toca: se eleva con el ratón y baja al presionar. */
+    .lift:hover {
+        box-shadow: var(--shadow-lift);
+    }
+    .lift:active {
+        box-shadow: var(--shadow-soft);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .press,
+    .lift {
+        transition:
+            transform 160ms ease-out,
+            box-shadow 160ms ease-out,
+            background-color 160ms;
+    }
+    .press:active:not(:disabled, [aria-disabled='true']) {
+        transform: translateY(2px) scale(0.98);
+    }
+    @media (hover: hover) {
+        .lift:hover {
+            transform: translateY(-3px);
+        }
+    }
+    .lift:active {
+        transform: translateY(0);
+    }
+    .word {
+        display: inline-block;
+        animation: enter 250ms ease-out backwards;
+    }
+    .blur-up {
+        animation: blur-up 450ms ease-out backwards;
+    }
+    .fade-in {
+        animation: fade-in 450ms ease-out backwards;
+    }
+    /* Íconos que se dibujan, una sola vez. */
+    .draw > * {
+        animation: draw 700ms ease-out backwards;
+    }
+    .roll {
+        animation: roll 600ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+}
+
+@keyframes blur-up {
+    from {
+        filter: blur(8px);
+        opacity: 0.4;
+    }
+}
+@keyframes fade-in {
+    from {
+        opacity: 0;
+    }
+}
+@keyframes draw {
+    from {
+        stroke-dasharray: 100;
+        stroke-dashoffset: 100;
+    }
+    to {
+        stroke-dasharray: 100;
+        stroke-dashoffset: 0;
+    }
+}
+@keyframes roll {
+    from {
+        transform: var(--from);
+    }
 }
 
 /* Solo transform y opacity. Con movimiento reducido no hay animaciones y no se pierde nada. */
 @media (prefers-reduced-motion: no-preference) {
     .enter {
         animation: enter 240ms ease-out backwards;
+    }
+    /* Paneles del encabezado: crecen desde su botón y se van más rápido. */
+    .unfold {
+        animation: unfold 220ms cubic-bezier(0.3, 1.35, 0.5, 1) backwards;
+    }
+    .unfold[data-closing] {
+        animation: fold 140ms ease-in forwards;
+    }
+    .ticket {
+        transition: transform 160ms ease-out;
+    }
+    @media (hover: hover) {
+        .ticket:hover {
+            transform: translateY(-2px);
+        }
+    }
+    .ticket:has(> button:active) {
+        transform: scale(0.98);
     }
     /* Entrada escalonada de la revisión; va antes de .pop para que este gane. */
     .stagger > * {
@@ -38,14 +156,195 @@
     .pop-late {
         animation: pop 350ms 150ms cubic-bezier(0.3, 1.5, 0.6, 1) backwards;
     }
+    /* La foto recién agregada sube desde donde se soltó y se acomoda en su marco. */
+    .land {
+        animation:
+            land 480ms cubic-bezier(0.25, 1.35, 0.5, 1) backwards,
+            blur-up 450ms ease-out backwards;
+    }
+    .hover-bob {
+        animation: bob 500ms ease-in-out infinite alternate;
+    }
     .pulse {
         animation: pulse 900ms ease-in-out infinite alternate;
     }
     .scan-line {
         animation: scan 1.8s ease-in-out infinite alternate;
     }
+    /* Latido del esqueleto: solo opacidad. */
+    .beat {
+        animation: beat 900ms ease-in-out infinite alternate;
+    }
 }
 
+/* Tarjeta con orilla de ticket: la sombra sigue los picos. */
+.ticket {
+    filter: drop-shadow(0 1px 1px rgb(16 23 41 / 0.14)) drop-shadow(0 6px 10px rgb(16 23 41 / 0.08));
+}
+.ticket::after {
+    content: '';
+    display: block;
+    height: 8px;
+    background: conic-gradient(from -45deg at 50% 100%, var(--color-surface) 90deg, #0000 0) 50% 0 /
+        16px 100%;
+}
+
+/* Barra inferior: flota; se esconde al bajar y con el teclado del teléfono abierto. */
+.floating-nav {
+    bottom: max(10px, env(safe-area-inset-bottom));
+}
+.floating-nav[data-hidden],
+.floating-nav[data-keyboard] {
+    /* Los 64 px sacan también el botón redondo que sobresale. */
+    transform: translateY(calc(100% + 64px + env(safe-area-inset-bottom))) scale(0.92);
+}
+
+/* Pantallas de falla (app/_error/scenes.tsx): quietas se ven completas. */
+.se-fb {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+.se-mend,
+.se-crack-spark {
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    /* Regresa con un rebote corto y se va suave. */
+    .floating-nav {
+        transition: transform 420ms cubic-bezier(0.3, 1.5, 0.6, 1);
+    }
+    .floating-nav[data-hidden],
+    .floating-nav[data-keyboard] {
+        transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .se-scene {
+        --se-speed: 1;
+    }
+    .se-scene.se-retrying {
+        --se-speed: 0.55;
+    }
+    .se-blink {
+        animation: seBlink calc(1.4s * var(--se-speed)) ease-in-out infinite;
+    }
+    .se-ticket {
+        animation: seTicket calc(4.4s * var(--se-speed)) cubic-bezier(0.45, 0, 0.2, 1) infinite;
+    }
+    .se-printer {
+        animation: sePrinter calc(4.4s * var(--se-speed)) ease-in-out infinite;
+    }
+    .se-shard {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: seShard calc(4.2s * var(--se-speed)) cubic-bezier(0.45, 0, 0.2, 1) infinite;
+    }
+    .se-crack-spark {
+        animation: seCrackSpark calc(4.2s * var(--se-speed)) ease-out infinite;
+    }
+    .se-mend {
+        animation: seMend calc(4.2s * var(--se-speed)) ease-out infinite;
+    }
+}
+
+@keyframes seBlink {
+    50% {
+        opacity: 0.3;
+    }
+}
+@keyframes seTicket {
+    0%,
+    86%,
+    100% {
+        transform: translateY(58px);
+    }
+    30% {
+        transform: translateY(0);
+    }
+    36%,
+    46% {
+        transform: translateY(5px);
+    }
+    41% {
+        transform: translateY(1px);
+    }
+    60% {
+        transform: translateY(3px);
+    }
+}
+@keyframes sePrinter {
+    0%,
+    34%,
+    48%,
+    100% {
+        transform: translateX(0);
+    }
+    38%,
+    44% {
+        transform: translateX(-2px);
+    }
+    41% {
+        transform: translateX(2px);
+    }
+}
+@keyframes seShard {
+    0%,
+    14%,
+    84%,
+    100% {
+        transform: translate(0, 0) rotate(0);
+    }
+    34%,
+    60% {
+        transform: translate(var(--dx), var(--dy)) rotate(var(--rot));
+    }
+}
+@keyframes seCrackSpark {
+    0%,
+    16%,
+    44%,
+    100% {
+        opacity: 0;
+        transform: scale(0.8);
+    }
+    26% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+@keyframes seMend {
+    0%,
+    84% {
+        opacity: 0;
+        transform: scale(1);
+    }
+    90% {
+        opacity: 0.5;
+    }
+    100% {
+        opacity: 0;
+        transform: scale(1.22);
+    }
+}
+
+@keyframes beat {
+    to {
+        opacity: 0.45;
+    }
+}
+
+@keyframes unfold {
+    from {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+}
+@keyframes fold {
+    to {
+        opacity: 0;
+        transform: scale(0.8);
+    }
+}
 @keyframes enter {
     from {
         opacity: 0;
@@ -56,6 +355,17 @@
     from {
         opacity: 0;
         transform: scale(0.85);
+    }
+}
+@keyframes land {
+    from {
+        opacity: 0;
+        transform: translateY(70%) rotate(-6deg) scale(0.4);
+    }
+}
+@keyframes bob {
+    to {
+        transform: translateY(-5px);
     }
 }
 @keyframes pulse {

@@ -7,6 +7,8 @@ const headers = [
 ]
 
 const config: NextConfig = {
+    // El botón «N» de Next tapaba «Inicio» en la barra de abajo.
+    devIndicators: false,
     async headers() {
         return [
             { source: '/tickets/escanear', headers },

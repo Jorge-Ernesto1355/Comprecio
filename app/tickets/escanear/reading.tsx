@@ -64,8 +64,14 @@ export function Reading({
                         ref={show}
                         alt="La foto que elegiste"
                         onError={() => setBroken(true)}
-                        className="h-full w-full object-contain"
+                        className="land h-full w-full object-contain"
                     />
+                )}
+                {!broken && (
+                    <p className="pop-late absolute right-2 bottom-2 flex items-center gap-1.5 rounded-full bg-success px-3 py-1 text-sm font-semibold text-white shadow-md">
+                        <Check aria-hidden className="size-4" />
+                        Foto agregada
+                    </p>
                 )}
                 <div aria-hidden className="scan-line absolute inset-0 motion-reduce:hidden">
                     <div className="h-1 w-full bg-primary" />

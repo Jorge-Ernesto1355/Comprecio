@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Review } from '@/app/tickets/escanear/review'
 import { Scanner } from '@/app/tickets/escanear/scanner'
 import { parseAmount, toDraft } from '@/src/lib/tickets/draft'
-import { loadTickets } from '@/src/lib/tickets/storage'
+import { loadTickets, saveTicket } from '@/src/lib/tickets/storage'
 import { rotate } from '@/src/lib/tickets/image'
 import { openItem } from './open'
 
@@ -24,6 +24,8 @@ const ticket = {
         },
     ],
 }
+
+const nothingLearned = { keys: [], readStore: null, store: null, names: [] }
 
 beforeEach(() => localStorage.clear())
 afterEach(cleanup)
@@ -53,6 +55,80 @@ describe('revisión', () => {
         await user.click(screen.getByRole('button', { name: 'Guardar de todos modos' }))
         expect(onSaved).toHaveBeenCalled()
         expect(loadTickets()[0].items[0].needsReview).toBe(true)
+    })
+
+    it('un precio muy distinto al que ya pagó pide confirmar', async () => {
+        const known = { ...ticket.items[0], needsReview: false }
+        saveTicket({ ...ticket, total: 20, totalMatches: true, items: [known] }, nothingLearned)
+        const odd = { ...known, unitPrice: 2000, total: 2000 }
+        const { onSaved, user } = setup({
+            ...ticket,
+            total: 2000,
+            totalMatches: true,
+            items: [odd],
+        })
+        await user.click(screen.getByRole('button', { name: 'Guardar ticket' }))
+        expect(onSaved).not.toHaveBeenCalled()
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'PAN: escribiste $2,000.00 y la última vez pagaste $20.00.',
+        )
+        await user.click(screen.getByRole('button', { name: 'Guardar de todos modos' }))
+        expect(onSaved).toHaveBeenCalled()
+    })
+
+    it.each([
+        ['2099-01-05', 'La fecha del ticket (5 de enero de 2099) todavía no llega.'],
+        ['2001-01-01', 'La fecha del ticket (1 de enero de 2001) es de hace más de un año.'],
+    ])('una fecha rara (%s) pide confirmar', async (date, message) => {
+        const items = [{ ...ticket.items[0], needsReview: false }]
+        const { onSaved, user } = setup({
+            ...ticket,
+            date: date as unknown as null,
+            total: 20,
+            totalMatches: true,
+            items,
+        })
+        await user.click(screen.getByRole('button', { name: 'Guardar ticket' }))
+        expect(onSaved).not.toHaveBeenCalled()
+        expect(screen.getByRole('alert')).toHaveTextContent(message)
+        await user.click(screen.getByRole('button', { name: 'Guardar de todos modos' }))
+        expect(onSaved).toHaveBeenCalled()
+    })
+
+    it('un 3x2 se arregla de un toque con el precio que sí se pagó', async () => {
+        const item = {
+            ...ticket.items[0],
+            quantity: 3,
+            unitPrice: 20,
+            total: 40,
+            needsReview: false,
+        }
+        const { onSaved, user } = setup({
+            ...ticket,
+            total: 40,
+            totalMatches: true,
+            items: [item],
+        })
+        expect(screen.getByText('Llevaste 3 y pagaste 2.')).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Sí, era 3x2: $13.33 cada uno' }))
+        await user.click(screen.getByRole('button', { name: 'Guardar ticket' }))
+        expect(onSaved).toHaveBeenCalled()
+        expect(loadTickets()[0].items[0]).toMatchObject({
+            quantity: 3,
+            unitPrice: 13.33,
+            regularPrice: 20,
+            total: 40,
+            needsReview: false,
+        })
+    })
+
+    it('un aumento normal no estorba al guardar', async () => {
+        const known = { ...ticket.items[0], needsReview: false }
+        saveTicket({ ...ticket, total: 20, totalMatches: true, items: [known] }, nothingLearned)
+        const items = [{ ...known, unitPrice: 26, total: 26 }]
+        const { onSaved, user } = setup({ ...ticket, total: 26, totalMatches: true, items })
+        await user.click(screen.getByRole('button', { name: 'Guardar ticket' }))
+        expect(onSaved).toHaveBeenCalled()
     })
 
     it('muestra la foto y libera su URL al salir', () => {
