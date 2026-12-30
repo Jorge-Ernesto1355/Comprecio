@@ -222,6 +222,12 @@ function metricas(incluye: (r: Respuesta) => boolean) {
         ),
         preciosCorrectos: pct(precios.length, legibles.length),
         preciosMalos: legibles.length - precios.length,
+        /** También los tickets ilegibles o con el precio del vecino, que la meta no cuenta. */
+        preciosCorrectosEnTodo: pct(
+            conReal.filter((f) => igual(f.g.unitPrice, f.real!.precio)).length,
+            conReal.length,
+        ),
+        preciosMalosEnTodo: conReal.filter((f) => !igual(f.g.unitPrice, f.real!.precio)).length,
         renglonesPublicados: pct(
             conReal.length,
             rs.reduce((s, r) => s + r.renglones.length, 0),

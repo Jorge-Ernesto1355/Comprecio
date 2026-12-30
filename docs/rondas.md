@@ -1,0 +1,101 @@
+# Rondas
+
+Cada ronda: 40 tiendas, 200 usuarios ficticios, 1,000 productos, 5,000 o más variantes de nombre,
+2,000 tickets y unos 20,000 renglones. Semilla fija y distinta por ronda. 56 fotos por ronda.
+El OCR es local y no cuesta.
+
+## Metas, medidas en el 20 % apartado
+
+"Antes" es la app como estaba, medida con los datos de la ronda 1. Lo demás es el código final con las
+tres rondas cargadas (5,762 tickets y 57,788 renglones).
+
+| Meta                                           | Antes     | Ronda 1 | Ronda 2     | Ronda 3     | ¿Cumple? |
+| ---------------------------------------------- | --------- | ------- | ----------- | ----------- | -------- |
+| 0 caídas y 0 guardados parciales               | 0 y 0     | 0 y 0   | 0 y 0       | 0 y 0       | Sí       |
+| 0 renglones de total, IVA o pago como producto | 11        | 0       | 0           | 0           | Sí       |
+| 98 % de uniones correctas                      | 84.63 %   | 99.10 % | 99.21 %     | 99.21 %     | Sí       |
+| Renglones que dejó sin unir                    | 50.35 %   | 55.58 % | 56.63 %     | 55.66 %     | Sin meta |
+| 97 % de precios correctos, texto legible       | 100 %     | 100 %   | 100 %       | 100 %       | Sí       |
+| Precios correctos contando también lo ilegible | no medido | 100 %   | 100 %       | 99.91 %     | Sin meta |
+| 99 % de tickets que no cuadran, detectados     | 100 %     | 100 %   | **92.68 %** | **96.30 %** | **No**   |
+| 0 tickets idénticos contados dos veces         | 0         | 0       | 0           | 0           | Sí       |
+| Búsqueda local, p95 menor a 500 ms             | 4 ms      | 7 ms    | 8 ms        | 7 ms        | Sí       |
+| Tienda correcta                                | 79.16 %   | 100 %   | 100 %       | 100 %       | Sin meta |
+| Fecha correcta                                 | 95.83 %   | 97.55 % | 99.49 %     | 99.51 %     | Sin meta |
+
+**La meta que no se cumple.** Todos los casos sin aviso son precios impresos como "$ 19 00". La app
+recupera los $19.00 correctos, la suma cuadra y no hay nada que avisar. Tickets con un número malo y
+sin aviso: 0 en las tres rondas.
+
+**Cómo leer estos números.** Solo cuentan renglones que la app publicó: entre 74 % y 80 % de todos. Los
+demás esperan la revisión de la persona. En los datos simulados nadie corrige a mano.
+
+**Más de la mitad sin unir** es a propósito: los tickets cortan el nombre ("PASTA DENT COLGATE TOTAL 1")
+y sin el tamaño no es seguro. Se ofrecen como "Puede ser el mismo producto".
+
+## Otras rutas, con las tres rondas cargadas (p95)
+
+Ficha 7 ms, mis tickets 8 ms, búsqueda con falta 20 ms, inicio 56 ms, categorías 101 ms y populares
+138 ms. Una categoría fue de 140 ms a 310 ms.
+
+## Causas raíz y arreglos
+
+**Ronda 1. Que nada falso se guarde**
+
+- Recargas, comisiones, RFC y teléfonos se publicaban como productos: ahora se filtran.
+- Se unían nombres sin tamaño: ahora, con duda, no se unen.
+- Un pago de servicio cerraba la lista antes de tiempo.
+- Moneda extranjera se guardaba como pesos: ahora se rechaza.
+- Tiendas mexicanas, razones sociales y fechas cortas o con mes en letras.
+
+**Ronda 2. Precisión**
+
+- Precio por litro, kilo o pieza, sin comparar unidades distintas.
+- La condición de la oferta (2x1, 3x2, socio, mayoreo…) se guarda aparte.
+- Impuesto sumado al final: avisa y no compara esos precios.
+- Si la suma no cuadra, señala el renglón y ofrece el valor que la hace cuadrar.
+- Una unión equivocada se puede deshacer.
+- Bodega Aurrera salía como Walmart, porque comparten razón social.
+
+**Ronda 3. Abuso y pantallas**
+
+- Un solo teléfono podía cambiar el precio de todos a casi el doble: ahora espera confirmación.
+- La búsqueda perdona dos letras volteadas ("lehce").
+- La ficha explica cuando hay un precio más bajo pero viejo.
+
+## Pendientes
+
+1. Precio del renglón vecino: si dos precios se cambian de lugar, la suma cuadra. Pasó en 21 renglones de las tres rondas.
+2. Cinco o más cuentas de acuerdo le ganan a tres honestas. Se resuelve con cuentas verificadas.
+3. Ticket largo en varias fotos y dos tickets lado a lado.
+4. Tickets de más de 200 renglones no llegan a la API.
+5. Deshacer uniones no tiene pantalla.
+6. Escaneo sin probar en un teléfono real ni HEIC en iPhone.
+7. Al quitar datos de prueba pueden quedar unos pocos productos vacíos, sin precio (41 en la prueba).
+
+## Comandos
+
+La base debe ser local. La API de pruebas corre en el puerto 4100 con `COMPRECIO_ENV=development` y
+`DATABASE_URL` apuntando a `comprecio_rondas_test`.
+
+En la web, con la ronda 1, 2 o 3:
+
+```sh
+npm run rondas -- 1 normales   # solo tickets limpios
+npm run rondas -- 1 sucios     # solo los que traen problemas
+npm run rondas -- 1            # todos
+RONDAS_DB=postgresql://localhost:5440/comprecio_rondas_test npm run rondas:medir -- 1
+npm run rondas:fotos -- 1      # guarda las lecturas y no las repite
+npm run rondas:abuso
+```
+
+Para medir, carga la ronda completa: los tickets repetidos se reconocen junto a su original, y al cargar
+solo los sucios ese original falta.
+
+En el backend, con `DATABASE_URL` en la misma base:
+
+```sh
+npm run products:regroup               # después de cargar
+npm run rondas:quitar                  # solo cuenta
+npm run rondas:quitar -- --aplicar     # quita solo los datos de las rondas
+```

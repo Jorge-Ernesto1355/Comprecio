@@ -11,7 +11,11 @@
         "typecheck": "tsc --noEmit",
         "format": "prettier --write .",
         "test": "vitest run",
-        "bench:tickets": "tsx scripts/bench-tickets.ts"
+        "bench:tickets": "tsx scripts/bench-tickets.ts",
+        "rondas": "tsx scripts/rondas/correr.ts",
+        "rondas:medir": "tsx scripts/rondas/medir.ts",
+        "rondas:fotos": "tsx scripts/rondas/imagenes.ts",
+        "rondas:abuso": "tsx scripts/rondas/abuso.ts"
     },
     "dependencies": {
         "@tanstack/react-query": "^5.109.0",
