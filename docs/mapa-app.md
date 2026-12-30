@@ -50,5 +50,10 @@ token del teléfono. Las de moderación piden además el permiso. Las de product
 | Cuenta, perfil y recuperar con código               | Completa. Es opcional y no pide correo                     |
 | Permisos USER, MODERATOR y ADMIN                    | Completa                                                   |
 | Reportar un precio y moderación                     | Completa. Todo se puede deshacer                           |
+| Precios por ciudad y en línea aparte                | Completa                                                   |
+| Mi lista: total en cada tienda                      | Completa. Se guarda solo en el teléfono                    |
+| Ticket a medias y foto sin señal                    | Completa                                                   |
+| Aviso de foto movida u oscura                       | Completa. Ajustada con 6 fotos                             |
+| Aviso de cadena que cambió su ticket                | Completa. Necesita 20 tickets por cadena                   |
 | Código de barras                                    | Faltante                                                   |
 | Funciones simuladas                                 | Ninguna encontrada                                         |

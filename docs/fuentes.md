@@ -10,6 +10,8 @@ Consultadas el 30 de diciembre de 2026. **Estimado** es lo que no confirmé.
   [cantidades actualizadas](https://www.diputados.gob.mx/LeyesBiblio/ref/lieps/LIEPS_cant14_22dic25.pdf) y
   [ley del IEPS](https://www.diputados.gob.mx/LeyesBiblio/pdf/LIEPS.pdf).
 - IEPS de 8 % a alimentos con 275 kcal o más por 100 g: [Cumplida](https://cumplida.com/respuestas/ieps-alimentos-y-bebidas) (no es fuente oficial).
+- IVA de 8 % en la frontera, vigente hasta el 31 de diciembre de 2026:
+  [DOF](https://dof.gob.mx/nota_detalle_popup.php?codigo=5777697). La renovación está anunciada, pero no la vi publicada.
 - **Estimado:** IVA general de 16 %. Es la tasa conocida, pero no abrí el texto del artículo 1.
 
 ## Precios
@@ -22,6 +24,15 @@ Consultadas el 30 de diciembre de 2026. **Estimado** es lo que no confirmé.
 - Leche $19.58 y huevo $37.36 a $51.87: [Ámbito](https://www.ambito.com/mexico/economia/chedraui-la-comer-y-soriana-le-ganan-precios-walmart-y-bodega-aurrera-la-comparativa-los-24-productos-la-canasta-basica-mayo-2026-n6276186/amp).
 - Canasta básica, $776.50 a $939.20: [Crónica](https://www.cronica.com.mx/nacional/2026/12/02/aumento-de-la-canasta-basica-en-mexico-estos-son-los-productos-con-mas-incremento-de-precio-para-diciembre-2026/).
 - **Estimado:** los demás precios y la diferencia entre tiendas.
+
+## RFC de las cadenas
+
+- Walmart, Bodega Aurrera y Sam's comparten NWM9709244W4: [aviso de privacidad](https://www.walmartmexico.com/aviso-de-privacidad-integral-unificado).
+- Soriana TSO991022PB6 y Chedraui TCH850701RM1:
+  [padrón del SAT](https://www.sat.gob.mx/minisitio/PadronImportadoresExportadores/documentos/ImportadoresActivos_CanastaBasica.pdf).
+- Oxxo CCO8605231N4: facturas publicadas en ciatej.mx.
+- Ley CLE810525EA1 y Abarrotera Ávila AAV020404B61: tickets reales.
+- Las demás cadenas no tienen RFC en su perfil porque no lo confirmé.
 
 ## Formato de los tickets
 

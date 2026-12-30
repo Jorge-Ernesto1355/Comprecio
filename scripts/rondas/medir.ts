@@ -8,6 +8,8 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { plain } from '../../src/lib/tickets/header'
+import { CHARGE } from '../../src/lib/tickets/kind'
 import { crearAzar } from './azar'
 import { API, carpeta, tokenDe, type Salida } from './correr'
 import type { RenglonReal, Respuesta } from './generar'
@@ -168,11 +170,14 @@ const CONDICION: Record<string, string> = {
     COMBO: 'combo',
 }
 
+/** Un cargo impreso en el papel (redondeo, bolsa) que la app anotó aparte y no publica. */
+const cargo = (i: { name: string; needsReview: boolean }) =>
+    i.needsReview && CHARGE.test(plain(i.name))
 const leidoBien = (r: Respuesta, s: Salida) => {
     const importes = (lista: number[]) => lista.toSorted((a, b) => a - b).join()
     return (
         igual(s.resultado!.total, r.total) &&
-        importes(s.resultado!.items.map((i) => i.total)) ===
+        importes(s.resultado!.items.filter((i) => !cargo(i)).map((i) => i.total)) ===
             importes(r.renglones.map((i) => i.importe))
     )
 }

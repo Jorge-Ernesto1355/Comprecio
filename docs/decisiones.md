@@ -22,13 +22,21 @@ Dudas que resolví con la opción más segura. Cambia la que no te guste.
 | Fecha futura                  | Se avisa, se conserva y cuenta el día en que se guardó.                                                                                                           | No perder el ticket                                              |
 | Precio del renglón vecino     | Se compara con lo que otros pagan. Si parece cambiado, no se publica y se pregunta; nunca se cambia solo. Si nadie ha comprado ninguno de los dos, no se detecta. | La suma cuadra igual                                             |
 | Deshacer uniones              | Comando, no pantalla.                                                                                                                                             | Separar cambia los precios de todos                              |
+| Ciudad                        | Se lee del ticket o la escribe la persona. Nunca se llena sola.                                                                                                   | No presentar el precio de una ciudad como si fuera de otra       |
+| La más barata                 | Solo entre tiendas de la misma ciudad. Una tienda sin ciudad confirmada o en línea aparece, pero no gana.                                                         | Comparar lugares distintos engaña                                |
+| Vigencia por tipo de producto | 10 días frutas y verduras, 14 carnes, 30 pan, tortilla y lácteos, 60 lo demás. **Estimado.**                                                                      | No hallé una fuente que lo mida                                  |
+| Cadenas sin ticket real       | Se reconocen, pero se leen con el lector genérico.                                                                                                                | Pediste no inventar formatos                                     |
+| Nombres aprendidos            | 3 personas con la misma corrección y 75 % de acuerdo. Nunca si cambia un número.                                                                                  | Una sola persona no debe cambiar lo que ven los demás            |
+| Ticket a medias               | Foto y correcciones hasta 7 días en el teléfono.                                                                                                                  | No perder trabajo ni guardar de más                              |
+| Foto movida                   | Detiene la lectura solo si es casi ilegible, y se puede leer igual.                                                                                               | Una foto regular aún se lee bien                                 |
 | Bases                         | `comprecio_rondas_test` para las rondas y `comprecio_mision_test` para las pruebas.                                                                               | No tocar tus datos                                               |
 
 ## Al publicar
 
-1. Aplica las migraciones `20261230120000_promo_and_splits` y `20261230180000_accounts_and_moderation`.
+1. Aplica las migraciones `20261230120000_promo_and_splits`, `20261230180000_accounts_and_moderation` y
+   `20261230220000_places_and_readings`.
    Solo agregan; no borran nada.
-2. Publica **primero la API** y después la web. La API anterior rechaza el campo `promo`, y un ticket
+2. Publica **primero la API** y después la web. La API anterior rechaza `promo`, `city` y otros campos nuevos, y un ticket
    rechazado no se vuelve a mandar solo (salvo los de más de 200 renglones, que se reintentan una vez).
 3. Corre `npm run products:regroup` para reagrupar lo ya guardado.
 4. Crea tu cuenta en la app y hazla administradora: `npm run accounts:rol -- tu_usuario ADMIN`.
