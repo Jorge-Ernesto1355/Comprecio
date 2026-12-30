@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
 import { getPopular, searchProducts } from '@/src/lib/api'
 import { useCity } from '@/src/lib/city'
+import { useDictation } from '@/src/lib/dictation'
 import { forgetSearches, loadSearches, rememberSearch } from '@/src/lib/searches'
 import { bestPrice, shortName } from './format'
 import { leaveSheet, Sheet } from './sheet'
@@ -13,8 +14,10 @@ import { heading, SLOW, useSlow } from './ui'
 import { Button } from '../_ui/button'
 import { Skeleton } from '../_ui/skeleton'
 import { Control } from '../_ui/field'
+import { VoiceButton } from '../_ui/voice-button'
 
 const SEARCH_PARAM = 'buscar'
+const MAX_LENGTH = 60
 
 export type SearchHandle = {
     /** Escribe el término, deja el campo a la vista y abre los resultados. */
@@ -116,7 +119,15 @@ export function ProductSearch({
         },
     }))
 
+    // Lo dictado se escribe en el campo: se ve, se corrige y se busca como si se tecleara.
+    const voice = useDictation((said) => {
+        setText(said.slice(0, MAX_LENGTH))
+        setActive(-1)
+        show()
+    })
+
     function choose(product: { id: string }) {
+        voice.cancel()
         rememberSearch(typed)
         const page = `/productos/${encodeURIComponent(product.id)}`
         if (onLeave) {
@@ -133,6 +144,7 @@ export function ProductSearch({
     }
 
     function clear() {
+        voice.cancel()
         setText('')
         setTerm('')
         setActive(-1)
@@ -193,10 +205,12 @@ export function ProductSearch({
                 }
                 autoComplete="off"
                 enterKeyHint="search"
-                maxLength={60}
+                maxLength={MAX_LENGTH}
                 placeholder="Ejemplo: leche, arroz, café…"
                 value={text}
                 onChange={(event) => {
+                    // Quien escribe manda: lo dictado ya no lo pisa.
+                    voice.cancel()
                     setText(event.target.value)
                     setActive(-1)
                     show()
@@ -217,7 +231,16 @@ export function ProductSearch({
                     Borrar
                 </Button>
             )}
+            {voice.supported && <VoiceButton listening={voice.listening} onPress={voice.toggle} />}
         </Control>
+    )
+    const heard = voice.supported && (
+        <p
+            role="status"
+            className={voice.message ? 'enter shrink-0 text-[0.9375rem] text-muted' : 'sr-only'}
+        >
+            {voice.message}
+        </p>
     )
     const results = (
         <div
@@ -329,6 +352,7 @@ export function ProductSearch({
             <section className="flex min-h-0 flex-1 flex-col gap-3">
                 {title}
                 {results}
+                {heard}
                 {field}
                 {count}
             </section>
@@ -343,6 +367,7 @@ export function ProductSearch({
             >
                 {title}
                 {field}
+                {heard}
                 {results}
                 {count}
             </div>
