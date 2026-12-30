@@ -31,12 +31,21 @@ Dudas que resolví con la opción más segura. Cambia la que no te guste.
 | Foto movida                   | Detiene la lectura solo si es casi ilegible, y se puede leer igual.                                                                                               | Una foto regular aún se lee bien                                 |
 | Bases                         | `comprecio_rondas_test` para las rondas y `comprecio_mision_test` para las pruebas.                                                                               | No tocar tus datos                                               |
 
+## Rendimiento
+
+- **Ciudad en una cookie**: la web la necesita para mandar la primera pantalla ya correcta. Solo lleva el nombre de la
+  ciudad y se borra al salir de la cuenta.
+- **Precios**: el servidor de la web los guarda 60 s y el teléfono siempre los confirma al abrir.
+- **Foto del ticket**: la miniatura es solo para mostrarla. El lector, los recortes y la ampliación usan la original.
+- **Búsqueda**: al abrir una ficha, lo buscado queda en la dirección del inicio (`?buscar=`) para poder regresar.
+
 ## Al publicar
 
-1. Aplica las migraciones `20261230120000_promo_and_splits`, `20261230180000_accounts_and_moderation` y
-   `20261230220000_places_and_readings`.
+1. Aplica las migraciones `20261230120000_promo_and_splits`, `20261230180000_accounts_and_moderation`,
+   `20261230220000_places_and_readings` y `20261230230000_product_category`.
    Solo agregan; no borran nada.
 2. Publica **primero la API** y después la web. La API anterior rechaza `promo`, `city` y otros campos nuevos, y un ticket
    rechazado no se vuelve a mandar solo (salvo los de más de 200 renglones, que se reintentan una vez).
-3. Corre `npm run products:regroup` para reagrupar lo ya guardado.
+3. Corre `npm run products:regroup` para reagrupar lo ya guardado. Hasta entonces, los productos que ya existen salen en
+   la categoría «Otros».
 4. Crea tu cuenta en la app y hazla administradora: `npm run accounts:rol -- tu_usuario ADMIN`.
