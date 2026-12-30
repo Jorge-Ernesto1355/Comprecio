@@ -21,8 +21,11 @@ import { loadTickets } from '@/src/lib/tickets/storage'
 import { syncTickets, ticketStatus } from '@/src/lib/tickets/sync'
 import { longDate } from '../_home/format'
 import { Waiting } from '../_home/screen'
-import { card, heading, main, outline } from '../_home/ui'
-import { Field, tertiary } from '../tickets/escanear/ui'
+import { heading } from '../_home/ui'
+import { Button } from '../_ui/button'
+import { Card } from '../_ui/card'
+import { Field } from '../_ui/field'
+import { Alert } from '../_ui/alert'
 
 const ROLE_NAMES = { USER: 'Usuario', MODERATOR: 'Moderador', ADMIN: 'Administrador' }
 
@@ -47,12 +50,9 @@ export function AccountScreen() {
     return (
         <>
             {notice && (
-                <p
-                    role="status"
-                    className="enter rounded-xl border-2 border-success bg-surface p-3 text-center font-semibold"
-                >
+                <Alert variant="success" className="enter font-semibold">
                     {notice}
-                </p>
+                </Alert>
             )}
             {query.data ? (
                 <ProfileCards
@@ -134,18 +134,14 @@ function Form({
                     }}
                 />
             ))}
-            {error && (
-                <p role="alert" className="rounded-xl border-2 border-danger p-3">
-                    {error}
-                </p>
-            )}
-            <button
+            {error && <Alert variant="error">{error}</Alert>}
+            <Button
                 type="submit"
                 aria-disabled={busy}
-                className={`${danger ? `${outline} text-danger` : main} aria-disabled:cursor-wait aria-disabled:opacity-80`}
+                variant={danger ? 'destructive-outline' : 'default'}
             >
                 {busy ? 'Espera un momento…' : action}
-            </button>
+            </Button>
         </form>
     )
 }
@@ -175,7 +171,10 @@ function SignedOut({ onEntered }: { onEntered: Entered }) {
     }
     return (
         <>
-            <section aria-labelledby="entrar" className={`${card} mt-auto flex flex-col gap-3 p-4`}>
+            <Card
+                className="mt-auto flex flex-col gap-3 p-4"
+                render={<section aria-labelledby="entrar" />}
+            >
                 <h2 id="entrar" className={heading}>
                     {titles[mode]}
                 </h2>
@@ -227,21 +226,21 @@ function SignedOut({ onEntered }: { onEntered: Entered }) {
                     </>
                 )}
                 {mode !== 'in' && (
-                    <button type="button" className={tertiary} onClick={() => setMode('in')}>
+                    <Button onClick={() => setMode('in')} variant="link" size="text">
                         Ya tengo cuenta
-                    </button>
+                    </Button>
                 )}
                 {mode === 'in' && (
                     <>
-                        <button type="button" className={outline} onClick={() => setMode('up')}>
+                        <Button onClick={() => setMode('up')} variant="outline">
                             Crear una cuenta
-                        </button>
-                        <button type="button" className={tertiary} onClick={() => setMode('lost')}>
+                        </Button>
+                        <Button onClick={() => setMode('lost')} variant="link" size="text">
                             Olvidé mi contraseña
-                        </button>
+                        </Button>
                     </>
                 )}
-            </section>
+            </Card>
             <p className="text-center text-muted">
                 La cuenta es opcional: sirve para ver tus tickets en varios teléfonos.
             </p>
@@ -252,9 +251,9 @@ function SignedOut({ onEntered }: { onEntered: Entered }) {
 function RecoveryCode({ code, onDone }: { code: string; onDone: () => void }) {
     const [copied, setCopied] = useState('')
     return (
-        <section
-            aria-labelledby="codigo-titulo"
-            className={`${card} mt-auto flex flex-col gap-3 p-4`}
+        <Card
+            className="mt-auto flex flex-col gap-3 p-4"
+            render={<section aria-labelledby="codigo-titulo" />}
         >
             <h2 id="codigo-titulo" className={heading}>
                 Guarda este código
@@ -263,28 +262,25 @@ function RecoveryCode({ code, onDone }: { code: string; onDone: () => void }) {
                 Es la única forma de recuperar tu cuenta si olvidas tu contraseña. No lo volveremos
                 a mostrar.
             </p>
-            <p className="rounded-xl border-2 border-edge p-3 text-center text-lg font-bold tracking-wide break-words select-all">
+            <p className="rounded-lg border border-edge bg-[#f8f9fb] p-3 text-center text-lg font-bold tracking-wide break-words select-all">
                 {code}
             </p>
-            <button
-                type="button"
-                className={outline}
+            <Button
                 onClick={() =>
                     navigator.clipboard.writeText(code).then(
                         () => setCopied('Código copiado.'),
                         () => setCopied('No se pudo copiar. Anótalo en un lugar seguro.'),
                     )
                 }
+                variant="outline"
             >
                 Copiar código
-            </button>
+            </Button>
             <p role="status" className={copied ? 'text-center' : 'sr-only'}>
                 {copied}
             </p>
-            <button type="button" className={main} onClick={onDone}>
-                Ya lo guardé
-            </button>
-        </section>
+            <Button onClick={onDone}>Ya lo guardé</Button>
+        </Card>
     )
 }
 
@@ -319,7 +315,7 @@ function ProfileCards({
 
     return (
         <>
-            <section aria-labelledby="perfil" className={`${card} flex flex-col gap-3 p-4`}>
+            <Card className="flex flex-col gap-3 p-4" render={<section aria-labelledby="perfil" />}>
                 <div className="flex items-center gap-3">
                     <span
                         aria-hidden
@@ -345,30 +341,33 @@ function ProfileCards({
                     </dd>
                 </dl>
                 {missing > 0 && (
-                    <button type="button" className={outline} onClick={() => void bring()}>
+                    <Button onClick={() => void bring()} variant="outline">
                         {missing === 1
                             ? 'Traer 1 ticket a este teléfono'
                             : `Traer ${missing} tickets a este teléfono`}
-                    </button>
+                    </Button>
                 )}
                 <p role="status" className={message ? '' : 'sr-only'}>
                     {message}
                 </p>
-                <Link href="/tickets" className={outline}>
+                <Button variant="outline" render={<Link href="/tickets" />}>
                     Ver mis tickets
-                </Link>
-            </section>
+                </Button>
+            </Card>
 
             {moderates && (
-                <section aria-labelledby="moderar" className={`${card} flex flex-col gap-3 p-4`}>
+                <Card
+                    className="flex flex-col gap-3 p-4"
+                    render={<section aria-labelledby="moderar" />}
+                >
                     <h2 id="moderar" className={heading}>
                         Moderación
                     </h2>
                     {profile.fresh ? (
-                        <Link href="/moderacion" className={main}>
+                        <Button render={<Link href="/moderacion" />}>
                             <ShieldCheck aria-hidden className="size-5" />
                             Revisar reportes
-                        </Link>
+                        </Button>
                     ) : (
                         <>
                             <p>Para moderar, escribe otra vez tu contraseña.</p>
@@ -382,21 +381,20 @@ function ProfileCards({
                             />
                         </>
                     )}
-                </section>
+                </Card>
             )}
 
             <section aria-label="Opciones de la cuenta" className="flex flex-col gap-3">
-                <button
-                    type="button"
+                <Button
                     aria-expanded={open === 'password'}
-                    className={outline}
                     onClick={() => toggle('password')}
+                    variant="outline"
                 >
                     <KeyRound aria-hidden className="size-5" />
                     Cambiar contraseña
-                </button>
+                </Button>
                 {open === 'password' && (
-                    <div className={`${card} enter flex flex-col gap-3 p-4`}>
+                    <Card className="enter flex flex-col gap-3 p-4">
                         <p>Tus otros teléfonos tendrán que entrar otra vez.</p>
                         <Form
                             fields={[{ ...current, id: 'clave-actual' }, fresh]}
@@ -408,19 +406,18 @@ function ProfileCards({
                                 await client.invalidateQueries({ queryKey: ['account'] })
                             }}
                         />
-                    </div>
+                    </Card>
                 )}
-                <button
-                    type="button"
+                <Button
                     aria-expanded={open === 'out'}
-                    className={outline}
                     onClick={() => toggle('out')}
+                    variant="outline"
                 >
                     <LogOut aria-hidden className="size-5" />
                     Salir de la cuenta
-                </button>
+                </Button>
                 {open === 'out' && (
-                    <div className={`${card} enter flex flex-col gap-3 p-4`}>
+                    <Card className="enter flex flex-col gap-3 p-4">
                         <p>
                             Tus tickets se quitan de este teléfono y siguen en tu cuenta. Las fotos
                             que les pusiste a productos se quedan aquí.
@@ -440,19 +437,18 @@ function ProfileCards({
                                 onLeft('Saliste de tu cuenta.')
                             }}
                         />
-                    </div>
+                    </Card>
                 )}
-                <button
-                    type="button"
+                <Button
                     aria-expanded={open === 'remove'}
-                    className={`${outline} text-danger`}
                     onClick={() => toggle('remove')}
+                    variant="destructive-outline"
                 >
                     <Trash2 aria-hidden className="size-5" />
                     Borrar mi cuenta
-                </button>
+                </Button>
                 {open === 'remove' && (
-                    <div className={`${card} enter flex flex-col gap-3 p-4`}>
+                    <Card className="enter flex flex-col gap-3 p-4">
                         <p>
                             Se borran la cuenta y todos sus tickets, también en tus otros teléfonos.
                             No se puede deshacer.
@@ -466,7 +462,7 @@ function ProfileCards({
                                 onLeft('Tu cuenta se borró.')
                             }}
                         />
-                    </div>
+                    </Card>
                 )}
             </section>
         </>
