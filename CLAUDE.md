@@ -29,6 +29,13 @@ Detente en cuanto ocurra lo primero:
 
 Lo cosmético se anota, pero no abre otra ronda. Si queda algo crítico, repórtalo y no la des por lista. Si Codex falla o llega a su límite, avísame y que Opus haga la revisión.
 
+## Buscar antes de crear
+Antes de hacer un componente visual nuevo:
+1. Busca en el proyecto algo parecido (`app/_ui/` es la base única de botones, campos, tarjetas y avisos). Si sirve, reutilízalo.
+2. Si no hay, busca en la librería de su categoría y luego en las otras cuatro: gráficas https://bklit.com · rachas e insignias https://ui.trophy.so · voz https://ui.elevenlabs.io · formularios y controles https://coss.com/ui · detalles divertidos https://fancycomponents.dev
+3. Si una resuelve al menos 80 % de lo que hace falta, úsala y adáptala. No lo hagas desde cero.
+4. Si ninguna sirve, créalo con los estilos del proyecto y anota en `docs/componentes.md` qué buscaste y por qué no sirvió.
+
 ## Límites
 - No agregues funciones, dependencias ni abstracciones que no pedí.
 - No toques archivos ajenos ni debilites tests.
