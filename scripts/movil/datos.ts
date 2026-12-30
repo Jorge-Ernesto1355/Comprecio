@@ -97,9 +97,9 @@ const report = {
     storeKey: 'LEY',
     price: 2.1,
     reasons: ['precio'],
-    reports: 2,
-    latest: `${day(0)}T00:00:00Z`,
-    hidden: false,
+    people: 2,
+    uploads: 4,
+    since: `${day(0)}T00:00:00Z`,
 }
 
 export type Setup = {

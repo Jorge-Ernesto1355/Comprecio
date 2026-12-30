@@ -28,8 +28,18 @@ export function measure(): Problem[] {
             if (/fixed|sticky/.test(getComputedStyle(el).position)) return el
         return null
     }
+    // Lo que su propia lista con scroll esconde no se puede tocar: no cuenta para la separación.
+    const visible = (el: Element, { left, top, right, bottom }: DOMRect) => {
+        for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+            if (!/auto|scroll/.test(getComputedStyle(up).overflowY)) continue
+            const edge = up.getBoundingClientRect()
+            top = Math.max(top, edge.top)
+            bottom = Math.min(bottom, edge.bottom)
+        }
+        return bottom > top ? new DOMRect(left, top, right - left, bottom - top) : null
+    }
     const seen = new Set<Element>()
-    const targets: { el: HTMLElement; box: DOMRect; float: Element | null }[] = []
+    const targets: { el: HTMLElement; box: DOMRect | null; float: Element | null }[] = []
     const all = (modal ?? document).querySelectorAll<HTMLElement>(
         'a[href], button, input, select, textarea, summary, [role=option], [role=button]',
     )
@@ -44,6 +54,7 @@ export function measure(): Problem[] {
         const box = el.getBoundingClientRect()
         if (
             el.closest('[inert], [hidden], [aria-hidden=true]') ||
+            !el.checkVisibility() ||
             style.visibility === 'hidden' ||
             box.width < 2 ||
             box.height < 2
@@ -51,7 +62,7 @@ export function measure(): Problem[] {
             continue
         // Enlace dentro de un párrafo.
         if (el.tagName === 'A' && style.display === 'inline' && el.closest('p')) continue
-        targets.push({ el, box, float: floats(el) })
+        targets.push({ el, box: visible(el, box), float: floats(el) })
         if (box.width < 43.5 || box.height < 43.5)
             add('chico', nameOf(el), `${Math.round(box.width)}×${Math.round(box.height)}`)
         if (box.left < -1 || box.right > root.clientWidth + 1)
@@ -59,6 +70,7 @@ export function measure(): Problem[] {
     }
     targets.forEach((a, i) => {
         for (const b of targets.slice(i + 1)) {
+            if (!a.box || !b.box) continue
             // Lo que flota pasa por encima de lo demás al bajar: eso se ve en «tapado».
             if (a.float !== b.float || a.el.contains(b.el) || b.el.contains(a.el)) continue
             const x = Math.max(a.box.left, b.box.left) - Math.min(a.box.right, b.box.right)
@@ -83,7 +95,9 @@ export function measure(): Problem[] {
     // Al final de la página nada queda debajo de lo que flota abajo.
     if (!modal) {
         window.scrollTo({ top: root.scrollHeight, behavior: 'instant' })
-        const bars = [...document.querySelectorAll('.floating-nav, .action-bar')]
+        const bars = [...document.querySelectorAll('.floating-nav, .action-bar')].filter((bar) =>
+            bar.checkVisibility(),
+        )
         const top = Math.min(...bars.map((bar) => bar.getBoundingClientRect().top))
         const last = [...document.querySelectorAll('main p, main a, main button, main li')]
             .filter((el) => !floats(el) && !el.closest('[inert], [hidden], .sr-only'))

@@ -32,7 +32,7 @@ const search = async (page: Page) => {
         .getByRole('combobox', { name: /producto/ })
         .last()
         .fill('leche')
-    await page.getByRole('option').first().waitFor()
+    await page.getByRole('listbox').getByRole('option').first().waitFor()
 }
 const firstTicket = (page: Page) => click(page, /^Ley/)
 const correct = async (page: Page) => {
