@@ -1,0 +1,164 @@
+/** Datos ficticios para ver cada pantalla sin escribir nada en el servidor. */
+import type { BrowserContext, Route } from 'playwright'
+
+const API = 'http://localhost:4000'
+const day = (ago: number) => new Date(Date.now() - ago * 864e5).toISOString().slice(0, 10)
+const LONG = 'SHAMPOO HEAD AND SHOULDERS LIMPIEZA RENOVADORA CON ACEITE DE COCO 650ML'
+
+const item = (name: string, unitPrice: number, more: object = {}) => ({
+    name,
+    quantity: 1,
+    unitPrice,
+    regularPrice: null,
+    total: unitPrice,
+    needsReview: false,
+    ...more,
+})
+const ticket = (id: string, store: string, ago: number, items: ReturnType<typeof item>[]) => ({
+    id,
+    savedAt: new Date(Date.now() - ago * 864e5).toISOString(),
+    store,
+    date: day(ago),
+    city: 'Los Mochis, Sin.',
+    total: Math.round(items.reduce((sum, one) => sum + one.total, 0) * 100) / 100,
+    totalMatches: true,
+    items,
+})
+const tickets = [
+    ticket('t1', 'Ley', 1, [
+        item('LECHE LALA ENTERA 1L', 29.5),
+        item(LONG, 129.9),
+        item('JITOMATE SALADET KG', 24.9, { needsReview: true }),
+        item('COCA COLA 600ML', 21),
+    ]),
+    ticket('t2', 'Farmacias Guadalajara Sucursal Boulevard Centenario', 4, [
+        item('PAPEL HIGIENICO PETALO 12PZ', 89),
+        item('JABON ZOTE 400G', 22.5),
+    ]),
+    ...Array.from({ length: 6 }, (_, i) =>
+        ticket(`v${i}`, 'Bodega Aurrera', 8 + i * 5, [item('HUEVO SAN JUAN 18PZ', 55.5 + i)]),
+    ),
+]
+export const COCA = 'seed-041cc396f093'
+const list = [
+    { productId: COCA, name: 'COCA COLA 600ML', quantity: 2 },
+    { productId: 'seed-4e911a312211', name: 'LECHE LALA ENTERA 1L', quantity: 1 },
+    { productId: 'seed-50e4098ec774', name: 'HUEVO SAN JUAN 18PZ', quantity: 1 },
+]
+
+const month = { start: `${day(0).slice(0, 7)}-01`, spent: 652.3, tickets: 4, saved: 48.5 }
+const fullHome = {
+    month: { ...month, comparedItems: 9 },
+    firstMonth: '2026-10',
+    lastMonth: '2026-11',
+    mostBought: [
+        ['COCA COLA 600ML', 21],
+        [LONG, 129.9],
+        ['HUEVO SAN JUAN 18PZ', 55.5],
+    ].map(([name, price], i) => ({
+        productId: `m${i}`,
+        name,
+        price,
+        store: 'Ley',
+        date: day(2),
+        change: i ? null : { direction: 'up', amount: 1.5 },
+    })),
+    cheapestIn: [
+        {
+            productId: COCA,
+            name: 'COCA COLA 600ML',
+            store: 'Merza',
+            price: 21,
+            date: day(3),
+            next: { store: 'Walmart', price: 21.5 },
+            difference: 0.5,
+        },
+    ],
+}
+const emptyHome = {
+    month: { ...month, spent: 0, tickets: 0, saved: null, comparedItems: 0 },
+    firstMonth: null,
+    lastMonth: null,
+    mostBought: [],
+    cheapestIn: [],
+}
+const profile = {
+    username: 'prueba_movil',
+    role: 'ADMIN',
+    createdAt: '2026-12-01T00:00:00Z',
+    fresh: true,
+    tickets: 8,
+    devices: 2,
+}
+const report = {
+    productId: COCA,
+    product: 'COCA COLA 600ML',
+    store: 'Ley',
+    storeKey: 'LEY',
+    price: 2.1,
+    reasons: ['precio'],
+    reports: 2,
+    latest: `${day(0)}T00:00:00Z`,
+    hidden: false,
+}
+
+export type Setup = {
+    /** Con tickets y lista guardados. */
+    full?: boolean
+    signedIn?: boolean
+    offline?: boolean
+}
+
+export async function prepare(context: BrowserContext, { full, signedIn, offline }: Setup) {
+    await context.addInitScript(
+        ([saved, basket]) => {
+            if (!saved || localStorage.getItem('comprecio:tickets:v1')) return
+            localStorage.setItem('comprecio:tickets:v1', saved)
+            localStorage.setItem('comprecio:lista:v1', basket)
+        },
+        full
+            ? [JSON.stringify({ tickets, stores: {}, names: {} }), JSON.stringify(list)]
+            : ['', ''],
+    )
+    const reply = (route: Route, data: unknown, status = 200) =>
+        route.fulfill({
+            status,
+            contentType: 'application/json',
+            headers: {
+                'access-control-allow-origin': '*',
+                'access-control-allow-headers': '*',
+                'access-control-allow-methods': '*',
+            },
+            body: JSON.stringify(data),
+        })
+    await context.route(/:4\d00\/api\/v1\//, async (route) => {
+        if (offline) return route.abort()
+        const request = route.request()
+        const { pathname, search } = new URL(request.url())
+        const path = pathname.replace('/api/v1', '')
+        const method = request.method()
+        if (method === 'OPTIONS') return reply(route, {})
+        // Nada de lo que hace la revisión llega a guardarse.
+        if (method !== 'GET' && path !== '/products/basket') {
+            if (path === '/account/session' && method === 'POST')
+                return reply(
+                    route,
+                    { error: { message: 'El usuario o la contraseña no son correctos.' } },
+                    401,
+                )
+            return reply(route, { data: { deleted: true, created: true } })
+        }
+        if (path === '/account') return reply(route, { data: signedIn ? profile : null })
+        if (path === '/home') return reply(route, { data: full ? fullHome : emptyHome })
+        if (path === '/products/cities')
+            return reply(route, { data: [{ city: 'Los Mochis, Sin.', tickets: 4 }] })
+        if (path === '/moderation/reports') return reply(route, { data: [report] })
+        // Lo público sí se lee del servidor local.
+        const answer = await fetch(`${API}${pathname}${search}`, {
+            method,
+            headers: { 'content-type': 'application/json' },
+            body: request.postData() ?? undefined,
+        })
+        return reply(route, await answer.json(), answer.status)
+    })
+}

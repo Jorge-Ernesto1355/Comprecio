@@ -18,7 +18,8 @@
         "rondas": "tsx scripts/rondas/correr.ts",
         "rondas:medir": "tsx scripts/rondas/medir.ts",
         "rondas:fotos": "tsx scripts/rondas/imagenes.ts",
-        "rondas:abuso": "tsx scripts/rondas/abuso.ts"
+        "rondas:abuso": "tsx scripts/rondas/abuso.ts",
+        "movil": "tsx scripts/movil/revisar.ts"
     },
     "dependencies": {
         "@tanstack/react-query": "^5.109.0",
@@ -43,6 +44,7 @@
         "eslint-config-next": "^16.5.3",
         "jsdom": "^25.0.1",
         "onnxruntime-node": "^1.23.2",
+        "playwright": "^1.66.1",
         "prettier": "^3.9.7",
         "sharp": "^0.34.0",
         "tailwindcss": "^4.3.3",
