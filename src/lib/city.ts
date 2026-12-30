@@ -1,5 +1,6 @@
 /** La ciudad de la que la persona quiere ver precios. Se queda en su teléfono. */
 import { createContext, useContext, useSyncExternalStore } from 'react'
+import type { CityList } from './api'
 import { CITY_COOKIE } from './city-cookie'
 import { tidyCity } from './tickets/place'
 
@@ -37,6 +38,8 @@ function subscribe(change: () => void) {
 
 /** La ciudad con la que el servidor escribió la página. */
 export const ServedCity = createContext('')
+/** Las que se pueden elegir, para que el selector no llegue tarde y empuje lo demás. */
+export const ServedCities = createContext<CityList | undefined>(undefined)
 
 export function useCity() {
     const served = useContext(ServedCity)

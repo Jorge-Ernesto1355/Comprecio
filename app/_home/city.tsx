@@ -2,13 +2,19 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { MapPin } from 'lucide-react'
+import { useContext } from 'react'
 import { getCities } from '@/src/lib/api'
-import { sameCity, saveCity, useCity } from '@/src/lib/city'
+import { sameCity, saveCity, ServedCities, useCity } from '@/src/lib/city'
 
 /** De qué ciudad se ven los precios. No aparece mientras no haya ninguna que elegir. */
 export function CityPicker() {
     const city = useCity()
-    const { data } = useQuery({ queryKey: ['cities'], queryFn: ({ signal }) => getCities(signal) })
+    const { data } = useQuery({
+        queryKey: ['cities'],
+        queryFn: ({ signal }) => getCities(signal),
+        initialData: useContext(ServedCities),
+        initialDataUpdatedAt: 0,
+    })
     const known = data?.map((one) => one.city) ?? []
     // La elegida sigue en la lista aunque todavía no tenga precios.
     const options = city && !known.some((one) => sameCity(one, city)) ? [city, ...known] : known

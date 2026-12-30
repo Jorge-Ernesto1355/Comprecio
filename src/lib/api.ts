@@ -102,6 +102,15 @@ const product = z.object({
     /** El precio es por kilo aunque el nombre no lo diga. */
     unit: z.literal('kilo').optional(),
 })
+export const cityList = z.object({
+    data: z.array(z.object({ city: z.string(), tickets: z.number() })),
+})
+export type CityList = z.infer<typeof cityList>['data']
+
+export const categoryList = z.object({
+    data: z.array(category.extend({ products: z.number() })),
+})
+
 const products = z.object({ data: z.array(product) })
 export type Product = z.infer<typeof product>
 
@@ -183,9 +192,7 @@ export const getPopular = async (city: string, signal: AbortSignal) =>
     products.parse(await request(`/products/popular${inCity(city)}`, { signal })).data
 
 export const getCities = async (signal: AbortSignal) =>
-    z
-        .object({ data: z.array(z.object({ city: z.string(), tickets: z.number() })) })
-        .parse(await request('/products/cities', { signal })).data
+    cityList.parse(await request('/products/cities', { signal })).data
 
 const basket = z.object({
     data: z.object({
@@ -230,9 +237,9 @@ export const compareBasket = async (
     ).data
 
 export const getCategories = async (signal: AbortSignal) =>
-    z
-        .object({ data: z.array(category.extend({ products: z.number() })) })
-        .parse(await request('/products/categories', { signal })).data
+    categoryList.parse(await request('/products/categories', { signal })).data
+
+export type CategoryList = Awaited<ReturnType<typeof getCategories>>
 
 export const categoryPage = z.object({
     data: category.extend({

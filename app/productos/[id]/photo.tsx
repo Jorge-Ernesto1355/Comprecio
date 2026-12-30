@@ -41,7 +41,8 @@ export function ProductPhoto({ id, children }: { id: string; children: React.Rea
             >
                 {photo ? <Picture photo={photo} /> : children}
             </span>
-            {/* `undefined` es que todavía no se sabe si hay foto. */}
+            {/* `undefined` es que todavía no se sabe si hay foto: se aparta el lugar del botón. */}
+            {photo === undefined && <div className="min-h-12" />}
             {photo !== undefined && canKeepPhotos() && (
                 <div className="flex flex-wrap items-center justify-center text-[0.9375rem]">
                     <input

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { chosenCity, earlyPrices } from '@/src/lib/early'
+import { chosenCity, earlyCities, earlyPrices } from '@/src/lib/early'
 import { InCity } from '../../_home/in-city'
 import { ProductScreen } from './product'
 
@@ -8,9 +8,9 @@ export const metadata: Metadata = { title: 'Producto · Comprecio' }
 
 export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = await params
-    const [city, early] = await Promise.all([chosenCity(), earlyPrices(id)])
+    const [city, cities, early] = await Promise.all([chosenCity(), earlyCities(), earlyPrices(id)])
     return (
-        <InCity city={city}>
+        <InCity city={city} cities={cities}>
             <ProductScreen key={id} id={id} early={early} />
         </InCity>
     )

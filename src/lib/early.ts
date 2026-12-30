@@ -4,7 +4,15 @@
  */
 import { cookies } from 'next/headers'
 import type { ZodType } from 'zod'
-import { BASE, categoryPage, categoryPath, pricesPath, productPrices } from './api'
+import {
+    BASE,
+    categoryList,
+    categoryPage,
+    categoryPath,
+    cityList,
+    pricesPath,
+    productPrices,
+} from './api'
 import { CITY_COOKIE } from './city-cookie'
 
 /** Si la API tarda o falla, la página sale igual y los pide el teléfono, como antes. */
@@ -26,6 +34,10 @@ export async function chosenCity() {
     const city = (await cookies()).get(CITY_COOKIE)?.value ?? ''
     return /^[\p{L}][\p{L}\d .,'-]{1,59}$/u.test(city) ? city : ''
 }
+
+export const earlyCities = async () => (await early('/products/cities', cityList))?.data
+
+export const earlyCategories = async () => (await early('/products/categories', categoryList))?.data
 
 export const earlyPrices = async (id: string) => (await early(pricesPath(id), productPrices))?.data
 

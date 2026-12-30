@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { chosenCity, earlyCategory } from '@/src/lib/early'
+import { chosenCity, earlyCategory, earlyCities } from '@/src/lib/early'
 import { InCity } from '../../_home/in-city'
 import { CategoryScreen } from './category'
 
@@ -9,9 +9,9 @@ export const metadata: Metadata = { title: 'Categoría · Comprecio' }
 export default async function CategoryPage({ params }: { params: Promise<{ slug: string }> }) {
     const { slug } = await params
     const city = await chosenCity()
-    const early = await earlyCategory(slug, city)
+    const [early, cities] = await Promise.all([earlyCategory(slug, city), earlyCities()])
     return (
-        <InCity city={city}>
+        <InCity city={city} cities={cities}>
             <CategoryScreen key={slug} slug={slug} early={early} />
         </InCity>
     )

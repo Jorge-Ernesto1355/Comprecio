@@ -3,15 +3,18 @@
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight } from 'lucide-react'
 import Link from 'next/link'
-import { getCategories } from '@/src/lib/api'
+import { getCategories, type CategoryList } from '@/src/lib/api'
 import { CategoryIcon } from '../_home/category-icon'
 import { Screen, Waiting } from '../_home/screen'
 import { card, softCard } from '../_home/ui'
 
-export function CategoriesScreen() {
+/** `early`: lo que el servidor ya puso en la página; se confirma al abrir. */
+export function CategoriesScreen({ early }: { early?: CategoryList }) {
     const query = useQuery({
         queryKey: ['categories'],
         queryFn: ({ signal }) => getCategories(signal),
+        initialData: early,
+        initialDataUpdatedAt: 0,
     })
     return (
         <Screen title="Categorías">
