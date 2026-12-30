@@ -359,8 +359,6 @@ function ProfileCards({
                 </Button>
             </Card>
 
-            <Badges />
-
             {moderates && (
                 <Card
                     className="flex flex-col gap-3 p-4"
@@ -471,6 +469,8 @@ function ProfileCards({
                     </Card>
                 )}
             </section>
+            {/* Al final: llegan después y no empujan lo que ya se está tocando. */}
+            <Badges />
         </>
     )
 }
