@@ -53,6 +53,8 @@ export interface Reading {
     regions: (Region | null)[]
     /** Los renglones pudieron recorrerse: la duda es de todo el ticket. */
     shifted: boolean
+    /** Hay otro ticket más abajo; solo se leyó el primero. */
+    several: boolean
     /** El ahorro impreso no comprueba los precios normales. */
     savingsDoubt: boolean
     /** El ticket está en otra moneda: la app solo compara pesos mexicanos. */
@@ -184,7 +186,11 @@ const TOTAL = /(?<![A-Z])T[O0]TA[L1I](?![A-Z])/
 const SUBTOTAL = /SUB ?-?T[O0]TA/
 /** "AHORRA" en letra delgada suele perder una letra: AHRRA, AORRA, AHORA. */
 const SAVINGS = /(USTED ?|(?<![A-Z]))A(H[O0]?|[O0])RR?[AO]/
-const PAYMENT = /TARJETA|EFECTIVO|RECIBIDO|SU PAGO|CAMBIO|\bPAGO\b|VALES|DEBITO|CREDITO/
+const PAYMENT =
+    /TARJETA|EFECTIVO|RECIBIDO|SU PAGO|CAMBIO|\bPAGO\b(?! (DE )?(SERV|CFE|TELMEX|AGUA|LUZ|GAS|IZZI|TOTALPLAY|MEGACABLE|INFONAVIT|TELEVIA))|VALES|DEBITO|CREDITO/
+/** Datos de quien compra o de quien cobra: no se guardan ni como producto. */
+const PERSONAL =
+    /^\W*(CLIENTE|SOCIO|MEMBRESIA|TEL|CEL|TELEFONO|RFC|CAJER[OA]|(LE |LO )?ATENDIO|NOMBRE)\b/
 const NOT_ITEM = /\bIVA\b|\bIEPS\b|AHORR|PUNTOS|DESCUENTO|CUPON|PROPINA|REDONDEO|SALDO|MONEDERO/
 const TOTAL_EXCLUDED = /ARTIC|\bARTS\b|AHORR|PUNTOS|\bIVA\b|\bIEPS\b|DESCUENTO/
 /** Los tickets de frontera también imprimen el total en dólares. */
@@ -431,7 +437,13 @@ export function parseBoxes(boxes: TextBox[]): Reading {
     ]
     const width = rightEdge - leftEdge
 
-    const headerAt = rows.findIndex((r) => HEADER.test(plain(r.text)))
+    const headers = rows.flatMap((r, i) => (HEADER.test(plain(r.text)) ? [i] : []))
+    // Un encabezado después de un total es de otro ticket: el primero no lo traía.
+    const totalAt = rows.findIndex(
+        (r) => isLabel(plain(r.text), TOTAL) && r.words.some((w) => parseMoney(w.text) !== null),
+    )
+    const headerAt = headers.find((i) => totalAt < 0 || i < totalAt) ?? -1
+    const several = totalAt >= 0 && headers.some((i) => i > totalAt)
     const candidates: Candidate[] = []
     let name: { text: string; confidence: number; row: Row } | null = null
     let end = rows.length
@@ -476,7 +488,7 @@ export function parseBoxes(boxes: TextBox[]): Reading {
             end = i
             break
         }
-        if (isTotal || isLabel(text, NOT_ITEM)) {
+        if (isTotal || isLabel(text, NOT_ITEM) || PERSONAL.test(text)) {
             name = null
             continue
         }
@@ -568,7 +580,10 @@ export function parseBoxes(boxes: TextBox[]): Reading {
         // Si otro motivo ya habla de la cantidad, no hace falta repetirlo.
         const said = c.reasons.some((r) => ['times', 'unclear', 'weight'].includes(r.kind))
         if (!trusted && !said) c.reasons.push({ kind: 'unchecked' })
-        return { ...c.item, needsReview: c.reasons.length > 0 || !totalMatches || shifted }
+        return {
+            ...c.item,
+            needsReview: c.reasons.length > 0 || !totalMatches || shifted || several,
+        }
     })
 
     // El precio normal no entra en la suma: solo el ahorro impreso lo puede comprobar.
@@ -600,6 +615,7 @@ export function parseBoxes(boxes: TextBox[]): Reading {
             shifted ? null : regionOf(c.rows, median(boxes.map((b) => b.box.height))),
         ),
         shifted,
+        several,
         savingsDoubt,
         foreign: isForeign(rows.map((r) => plain(r.text))),
     }

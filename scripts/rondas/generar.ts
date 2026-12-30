@@ -611,7 +611,7 @@ export function generar(ronda: number, cuantos = 2000) {
         const id = `r${ronda}-${String(n).padStart(4, '0')}`
         const apartado = reservado(id)
         const suerte = n % 10
-        let grupo: Grupo = suerte < 6 ? 'normal' : suerte < 9 ? 'comun' : 'extremo'
+        const grupo: Grupo = suerte < 6 ? 'normal' : suerte < 9 ? 'comun' : 'extremo'
         const usuario = azar.entero(1, 200)
         const dia = dias(HOY, -azar.entero(0, 150))
 

@@ -31,6 +31,9 @@ export const LABELS: Record<FieldName, string> = {
 
 export const SHIFTED = 'El papel se ve corrido: los precios pueden estar en otro producto.'
 
+export const SEVERAL =
+    'Parece que hay dos tickets en la foto. Solo leímos el primero: toma una foto de cada uno.'
+
 /** La cuenta no da y la persona todavía no la dio por buena. */
 export const arithmeticWarns = (item: DraftItem) =>
     arithmeticFails(item) && item.accepted !== figures(item)
@@ -39,7 +42,10 @@ export const arithmeticWarns = (item: DraftItem) =>
 const onlyTicketDoubt = (item: DraftItem, draft: Draft) =>
     item.needsReview &&
     item.reasons.length === 0 &&
-    (draft.unmatched || draft.shifted || (draft.savingsDoubt && !!item.regularPrice))
+    (draft.unmatched ||
+        draft.shifted ||
+        draft.several ||
+        (draft.savingsDoubt && !!item.regularPrice))
 
 export const hasItemProblem = (item: DraftItem, draft: Draft) =>
     invalidFields(item).length > 0 ||
@@ -51,6 +57,7 @@ export const hasItemProblem = (item: DraftItem, draft: Draft) =>
 export const ticketDoubts = (item: DraftItem, draft: Draft) => [
     ...(draft.unmatched ? ['La suma no cuadraba al leer: compara este producto.'] : []),
     ...(draft.shifted ? ['El papel se ve corrido: confirma que este precio es suyo.'] : []),
+    ...(draft.several ? [SEVERAL] : []),
     ...(draft.savingsDoubt && item.regularPrice
         ? ['El ahorro impreso no comprueba este precio normal.']
         : []),

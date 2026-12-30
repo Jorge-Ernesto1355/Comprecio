@@ -25,6 +25,10 @@ const CHAINS: [RegExp, string][] = [
     [/\bALSUPER\b/, 'Alsuper'],
     [/\bSUPERAMA\b/, 'Superama'],
     [/TIENDAS 3B|\bTIENDA 3B\b/, 'Tiendas 3B'],
+    [/\bFARMACIAS? GUADALAJARA\b/, 'Farmacias Guadalajara'],
+    [/\bFARMACIAS? DEL AHORRO\b/, 'Farmacias del Ahorro'],
+    [/\bFARMACIAS? (DE )?SIMILARES\b/, 'Farmacias Similares'],
+    [/\bFARMACIAS? BENAVIDES\b/, 'Farmacias Benavides'],
 ]
 
 const TRADES = [
@@ -56,16 +60,22 @@ export function findStore(lines: string[]): string | null {
         if (usable.some((line) => pattern.test(line))) return name
     }
     for (const line of usable) {
-        const words: string[] = line.replace(/[^A-Z0-9Ñ ]/g, ' ').match(/\S+/g) ?? []
+        const words: string[] =
+            line
+                .replace(/[^A-Z0-9Ñ ]/g, ' ')
+                .replace(/ (S ?A( ?B)?( ?P ?I)?|S DE R ?L) DE( C ?V?)?\s*$/, '')
+                .match(/\S+/g) ?? []
         for (let i = 0; i < words.length; i++) {
             // La impresora puede cortar el margen: "ROTERA" es el final de "ABARROTERA".
-            const trade = TRADES.find(
-                (t) =>
-                    t === words[i] ||
-                    // En la orilla cortada suele quedar además una letra de ruido ("KROTERA").
-                    (i === 0 &&
-                        [words[i], words[i].slice(1)].some((w) => w.length >= 5 && t.endsWith(w))),
-            )
+            const trade =
+                // Completa, antes que como final de otra: MERCADO no es SUPERMERCADO cortado.
+                TRADES.find((t) => t === words[i]) ??
+                TRADES.find(
+                    (t) =>
+                        // En la orilla cortada suele quedar además una letra de ruido ("KROTERA").
+                        i === 0 &&
+                        [words[i], words[i].slice(1)].some((w) => w.length >= 5 && t.endsWith(w)),
+                )
             const rest = words.slice(i + 1, i + 4).filter((w) => w.length > 1 && !/\d/.test(w))
             if (trade && rest.length > 0) return titleCase([trade, ...rest].join(' '))
         }
@@ -98,6 +108,11 @@ export function storeKeys(lines: string[], store: string | null) {
     return [...new Set(keys)]
 }
 
+const MONTHS =
+    'ENERO FEBRERO MARZO ABRIL MAYO JUNIO JULIO AGOSTO SEPTIEMBRE OCTUBRE NOVIEMBRE DICIEMBRE'.split(
+        ' ',
+    )
+
 /** Exige día, mes y año completos: si el margen cortó el día, no hay fecha. */
 export function findDate(lines: string[]): string | null {
     for (const line of lines) {
@@ -105,6 +120,23 @@ export function findDate(lines: string[]): string | null {
         const ymd = line.match(/(?<![\d.:/-])(20\d{2})-(\d{2})-(\d{2})(?![\d/-])/)
         const parts = dmy ? [dmy[4], dmy[3], dmy[1]] : ymd ? [ymd[1], ymd[2], ymd[3]] : null
         if (parts && isRealDate(parts.join('-'))) return parts.join('-')
+    }
+    // Solo si ninguna trae el año completo: con dos cifras o con el mes en letras, "05/MAR/26".
+    for (const line of lines.map(plain)) {
+        const short = line.match(/(?<![\d.:/-])(\d{2})([/-])(\d{2})\2(\d{2})(?![\d/:-])/)
+        const named = line.match(
+            /(?<![\d.:/-])(\d{1,2})(?:[/-]| DE | )([A-Z]{3,10})(?:[/-]| DE(?:L)? | )((?:20)?\d{2})(?![\d/:-])/,
+        )
+        const month =
+            named && MONTHS.findIndex((name) => name === named[2] || name.slice(0, 3) === named[2])
+        const parts = short
+            ? [short[4], short[3], short[1]]
+            : named && month !== null && month >= 0
+              ? [named[3], String(month + 1), named[1]]
+              : null
+        if (!parts) continue
+        const date = [parts[0].padStart(4, '20'), ...parts.slice(1).map((p) => p.padStart(2, '0'))]
+        if (isRealDate(date.join('-'))) return date.join('-')
     }
     return null
 }

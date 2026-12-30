@@ -31,6 +31,8 @@ export interface Draft {
     unmatched: boolean
     shifted: boolean
     savingsDoubt: boolean
+    /** Había más de un ticket en la foto. */
+    several?: boolean
 }
 
 export function parseAmount(text: string): number | null {
@@ -49,11 +51,12 @@ export function toDraft(
     read: ParsedTicket,
     shown: ParsedTicket,
     doubts?: Pick<Reading, 'reasons' | 'shifted' | 'savingsDoubt'> &
-        Partial<Pick<Reading, 'regions'>>,
+        Partial<Pick<Reading, 'regions' | 'several'>>,
 ): Draft {
     return {
         unmatched: !shown.totalMatches,
         shifted: doubts?.shifted ?? false,
+        several: doubts?.several ?? false,
         savingsDoubt: doubts?.savingsDoubt ?? false,
         store: shown.store ?? '',
         date: shown.date ?? '',

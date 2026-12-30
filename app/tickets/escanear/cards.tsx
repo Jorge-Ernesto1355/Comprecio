@@ -12,6 +12,7 @@ import { cents } from '@/src/lib/tickets/math'
 import {
     itemCauses,
     money,
+    SEVERAL,
     SHIFTED,
     type Cause,
     type FieldName,
@@ -453,19 +454,24 @@ export function GroupCard({
     const { shifted } = draft
     // Confirmar los precios normales cubre también lo demás: tiene que estar dicho aquí.
     const also = [
+        draft.several && SEVERAL,
         shifted && 'El papel se ve corrido: confirma que cada precio es de su producto.',
         draft.unmatched && 'La suma no cuadraba al leer: compara también los importes.',
     ].filter(Boolean)
     const title = savings
         ? 'Los precios normales no se pudieron comprobar'
-        : shifted
-          ? 'Los precios pudieron quedar recorridos'
-          : 'Dales un vistazo antes de guardar'
+        : draft.several
+          ? 'Hay dos tickets en la foto'
+          : shifted
+            ? 'Los precios pudieron quedar recorridos'
+            : 'Dales un vistazo antes de guardar'
     const message = savings
         ? 'El ahorro impreso no coincide con las ofertas leídas. Revisa cada precio normal.'
-        : shifted
-          ? 'El papel se ve corrido: confirma que cada precio es de su producto.'
-          : 'La suma no cuadraba al leer el ticket. Compara estos productos con tu ticket.'
+        : draft.several
+          ? SEVERAL
+          : shifted
+            ? 'El papel se ve corrido: confirma que cada precio es de su producto.'
+            : 'La suma no cuadraba al leer el ticket. Compara estos productos con tu ticket.'
     return (
         <Card
             id={`p-${kind}`}
