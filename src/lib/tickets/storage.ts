@@ -130,14 +130,19 @@ export const deleteTicket = (id: string) => update((data) => without(data, id))
  * Corregir es quitar el viejo y agregar otro con id nuevo y la misma hora, en una sola
  * escritura. No enseña nada al aprendizaje: lo corregido aquí no es lo que leyó la cámara.
  */
-export function replaceTicket(id: string, ticket: NewData) {
+export function replaceTicket(id: string, ticket: NewData): SavedTicket {
+    const old = loadTickets().find((t) => t.id === id)
+    if (!old) throw new StorageError('Ese ticket ya no está en este teléfono.')
+    const saved = create(ticket, old.savedAt)
     update((data) => {
-        const old = data.tickets.find((t) => t.id === id)
-        if (!old) throw new StorageError('Ese ticket ya no está en este teléfono.')
         const next = without(data, id)
-        return { ...next, tickets: [...next.tickets, create(ticket, old.savedAt)] }
+        return { ...next, tickets: [...next.tickets, saved] }
     })
+    return saved
 }
+
+/** Al salir de la cuenta: tickets y lo aprendido de ellos. */
+export const forgetTickets = () => localStorage.removeItem(TICKETS_KEY)
 
 export const forgetDeleted = (id: string) =>
     update((data) => ({ deleted: data.deleted.filter((other) => other !== id) }))

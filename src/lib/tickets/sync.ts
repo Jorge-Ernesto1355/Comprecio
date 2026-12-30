@@ -13,6 +13,8 @@ const marksSchema = z.object({
     // Con función: con un valor fijo zod entrega siempre el mismo arreglo y se arrastraría.
     sent: z.array(z.string()).catch(() => []),
     rejected: z.array(z.string()).catch(() => []),
+    /** Ya se volvieron a mandar los que se rechazaron cuando el máximo era de 200 renglones. */
+    longRetried: z.boolean().optional().catch(undefined),
 })
 type Marks = z.infer<typeof marksSchema>
 
@@ -24,14 +26,31 @@ export function readMarks(): Marks {
     }
 }
 
-function mark(kind: keyof Marks, id: string) {
-    const marks = readMarks()
-    marks[kind].push(id)
+function write(marks: Marks) {
     try {
         localStorage.setItem(MARKS_KEY, JSON.stringify(marks))
     } catch {
         // Se volverá a subir; el servidor no lo duplica.
     }
+}
+
+function mark(kind: 'sent' | 'rejected', id: string) {
+    const marks = readMarks()
+    marks[kind].push(id)
+    write(marks)
+}
+
+export const forgetMarks = () => localStorage.removeItem(MARKS_KEY)
+
+/** Más renglones que estos no se aceptaban antes: esos tickets merecen otro intento, uno solo. */
+const OLD_MAX_ITEMS = 200
+
+function retryLong() {
+    const marks = readMarks()
+    if (marks.longRetried) return
+    const long = loadTickets().flatMap((t) => (t.items.length > OLD_MAX_ITEMS ? [t.id] : []))
+    const rejected = marks.rejected.filter((id) => !long.includes(id))
+    if (rejected.length < marks.rejected.length) write({ ...marks, rejected, longRetried: true })
 }
 
 /** Cómo va cada ticket con el servidor. */
@@ -78,6 +97,7 @@ async function send(call: () => Promise<unknown>) {
 }
 
 async function run() {
+    retryLong()
     const tried = new Set<string>()
     const removed = new Set<string>()
     let changes = 0

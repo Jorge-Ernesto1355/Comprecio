@@ -83,6 +83,19 @@ describe('sincronización', () => {
         expect(ticketStatus()).toEqual({ total: 2, pending: 0, rejected: 1 })
     })
 
+    it('vuelve a mandar, una sola vez, lo rechazado por pasar de 200 renglones', async () => {
+        const long = { ...ticket('largo'), items: Array(201).fill(ticket('x').items[0]) }
+        const tickets = [long, ticket('corto')]
+        localStorage.setItem(KEY, JSON.stringify({ tickets, stores: {}, names: {} }))
+        const marks = { sent: [], rejected: ['largo', 'corto'] }
+        localStorage.setItem('comprecio:subidos:v1', JSON.stringify(marks))
+        const received = server(() => 400)
+        await sync()
+        await sync()
+        expect(received).toEqual(['largo'])
+        expect(ticketStatus().rejected).toBe(2)
+    })
+
     it('con el servidor caído se detiene sin marcar nada', async () => {
         save('a', 'b')
         const received = server(() => 500)

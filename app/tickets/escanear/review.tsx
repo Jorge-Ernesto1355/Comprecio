@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, ChevronDown, Plus, Trash2, Undo2 } from 'lucide-react'
+import { Check, ChevronDown, ImagePlus, Plus, Trash2, Undo2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
     arithmeticFails,
@@ -49,9 +49,21 @@ import { longDate } from '../../_home/format'
 import { button, Field, primary, secondary, Suggestions, tertiary, useObjectUrl } from './ui'
 
 /** La foto se muestra desde el teléfono; su URL local se libera al salir de la revisión. */
-function Photo({ file, zoom }: { file: File; zoom: Region | null }) {
-    const [big, setBig] = useState(false)
+function Picture({ file, alt, big }: { file: File; alt: string; big: boolean }) {
     const show = useObjectUrl(file)
+    return (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+            ref={show}
+            alt={alt}
+            onLoad={(event) => event.currentTarget.classList.add('blur-up')}
+            className={big ? 'w-[250%] max-w-none' : 'w-full'}
+        />
+    )
+}
+
+function Photos({ files, zoom }: { files: File[]; zoom: Region | null }) {
+    const [big, setBig] = useState(false)
     const details = useRef<HTMLDetailsElement>(null)
     const view = useRef<HTMLDivElement>(null)
     // Tocar un recorte abre la foto ya ampliada en ese renglón.
@@ -64,7 +76,9 @@ function Photo({ file, zoom }: { file: File; zoom: Region | null }) {
         const box = view.current
         if (!zoom || !box) return
         details.current!.open = true
-        box.scrollTop = (zoom.y / zoom.frameHeight) * box.scrollHeight - box.clientHeight / 2
+        const image = box.querySelectorAll('img')[zoom.photo ?? 0]
+        const y = image.offsetTop + (zoom.y / zoom.frameHeight) * image.offsetHeight
+        box.scrollTop = y - box.clientHeight / 2
         box.scrollLeft = (zoom.x / zoom.frameWidth) * box.scrollWidth - box.clientWidth / 2
         box.focus({ preventScroll: true })
         details.current!.scrollIntoView?.()
@@ -72,7 +86,7 @@ function Photo({ file, zoom }: { file: File; zoom: Region | null }) {
     return (
         <details ref={details} className="group">
             <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 text-primary-deep">
-                Ver la foto del ticket
+                {files.length > 1 ? 'Ver las fotos del ticket' : 'Ver la foto del ticket'}
                 <ChevronDown
                     aria-hidden
                     className="size-5 transition-transform group-open:rotate-180 motion-reduce:transition-none"
@@ -82,14 +96,19 @@ function Photo({ file, zoom }: { file: File; zoom: Region | null }) {
                 <button type="button" className={secondary} onClick={() => setBig(!big)}>
                     {big ? 'Reducir foto' : 'Ampliar foto'}
                 </button>
-                <div ref={view} tabIndex={0} className="max-h-[60vh] overflow-auto">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                        ref={show}
-                        alt="Foto de tu ticket"
-                        onLoad={(event) => event.currentTarget.classList.add('blur-up')}
-                        className={big ? 'w-[250%] max-w-none' : 'w-full'}
-                    />
+                <div ref={view} tabIndex={0} className="relative max-h-[60vh] overflow-auto">
+                    {files.map((file, i) => (
+                        <Picture
+                            key={i}
+                            file={file}
+                            big={big}
+                            alt={
+                                files.length > 1
+                                    ? `Foto ${i + 1} de tu ticket`
+                                    : 'Foto de tu ticket'
+                            }
+                        />
+                    ))}
                 </div>
             </div>
         </details>
@@ -116,21 +135,24 @@ const ALL: FieldName[] = ['name', 'quantity', 'unitPrice', 'total']
 
 export function Review({
     initial,
-    photo,
+    photos,
     readStore,
     storeKeys,
     onSaved,
     onDiscard,
     savedId,
+    onMore,
 }: {
     initial: Draft
-    photo?: File
+    photos?: File[]
     readStore: string | null
     storeKeys: string[]
-    onSaved: (saved: { items: number; total: number | null }) => void
+    onSaved: (saved: { items: number; total: number | null; id: string }) => void
     onDiscard: () => void
     /** Presente al corregir un ticket ya guardado. */
     savedId?: string
+    /** Lee otra foto del mismo ticket y la junta con lo que hay. */
+    onMore?: (photo: File) => void
 }) {
     const correcting = savedId !== undefined
     const [repeated, setRepeated] = useState<SavedTicket | null>(null)
@@ -457,20 +479,20 @@ export function Review({
     function commit() {
         try {
             const result = toResult(draft)
-            if (correcting) replaceTicket(savedId, result)
-            else
-                saveTicket(result, {
-                    keys: storeKeys,
-                    readStore,
-                    store: result.store,
-                    // Un nombre sin confirmar ni corregir no se aprende.
-                    names: draft.items.flatMap((i) =>
-                        i.readName === null || (i.needsReview && i.name === i.shownName)
-                            ? []
-                            : [{ read: i.readName, final: i.name }],
-                    ),
-                })
-            onSaved({ items: result.items.length, total: result.total })
+            const { id } = correcting
+                ? replaceTicket(savedId, result)
+                : saveTicket(result, {
+                      keys: storeKeys,
+                      readStore,
+                      store: result.store,
+                      // Un nombre sin confirmar ni corregir no se aprende.
+                      names: draft.items.flatMap((i) =>
+                          i.readName === null || (i.needsReview && i.name === i.shownName)
+                              ? []
+                              : [{ read: i.readName, final: i.name }],
+                      ),
+                  })
+            onSaved({ items: result.items.length, total: result.total, id })
         } catch (cause) {
             setRepeated(null)
             console.error(cause)
@@ -620,7 +642,7 @@ export function Review({
                           }
                 }
                 onRemove={() => remove(item)}
-                photo={photo}
+                photo={photos?.[item.region?.photo ?? 0]}
                 onZoom={() => setZoom({ ...item.region! })}
             />
         )
@@ -767,6 +789,35 @@ export function Review({
                 {!pending && !doubts && <Check aria-hidden className="mt-0.5 size-5 shrink-0" />}
                 {summary}
             </p>
+            {/* Lo ya corregido se perdería al volver a leer: solo se ofrece antes de tocar nada. */}
+            {onMore && draft === initial && !matches && (
+                <section
+                    aria-label="Otra foto del mismo ticket"
+                    className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
+                >
+                    <p className="font-semibold">¿Tu ticket sigue en otra parte?</p>
+                    <p className="text-sm text-muted">
+                        Toma lo que falta repitiendo unos renglones y lo juntamos.
+                    </p>
+                    <label
+                        className={`${secondary} cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary`}
+                    >
+                        <ImagePlus aria-hidden className="size-5" />
+                        Agregar otra foto
+                        <input
+                            type="file"
+                            accept="image/*"
+                            aria-label="Agregar otra foto"
+                            className="sr-only"
+                            onChange={(event) => {
+                                const file = event.target.files?.[0]
+                                event.target.value = ''
+                                if (file) onMore(file)
+                            }}
+                        />
+                    </label>
+                </section>
+            )}
             {!last?.fromList && undoRow}
             {cards.length > 0 && (
                 <ol aria-label="Por resolver" className="flex flex-col gap-2">
@@ -826,7 +877,7 @@ export function Review({
             )}
 
             {/* Para consultar: juntos y más quietos que lo que resuelve o guarda. */}
-            {(photo || listed.length > 0) && (
+            {(photos || listed.length > 0) && (
                 <div className="rounded-2xl border border-line bg-surface [&>*+*]:border-t [&>*+*]:border-line">
                     {listed.length > 0 && (
                         <section>
@@ -981,7 +1032,7 @@ export function Review({
                             )}
                         </section>
                     )}
-                    {photo && <Photo file={photo} zoom={zoom} />}
+                    {photos && <Photos files={photos} zoom={zoom} />}
                 </div>
             )}
             {last?.fromList && undoRow}

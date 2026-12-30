@@ -1,0 +1,80 @@
+'use client'
+
+import { ArrowUpDown, Undo2 } from 'lucide-react'
+import { useState } from 'react'
+import { money } from '@/src/lib/tickets/problems'
+import { loadTickets, replaceTicket, StorageError } from '@/src/lib/tickets/storage'
+import { swapItems, type Swap } from '@/src/lib/tickets/swap'
+import { syncTickets } from '@/src/lib/tickets/sync'
+import { secondary } from './ui'
+
+/** Pregunta por los precios que parecen estar en el renglón de al lado. Nada cambia solo. */
+export function SwapNotice({
+    ticketId,
+    swaps,
+    onClose,
+}: {
+    ticketId: string
+    swaps: Swap[]
+    onClose: () => void
+}) {
+    const [id, setId] = useState(ticketId)
+    const [done, setDone] = useState(false)
+    const [error, setError] = useState('')
+    const ticket = loadTickets().find((saved) => saved.id === id)
+    if (!ticket) return null
+
+    function change() {
+        try {
+            // Dos veces lo mismo lo deja como estaba.
+            setId(replaceTicket(id, { ...ticket!, items: swapItems(ticket!.items, swaps) }).id)
+            setDone(!done)
+            setError('')
+            void syncTickets()
+        } catch (cause) {
+            setError(cause instanceof StorageError ? cause.message : 'No se pudieron cambiar.')
+        }
+    }
+
+    return (
+        <section
+            aria-labelledby="cambiados"
+            className="enter flex flex-col gap-2 rounded-2xl border-2 border-edge bg-surface p-4"
+        >
+            <h2 id="cambiados" className="font-semibold">
+                {done ? 'Listo, los cambiamos' : '¿Estos precios están cambiados de lugar?'}
+            </h2>
+            {!done && (
+                <p className="text-sm text-muted">
+                    Otras personas pagan casi lo contrario. Compáralos con tu ticket.
+                </p>
+            )}
+            <ul className="divide-y divide-line">
+                {swaps.map((pair) => (
+                    <li key={pair[0]} className="py-2">
+                        {pair.map((i) => (
+                            <span key={i} className="flex justify-between gap-3">
+                                <span className="min-w-0 break-words">{ticket.items[i].name}</span>
+                                <span className="shrink-0 font-semibold tabular-nums">
+                                    {money(ticket.items[i].total)}
+                                </span>
+                            </span>
+                        ))}
+                    </li>
+                ))}
+            </ul>
+            {error && <p role="alert">{error}</p>}
+            <button type="button" className={secondary} onClick={change}>
+                {done ? (
+                    <Undo2 aria-hidden className="size-5" />
+                ) : (
+                    <ArrowUpDown aria-hidden className="size-5" />
+                )}
+                {done ? 'Deshacer' : 'Sí, cambiarlos'}
+            </button>
+            <button type="button" className={secondary} onClick={onClose}>
+                {done ? 'Cerrar' : 'No, están bien'}
+            </button>
+        </section>
+    )
+}

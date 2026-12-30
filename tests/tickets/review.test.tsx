@@ -137,7 +137,7 @@ describe('revisión', () => {
         const view = render(
             <Review
                 initial={toDraft(ticket, ticket)}
-                photo={new File(['x'], 'foto.jpg', { type: 'image/jpeg' })}
+                photos={[new File(['x'], 'foto.jpg', { type: 'image/jpeg' })]}
                 readStore={null}
                 storeKeys={[]}
                 onSaved={() => {}}

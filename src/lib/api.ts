@@ -1,4 +1,4 @@
-/** Cliente del backend. El teléfono se identifica con un token aleatorio, sin cuenta. */
+/** Cliente del backend. El teléfono se identifica con un token aleatorio, con o sin cuenta. */
 import { z } from 'zod'
 import { isPromo, type Promo } from './promos'
 
@@ -34,9 +34,30 @@ export function adoptToken(token: string) {
     memoryToken = token
 }
 
+/** El teléfono pasa a ser otro: el siguiente token será nuevo. */
+export function forgetToken() {
+    localStorage.removeItem(TOKEN_KEY)
+    memoryToken = undefined
+}
+
 export class ApiError extends Error {
-    constructor(public readonly status: number) {
+    constructor(
+        public readonly status: number,
+        /** El mensaje del servidor, ya escrito para la persona. */
+        public readonly detail?: string,
+    ) {
         super(`El servidor respondió ${status}`)
+    }
+}
+
+const failure = z.object({ error: z.object({ message: z.string() }) })
+
+async function toError(response: Response) {
+    try {
+        return new ApiError(response.status, failure.parse(await response.json()).error.message)
+    } catch {
+        // Sin cuerpo o con otra forma (un balanceador, por ejemplo): basta el número.
+        return new ApiError(response.status)
     }
 }
 
@@ -48,7 +69,7 @@ export async function request(path: string, init: RequestInit = {}): Promise<unk
     const timer = setTimeout(abort, TIMEOUT)
     try {
         const response = await fetch(`${BASE}${path}`, { ...init, signal: controller.signal })
-        if (!response.ok) throw new ApiError(response.status)
+        if (!response.ok) throw await toError(response)
         return await response.json()
     } finally {
         clearTimeout(timer)

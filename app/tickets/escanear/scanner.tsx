@@ -4,16 +4,30 @@ import { Camera, Check, ImageUp, Lock } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { cancelScan, scanPhoto } from '@/src/lib/tickets/client'
 import { toDraft, type Draft } from '@/src/lib/tickets/draft'
+import { joinReadings } from '@/src/lib/tickets/join'
 import { applyLearning } from '@/src/lib/tickets/learning'
 import type { Progress } from '@/src/lib/tickets/ocr.worker'
-import type { Reason } from '@/src/lib/tickets/parse'
-import { loadLearned } from '@/src/lib/tickets/storage'
+import type { Reading as Read, Reason } from '@/src/lib/tickets/parse'
+import { loadLearned, loadTickets } from '@/src/lib/tickets/storage'
+import { findSwaps, type Swap } from '@/src/lib/tickets/swap'
 import { syncTickets } from '@/src/lib/tickets/sync'
 import { PhotoGuide } from './guide'
 import { Reading } from './reading'
 import { Review } from './review'
+import { SwapNotice } from './swap-notice'
 import { money } from '@/src/lib/tickets/problems'
 import { button, primary } from './ui'
+
+/** Un ticket leído, abierto para revisarlo. */
+interface Open {
+    step: 'review'
+    key: number
+    reading: Read
+    photos: File[]
+    draft: Draft
+    note?: string
+    error?: string
+}
 
 type State =
     | {
@@ -23,14 +37,8 @@ type State =
           /** Se volvió de otra pantalla: el foco necesita un lugar. */
           back?: boolean
       }
-    | { step: 'reading'; file: File; progress: Progress }
-    | {
-          step: 'review'
-          draft: Draft
-          photo: File
-          readStore: string | null
-          storeKeys: string[]
-      }
+    | { step: 'reading'; file: File; progress: Progress; base?: Open }
+    | Open
 
 const picker =
     'cursor-pointer flex-col gap-0! focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary'
@@ -72,45 +80,89 @@ function useFileDrop(active: boolean, onDrop: (files: FileList) => void) {
     return dragging
 }
 
+let opened = 0
+
+function open(reading: Read, photos: File[], say: Pick<Open, 'note' | 'error'> = {}): Open {
+    const { ticket, storeKeys } = reading
+    const reasons = reading.reasons.map((list): Reason[] => [...list])
+    const known = applyLearning(ticket, storeKeys, loadLearned(), (index) =>
+        reasons[index].push({ kind: 'learned', read: ticket.items[index].name }),
+    )
+    const draft = toDraft(ticket, known, { ...reading, reasons })
+    return { step: 'review', key: ++opened, reading, photos, draft, ...say }
+}
+
 export function Scanner() {
     const [state, setState] = useState<State>({ step: 'start' })
+    // Aparte del paso: puede llegar cuando ya se revisa el segundo ticket de la foto.
+    const [swapped, setSwapped] = useState<{ id: string; swaps: Swap[] } | null>(null)
     // Cada lectura tiene su turno: una respuesta cancelada no debe pisar la pantalla.
     const turn = useRef(0)
 
     useEffect(() => cancelScan, [])
 
-    async function scan(file: File | undefined) {
+    /** Con `base`, la foto es otra parte de ese mismo ticket. */
+    async function scan(file: File | undefined, base?: Open) {
         if (!file) return
         const mine = ++turn.current
-        setState({ step: 'reading', file, progress: { stage: 'open' } })
+        if (!base) setSwapped(null)
+        setState({ step: 'reading', file, progress: { stage: 'open' }, base })
         try {
             const reading = await scanPhoto(file, (progress) => {
-                if (mine === turn.current) setState({ step: 'reading', file, progress })
+                if (mine === turn.current) setState({ step: 'reading', file, progress, base })
             })
             if (mine !== turn.current) return
-            const { ticket, storeKeys } = reading
-            const reasons = reading.reasons.map((list): Reason[] => [...list])
-            const known = applyLearning(ticket, storeKeys, loadLearned(), (index) =>
-                reasons[index].push({ kind: 'learned', read: ticket.items[index].name }),
-            )
-            setState({
-                step: 'review',
-                draft: toDraft(ticket, known, { ...reading, reasons }),
-                photo: file,
-                readStore: ticket.store,
-                storeKeys,
-            })
+            if (!base) {
+                const note = reading.next && 'Hay más de un ticket en la foto. Este es el primero.'
+                return setState(open(reading, [file], { note }))
+            }
+            const photos = [...base.photos, file]
+            const joined = joinReadings(base.reading, reading)
+            setState(open(joined, photos, { note: `Juntamos ${photos.length} fotos.` }))
         } catch (error) {
-            if (mine === turn.current)
-                setState({ step: 'start', error: (error as Error).message, back: true })
+            if (mine !== turn.current) return
+            const { message } = error as Error
+            // Una foto mala no echa a perder lo que ya se había leído.
+            if (base) setState(open(base.reading, base.photos, { error: message }))
+            else setState({ step: 'start', error: message, back: true })
         }
     }
 
     function cancel() {
         turn.current++
         cancelScan()
-        setState({ step: 'start', back: true })
+        const base = state.step === 'reading' && state.base
+        setState(base || { step: 'start', back: true })
     }
+
+    /** El siguiente ticket de la misma foto, o null si ya no hay. */
+    const following = ({ reading, photos }: Open, note: string) =>
+        reading.next ? open(reading.next, photos, { note }) : null
+
+    function saved(
+        from: Open,
+        { id, ...totals }: { id: string; items: number; total: number | null },
+    ) {
+        window.scrollTo?.(0, 0)
+        const next = following(from, 'Ticket guardado. Ahora revisa el otro de la foto.')
+        setState(next ?? { step: 'start', saved: totals })
+        // En segundo plano: el ticket ya quedó guardado en el teléfono.
+        void syncTickets()
+        const ticket = loadTickets().find((one) => one.id === id)
+        if (ticket)
+            void findSwaps(ticket).then((swaps) => {
+                if (swaps.length) setSwapped({ id, swaps })
+            })
+    }
+
+    const swapNotice = swapped && (
+        <SwapNotice
+            key={swapped.id}
+            ticketId={swapped.id}
+            swaps={swapped.swaps}
+            onClose={() => setSwapped(null)}
+        />
+    )
 
     const dragging = useFileDrop(state.step === 'start', (files) => {
         if (files.length > 1)
@@ -120,19 +172,37 @@ export function Scanner() {
 
     if (state.step === 'review')
         return (
-            <div>
+            <div className="flex flex-col gap-3">
+                {state.note && (
+                    <p
+                        role="status"
+                        className="enter rounded-xl border-2 border-success bg-surface p-3 font-semibold"
+                    >
+                        {state.note}
+                    </p>
+                )}
+                {state.error && (
+                    <p role="alert" className="enter rounded-xl border-2 border-danger p-3">
+                        {state.error} Tu ticket sigue como estaba.
+                    </p>
+                )}
+                {swapNotice}
                 <Review
+                    key={state.key}
                     initial={state.draft}
-                    photo={state.photo}
-                    readStore={state.readStore}
-                    storeKeys={state.storeKeys}
-                    onSaved={(saved) => {
-                        window.scrollTo?.(0, 0)
-                        setState({ step: 'start', saved })
-                        // En segundo plano: el ticket ya quedó guardado en el teléfono.
-                        void syncTickets()
-                    }}
-                    onDiscard={() => setState({ step: 'start', back: true })}
+                    photos={state.photos}
+                    readStore={state.reading.ticket.store}
+                    storeKeys={state.reading.storeKeys}
+                    onSaved={(result) => saved(state, result)}
+                    onDiscard={() =>
+                        setState(
+                            following(state, 'Este es el otro ticket de la foto.') ?? {
+                                step: 'start',
+                                back: true,
+                            },
+                        )
+                    }
+                    onMore={(file) => void scan(file, state)}
                 />
             </div>
         )
@@ -188,11 +258,15 @@ export function Scanner() {
                     </p>
                 </div>
             )}
+            {swapNotice}
             {/* Recién guardado, el aviso ocupa su lugar y los botones siguen a la vista. */}
             {!state.saved && <PhotoGuide />}
             <div className="flex flex-col gap-1.5 text-center text-balance">
                 <p className="text-[1.0625rem] leading-snug font-semibold">
                     Toma la foto de frente, con buena luz y con todo el ticket dentro.
+                </p>
+                <p className="leading-snug text-muted">
+                    ¿Es muy largo? Empieza por arriba y luego agregas otra foto.
                 </p>
                 <p className="leading-snug text-muted">
                     La foto se procesa en tu teléfono: no se envía a ningún lado.
