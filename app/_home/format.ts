@@ -1,4 +1,5 @@
 import type { Product } from '@/src/lib/api'
+import { sameCity } from '@/src/lib/city'
 
 const currency = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' })
 const dayMonth = new Intl.DateTimeFormat('es-MX', {
@@ -59,10 +60,20 @@ export function longAgo(days: number) {
 export const perUnit = (price: number, content: { amount: number; unit: string }) =>
     `${money(price / content.amount)} por ${content.unit}`
 
-/** «Desde $20.00 en Ley», o null si no hay precio. */
-export const bestPrice = ({ best, unit }: Pick<Product, 'best' | 'unit'>) =>
+/** Dónde vale un precio: nunca se da por hecho. */
+export const placeOf = ({ city, online }: { city?: string; online?: boolean }) =>
+    online ? 'Precio en línea' : (city ?? 'Ciudad sin confirmar')
+
+/** «Desde $20.00 en Ley», o null si no hay precio. Si es de otra ciudad que `city`, lo dice. */
+export const bestPrice = ({ best, unit }: Pick<Product, 'best' | 'unit'>, city = '') =>
     best &&
-    `Desde ${money(best.price)}${unit ? ' por kilo' : ''} en ${best.store}${best.offer ? ', en oferta' : ''}`
+    `Desde ${money(best.price)}${unit ? ' por kilo' : ''} en ${best.store}${best.offer ? ', en oferta' : ''}${
+        best.online
+            ? ' · en línea'
+            : best.city && !(city && sameCity(best.city, city))
+              ? ` · ${best.city}`
+              : ''
+    }`
 
 /** Los nombres del ticket vienen en mayúsculas; solo cambia cómo se ven. */
 export function readable(name: string) {

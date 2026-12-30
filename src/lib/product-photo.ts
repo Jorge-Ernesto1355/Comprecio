@@ -21,6 +21,11 @@ export async function deletePhoto(id: string) {
     await (await caches.open(CACHE)).delete(keyOf(id))
 }
 
+/** Todas, al salir de la cuenta o borrarla. */
+export const forgetPhotos = async () => {
+    if (canKeepPhotos()) await caches.delete(CACHE).catch(() => false)
+}
+
 /** Cuadrada y pequeña; volver a dibujarla también le quita la ubicación y demás datos ocultos. */
 export async function shrink(file: File): Promise<Blob> {
     const image = await createImageBitmap(file)

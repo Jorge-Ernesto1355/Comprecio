@@ -10,7 +10,11 @@ import { loadTickets } from '@/src/lib/tickets/storage'
 import { swapItems, type Swap } from '@/src/lib/tickets/swap'
 import { ticketBoxes, type Line } from './boxes'
 
-vi.mock('@/src/lib/tickets/client', () => ({ scanPhoto: vi.fn(), cancelScan: vi.fn() }))
+vi.mock('@/src/lib/tickets/client', async (original) => ({
+    ...(await original<typeof import('@/src/lib/tickets/client')>()),
+    scanPhoto: vi.fn(),
+    cancelScan: vi.fn(),
+}))
 
 const row = (name: string, total: string): Line => [
     [100, '1'],

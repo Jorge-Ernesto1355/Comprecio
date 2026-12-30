@@ -5,6 +5,7 @@ import { Search } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { getPopular, searchProducts } from '@/src/lib/api'
+import { useCity } from '@/src/lib/city'
 import { bestPrice, shortName } from './format'
 import { Bar, heading, outline, SLOW, useSlow } from './ui'
 
@@ -28,11 +29,15 @@ export function ProductSearch({ ref }: { ref?: React.Ref<SearchHandle> }) {
     }, [typed])
 
     // Se piden al entrar, para que la lista salga de inmediato.
-    const popular = useQuery({ queryKey: ['popular'], queryFn: ({ signal }) => getPopular(signal) })
+    const city = useCity()
+    const popular = useQuery({
+        queryKey: ['popular', city],
+        queryFn: ({ signal }) => getPopular(city, signal),
+    })
     // Cada término tiene su caché; al cambiar se cancela el anterior y nunca se pinta uno viejo.
     const found = useQuery({
-        queryKey: ['search', term],
-        queryFn: ({ signal }) => searchProducts(term, signal),
+        queryKey: ['search', term, city],
+        queryFn: ({ signal }) => searchProducts(term, city, signal),
         enabled: term.length >= 2,
         // En la primera búsqueda lo "anterior" son los más escaneados.
         placeholderData: (previous) => previous ?? popular.data,
@@ -190,7 +195,7 @@ export function ProductSearch({ ref }: { ref?: React.Ref<SearchHandle> }) {
                                     {shortName(product.name)}
                                 </span>
                                 <span className="block text-[0.9375rem] text-muted tabular-nums">
-                                    {bestPrice(product) ?? 'Aún sin precio'}
+                                    {bestPrice(product, city) ?? 'Aún sin precio'}
                                 </span>
                             </li>
                         ))}

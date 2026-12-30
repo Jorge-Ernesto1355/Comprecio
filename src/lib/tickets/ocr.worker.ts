@@ -2,7 +2,7 @@
 import { env } from 'onnxruntime-web'
 import { PaddleOcrService, V6_SMALL_MODEL } from 'ppu-paddle-ocr/web'
 import type { ScanErrorCode } from './errors'
-import { fromRgba, toRgba, workingSize, type Gray } from './image'
+import { fromRgba, photoProblem, toRgba, workingSize, type Gray } from './image'
 import { loadModel, StartError } from './model'
 import type { Reading, TextBox } from './parse'
 import { isTicket, readTicket, rejection } from './read'
@@ -14,6 +14,11 @@ export type WorkerMessage =
     | ({ type: 'progress' } & Progress)
     | { type: 'done'; reading: Reading }
     | { type: 'error'; code: ScanErrorCode }
+
+export interface ScanRequest {
+    file: File
+    force: boolean
+}
 
 const send = (message: WorkerMessage) => self.postMessage(message)
 // El motor se sirve desde la propia página, no desde un CDN ajeno.
@@ -93,10 +98,13 @@ async function decode(file: File): Promise<Gray> {
     }
 }
 
-async function scan(file: File) {
+/** `force`: la persona ya vio el aviso de foto movida y quiere leerla igual. */
+async function scan({ file, force }: ScanRequest) {
     if (typeof OffscreenCanvas === 'undefined') throw new ScanError('unsupported')
     send({ type: 'progress', stage: 'open' })
     const photo = await decode(file)
+    const problem = !force && photoProblem(photo)
+    if (problem) throw new ScanError(problem)
     service ??= start()
     const reader = await service.catch((error) => {
         service = null
@@ -124,7 +132,7 @@ async function scan(file: File) {
     send({ type: 'done', reading })
 }
 
-self.onmessage = ({ data }: MessageEvent<File>) => {
+self.onmessage = ({ data }: MessageEvent<ScanRequest>) => {
     scan(data).catch((error) => {
         if (!(error instanceof ScanError)) console.error(error)
         send({ type: 'error', code: error instanceof ScanError ? error.code : 'failed' })

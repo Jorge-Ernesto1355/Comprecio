@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { LayoutGrid, MapPin } from 'lucide-react'
+import { LayoutGrid, ListChecks, MapPin } from 'lucide-react'
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { getHome } from '@/src/lib/api'
@@ -9,6 +9,7 @@ import { syncTickets, ticketStatus } from '@/src/lib/tickets/sync'
 import { secondaryLink, ServiceError } from '../_error/service-error'
 import { Words } from '../_fx/words'
 import { Banner, BottomNav, Header } from './chrome'
+import { CityPicker } from './city'
 import { ProductSearch, type SearchHandle } from './search'
 import { CheapestIn, HowItWorks, Month, MostBought, Popular } from './summary'
 import { Bar, outline, SLOW, useFailed, useSlow } from './ui'
@@ -119,7 +120,12 @@ export function HomeScreen() {
             <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-7 px-4 pt-5 pb-32 text-base leading-normal break-words">
                 <div className="flex flex-col gap-3">
                     <ProductSearch ref={search} />
+                    <CityPicker />
                     <nav aria-label="Explorar" className="flex flex-wrap gap-2">
+                        <Link href="/canasta" className={`${outline} flex-auto`}>
+                            <ListChecks aria-hidden className="size-5 shrink-0" />
+                            Mi lista
+                        </Link>
                         <Link href="/categorias" className={`${outline} flex-auto`}>
                             <LayoutGrid aria-hidden className="size-5 shrink-0" />
                             Categorías

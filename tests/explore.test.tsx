@@ -226,8 +226,11 @@ describe('ficha del producto', () => {
         expect([...saved.keys()]).toEqual(['/fotos/p1'])
         // Recorta el centro: 600 de lado, 100 desde la izquierda.
         expect(drawImage.mock.calls[0].slice(1, 5)).toEqual([100, 0, 600, 600])
-        // Solo se pidieron los precios: la foto no viajó.
-        expect(fetch).toHaveBeenCalledTimes(1)
+        // Solo se pidieron los precios y las ciudades: la foto no viajó.
+        const asked = fetch.mock.calls.map(([url]) => url.replace(/.*\/api\/v1/, ''))
+        expect(asked.toSorted()).toEqual(['/products/cities', '/products/p1/prices'])
+        for (const [, init] of fetch.mock.calls as unknown as [string, RequestInit?][])
+            expect(init?.body).toBeUndefined()
         await user.click(screen.getByRole('button', { name: 'Quitar foto' }))
         expect(await screen.findByRole('button', { name: 'Poner foto' })).toBeInTheDocument()
         expect(saved.size).toBe(0)

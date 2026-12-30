@@ -5,14 +5,17 @@ import { ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect } from 'react'
 import { ApiError, getCategory } from '@/src/lib/api'
+import { useCity } from '@/src/lib/city'
 import { bestPrice, shortName } from '../../_home/format'
+import { CityPicker } from '../../_home/city'
 import { Screen, Waiting } from '../../_home/screen'
 import { card, heading, main, outline } from '../../_home/ui'
 
 export function CategoryScreen({ slug }: { slug: string }) {
+    const city = useCity()
     const query = useQuery({
-        queryKey: ['category', slug],
-        queryFn: ({ signal }) => getCategory(slug, signal),
+        queryKey: ['category', slug, city],
+        queryFn: ({ signal }) => getCategory(slug, city, signal),
     })
     const { data, error } = query
     const label = data?.label
@@ -38,6 +41,7 @@ export function CategoryScreen({ slug }: { slug: string }) {
             ) : (
                 <>
                     <h2 className={heading}>{label}</h2>
+                    <CityPicker />
                     <ul className="stagger flex flex-col gap-2">
                         {data.products.map((product) => (
                             <li key={product.id}>
@@ -50,7 +54,7 @@ export function CategoryScreen({ slug }: { slug: string }) {
                                             {shortName(product.name)}
                                         </span>{' '}
                                         <span className="block text-[0.9375rem] text-muted">
-                                            {bestPrice(product) ?? 'Sin precio reciente'}
+                                            {bestPrice(product, city) ?? 'Sin precio reciente'}
                                         </span>
                                     </span>
                                     <ChevronRight

@@ -23,13 +23,25 @@ export function cancelScan() {
     worker = null
 }
 
-export function scanPhoto(file: File, onProgress: (progress: Progress) => void): Promise<Reading> {
+/** Una falla con su causa: la pantalla decide si ofrece reintentar. */
+export class ScanFailure extends Error {
+    constructor(readonly code: ScanErrorCode) {
+        super(SCAN_ERRORS[code])
+    }
+}
+
+export function scanPhoto(
+    file: File,
+    onProgress: (progress: Progress) => void,
+    force = false,
+): Promise<Reading> {
     return new Promise((resolve, reject) => {
         const invalid = checkFile(file)
-        if (invalid) return reject(new Error(SCAN_ERRORS[invalid]))
+        if (invalid) return reject(new ScanFailure(invalid))
         const fail = (code: ScanErrorCode) => {
             cancelScan()
-            reject(new Error(SCAN_ERRORS[code]))
+            const offline = code === 'model' && navigator.onLine === false
+            reject(new ScanFailure(offline ? 'offline' : code))
         }
         // Una descarga que se detiene es de conexión, no de la foto.
         let downloading = false
@@ -40,7 +52,7 @@ export function scanPhoto(file: File, onProgress: (progress: Progress) => void):
         try {
             worker ??= new Worker(new URL('./ocr.worker.ts', import.meta.url), { type: 'module' })
         } catch {
-            return reject(new Error(SCAN_ERRORS.unsupported))
+            return reject(new ScanFailure('unsupported'))
         }
         worker.onerror = () => fail('failed')
         worker.onmessage = ({ data }: MessageEvent<WorkerMessage>) => {
@@ -52,6 +64,6 @@ export function scanPhoto(file: File, onProgress: (progress: Progress) => void):
             resolve(data.reading)
         }
         watch()
-        worker.postMessage(file)
+        worker.postMessage({ file, force })
     })
 }

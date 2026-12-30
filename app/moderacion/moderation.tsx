@@ -5,11 +5,14 @@ import Link from 'next/link'
 import { useState } from 'react'
 import {
     changeAccount,
+    dropWord,
     explain,
     getAccounts,
     getActions,
     getProfile,
+    getReadings,
     getReports,
+    getWords,
     moderate,
     REASONS,
     ROLES,
@@ -79,12 +82,14 @@ function NoAccess({ title, action }: { title: string; action: string }) {
     )
 }
 
-type Tab = 'reports' | 'log' | 'accounts'
+type Tab = 'reports' | 'readings' | 'words' | 'log' | 'accounts'
 
 function Moderation({ profile }: { profile: Profile }) {
     const [tab, setTab] = useState<Tab>('reports')
     const tabs: [Tab, string][] = [
         ['reports', 'Reportes'],
+        ['readings', 'Lecturas'],
+        ['words', 'Nombres'],
         ['log', 'Historial'],
         ...(profile.role === 'ADMIN' ? [['accounts', 'Cuentas'] as [Tab, string]] : []),
     ]
@@ -104,6 +109,8 @@ function Moderation({ profile }: { profile: Profile }) {
                 ))}
             </div>
             {tab === 'reports' && <Reports admin={profile.role === 'ADMIN'} />}
+            {tab === 'readings' && <Readings />}
+            {tab === 'words' && <Words />}
             {tab === 'log' && <Log admin={profile.role === 'ADMIN'} />}
             {tab === 'accounts' && <Accounts me={profile.username} />}
         </>
@@ -237,7 +244,95 @@ function ReportCard({
     )
 }
 
+/** Qué tan seguido cuadran solos los tickets de cada tienda. */
+function Readings() {
+    const query = useQuery({ queryKey: ['readings'], queryFn: ({ signal }) => getReadings(signal) })
+    if (denied(query.error)) return <NoAccess title={explain(query.error)} action="Mi cuenta" />
+    if (!query.data) return <Waiting query={query} />
+    return (
+        <section aria-labelledby="lecturas" className="flex flex-col gap-3">
+            <h2 id="lecturas" className={heading}>
+                {query.data.length ? 'Tickets que cuadran solos' : 'Todavía no hay lecturas'}
+            </h2>
+            <p className="text-[0.9375rem] text-muted">
+                Últimas 2 semanas contra los 3 meses anteriores. Con menos de 20 tickets no
+                avisamos.
+            </p>
+            <ul className="flex flex-col gap-3">
+                {query.data.map(({ store, tickets, current, usual, dropped }) => (
+                    <li
+                        key={store}
+                        className={`${card} p-4 ${dropped ? 'border-2 border-danger' : ''}`}
+                    >
+                        <p className="font-semibold">{store}</p>
+                        <p>
+                            {current === null
+                                ? 'Sin tickets recientes'
+                                : `Ahora cuadra el ${current} %`}
+                            {usual !== null && ` · antes el ${usual} %`}
+                        </p>
+                        <p className="text-[0.9375rem] text-muted">
+                            {tickets} {tickets === 1 ? 'ticket reciente' : 'tickets recientes'}
+                        </p>
+                        {dropped && (
+                            <p role="alert" className="mt-1 font-semibold text-danger">
+                                Bajó mucho: quizá la tienda cambió su ticket.
+                            </p>
+                        )}
+                    </li>
+                ))}
+            </ul>
+        </section>
+    )
+}
+
+/** Lo que la app aprendió de las correcciones de varias personas. */
+function Words() {
+    const query = useQuery({ queryKey: ['words'], queryFn: ({ signal }) => getWords(signal) })
+    const { act, busy, message } = useAct()
+    if (denied(query.error)) return <NoAccess title={explain(query.error)} action="Mi cuenta" />
+    if (!query.data) return <Waiting query={query} />
+    return (
+        <section aria-labelledby="nombres" className="flex flex-col gap-3">
+            <h2 id="nombres" className={heading}>
+                {query.data.length ? 'Nombres aprendidos' : 'Todavía no se ha aprendido ninguno'}
+            </h2>
+            <p role="status" className={message ? '' : 'sr-only'}>
+                {message}
+            </p>
+            <ul className="flex flex-col gap-3">
+                {query.data.map((word) => (
+                    <li
+                        key={`${word.storeKey}|${word.read}|${word.name}`}
+                        className={`${card} flex flex-col gap-1 p-4`}
+                    >
+                        <p className="font-semibold [overflow-wrap:anywhere]">{word.name}</p>
+                        <p className="[overflow-wrap:anywhere]">La cámara lee «{word.read}»</p>
+                        <p className="text-[0.9375rem] text-muted">
+                            {word.storeKey} · lo corrigieron {people(word.people)}
+                        </p>
+                        <button
+                            type="button"
+                            aria-disabled={busy}
+                            className={`${outline} mt-1`}
+                            onClick={() =>
+                                void act(
+                                    () => dropWord(word),
+                                    'Ya no se propone. Se puede deshacer en el historial.',
+                                )
+                            }
+                        >
+                            Dejar de usarlo
+                        </button>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    )
+}
+
 const KINDS: Record<string, string> = {
+    'drop-word': 'Quitó un nombre aprendido',
     'hide-price': 'Ocultó un precio',
     'hide-product': 'Ocultó un producto',
     'mute-source': 'Ignoró a quien subió un precio',
@@ -249,7 +344,9 @@ const KINDS: Record<string, string> = {
 
 /** Los cambios de cuentas se deshacen desde la lista de cuentas. */
 const canUndo = ({ kind, undone }: PastAction, admin: boolean) =>
-    !undone && CHOICES.some((choice) => choice.kind === kind && (admin || !choice.admin))
+    !undone &&
+    (kind === 'drop-word' ||
+        CHOICES.some((choice) => choice.kind === kind && (admin || !choice.admin)))
 
 function Log({ admin }: { admin: boolean }) {
     const query = useQuery({ queryKey: ['actions'], queryFn: ({ signal }) => getActions(signal) })

@@ -1,16 +1,19 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { Camera, Check, MapPin } from 'lucide-react'
+import { Camera, Check, ListPlus, MapPin } from 'lucide-react'
 import Link from 'next/link'
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ApiError, getPrices, type StoreHistory } from '@/src/lib/api'
+import { sameCity, useCity } from '@/src/lib/city'
+import { toggleInList, useList } from '@/src/lib/list'
+import { CityPicker } from '../../_home/city'
 import { secondaryLink, ServiceError } from '../../_error/service-error'
 import { RollingNumber } from '../../_fx/rolling-number'
 import { artFor } from '../../_home/art'
 import { BackHeader, headerTitle } from '../../_home/back-header'
 import { offerText, type Promo } from '@/src/lib/promos'
-import { daysSince, longAgo, longDate, money, perUnit, readable } from '../../_home/format'
+import { daysSince, longAgo, longDate, money, perUnit, placeOf, readable } from '../../_home/format'
 import { CategoryIcon } from '../../_home/category-icon'
 import {
     Bar,
@@ -27,13 +30,42 @@ import { History } from './history'
 import { ProductPhoto } from './photo'
 import { ReportPrice } from './report'
 
-type Entry = { store: string; price: number; date: string; offer?: boolean; promo?: Promo }
+type Entry = {
+    store: string
+    price: number
+    date: string
+    offer?: boolean
+    promo?: Promo
+    city?: string
+    online?: boolean
+    people?: number
+}
 type Content = { amount: number; unit: string } | null
 type Similar = Entry & { id: string; name: string }
 type Order = 'low' | 'high' | 'recent'
 
-/** Más de esto y el precio pudo haber cambiado. */
+/** Para los parecidos, que no dicen cuánto dura su precio. */
 const OLD_DAYS = 60
+const keyOf = ({ store, city, online }: Entry) =>
+    `${store}|${city ?? ''}|${online ? 'en línea' : ''}`
+
+/**
+ * Lo que se puede comparar entre sí: una sola ciudad, sin lo de internet. Con varias ciudades y
+ * ninguna elegida, no se dice cuál tienda es la más barata.
+ */
+function byPlace(list: Entry[], city: string) {
+    const stores = list.filter((entry) => !entry.online)
+    const mine = city ? stores.filter((entry) => entry.city && sameCity(entry.city, city)) : []
+    const here = mine.length ? mine : stores.length ? stores : list
+    const places = new Set(here.map((entry) => `${entry.city ?? ''}${entry.online ? '@' : ''}`))
+    return {
+        here,
+        others: list.filter((entry) => !here.includes(entry)),
+        /** Se pidió una ciudad y ahí no hay. */
+        elsewhere: !!city && !mine.length,
+        single: places.size === 1,
+    }
+}
 
 const orders: { value: Order; label: string; compare: (a: Entry, b: Entry) => number }[] = [
     { value: 'low', label: 'Menor precio', compare: (a, b) => a.price - b.price },
@@ -47,8 +79,8 @@ const gap = (a: number, b: number) => Math.round((a - b) * 100) / 100
 const oldNote = (days: number) => `Precio de ${longAgo(days)}. Puede haber cambiado.`
 
 /** El más barato de los precios recientes o, si no hay, de todos. */
-function cheapest(list: Entry[]) {
-    const recent = list.filter((entry) => daysSince(entry.date) <= OLD_DAYS)
+function cheapest(list: Entry[], freshDays: number) {
+    const recent = list.filter((entry) => daysSince(entry.date) <= freshDays)
     const pool = recent.length ? recent : list
     const price = Math.min(...pool.map((entry) => entry.price))
     return {
@@ -104,7 +136,8 @@ export function ProductScreen({ id }: { id: string }) {
                             unit={data.unit}
                             content={data.content}
                             category={data.category}
-                            list={data.prices}
+                            all={data.prices}
+                            freshDays={data.freshDays}
                             history={data.history}
                             similar={data.similar}
                         />
@@ -164,7 +197,8 @@ function Product({
     unit,
     content,
     category,
-    list,
+    all,
+    freshDays,
     history,
     similar,
 }: {
@@ -173,14 +207,19 @@ function Product({
     unit?: 'kilo' | 'pieza' | null
     content?: Content
     category?: { slug: string; label: string }
-    list: Entry[]
+    all: Entry[]
+    freshDays: number
     history: StoreHistory[]
     similar: Similar[]
 }) {
     // Los dibujos son funciones sin estado: se llaman, no se declaran al vuelo.
     const art = artFor(name)?.({ className: 'blur-up size-16' })
-    const best = list.length ? cheapest(list) : null
+    const city = useCity()
+    const { here: list, others: away, elsewhere, single } = byPlace(all, city)
+    const best = list.length ? cheapest(list, freshDays) : null
     const several = list.length > 1
+    const listedIn = new Set(all.map((entry) => entry.store)).size
+    const inList = useList().some((item) => item.productId === id)
     const others = similar.length > 0 && <Alike list={similar} />
 
     return (
@@ -202,8 +241,23 @@ function Product({
                 )}
                 {best && (
                     <p className="text-muted">
-                        Lo encontramos en {list.length} {list.length === 1 ? 'tienda' : 'tiendas'}
+                        Lo encontramos en {listedIn} {listedIn === 1 ? 'tienda' : 'tiendas'}
                     </p>
+                )}
+                {best && (
+                    <button
+                        type="button"
+                        aria-pressed={inList}
+                        className={`${outline} mt-2 aria-pressed:border-primary aria-pressed:bg-primary-soft`}
+                        onClick={() => toggleInList(id, name)}
+                    >
+                        {inList ? (
+                            <Check aria-hidden className="size-5 shrink-0" />
+                        ) : (
+                            <ListPlus aria-hidden className="size-5 shrink-0" />
+                        )}
+                        {inList ? 'Está en mi lista' : 'Agregar a mi lista'}
+                    </button>
                 )}
             </div>
 
@@ -215,12 +269,18 @@ function Product({
                 </div>
             ) : (
                 <>
+                    <CityPicker />
+                    {elsewhere && (
+                        <p role="status" className={`${softCard} p-4`}>
+                            Todavía no tenemos precios en {city}. Estos son de otros lugares.
+                        </p>
+                    )}
                     <section
                         aria-labelledby="destacado"
                         className="rounded-2xl border border-[#a7e3c8] bg-primary-soft p-4 text-center shadow-soft"
                     >
                         <h2 id="destacado" className="font-semibold text-success">
-                            {best.old
+                            {best.old || !single
                                 ? `${several ? 'El más barato' : 'El único precio'} que conocemos`
                                 : several
                                   ? 'El más barato'
@@ -234,6 +294,9 @@ function Product({
                                           ? `${best.winners[0].store} y ${best.winners[1].store}`
                                           : `${best.winners.length} tiendas`
                                   }`}
+                        </p>
+                        <p className={`${small} text-muted`}>
+                            {[...new Set(best.winners.map(placeOf))].join(' y ')}
                         </p>
                         <p className="mt-1 text-[min(2.25rem,11vw)] leading-tight font-bold tracking-tight whitespace-nowrap">
                             <RollingNumber value={best.price} format={money} />
@@ -250,7 +313,12 @@ function Product({
                                 Entre los precios recientes. Hay uno más bajo, pero ya es viejo.
                             </p>
                         )}
-                        {best.savings > 0 && (
+                        {!single && (
+                            <p className={`${small} text-muted`}>
+                                Son precios de varios lugares. Elige tu ciudad para compararlos.
+                            </p>
+                        )}
+                        {single && best.savings > 0 && (
                             <p className={`${small} font-medium text-success`}>
                                 Ahorras {money(best.savings)} contra la tienda más cara
                             </p>
@@ -263,14 +331,31 @@ function Product({
                             </p>
                         )}
                     </section>
-                    <Stores id={id} list={list} best={best} content={content} />
+                    <Stores
+                        id={id}
+                        title="Tiendas que lo tienen"
+                        list={list}
+                        best={best}
+                        single={single}
+                        content={content}
+                        freshDays={freshDays}
+                    />
+                    {away.length > 0 && (
+                        <Stores
+                            id={id}
+                            title="En otras ciudades o en línea"
+                            list={away}
+                            content={content}
+                            freshDays={freshDays}
+                        />
+                    )}
                     <Link href="/tiendas" className={outline}>
                         <MapPin aria-hidden className="size-5 shrink-0" />
                         Ver tiendas cerca de mí
                     </Link>
                     <History history={history} />
                     {others}
-                    {!several && (
+                    {listedIn === 1 && (
                         <div className={`${softCard} p-4 text-center`}>
                             <p>
                                 Solo tenemos el precio de una tienda. Escanea tu ticket y ayuda a
@@ -310,6 +395,9 @@ function Alike({ list }: { list: Similar[] }) {
                                     <span className="min-w-0">{item.store}</span>
                                     <span>{money(item.price)}</span>
                                 </span>
+                                <span className={`${small} block font-medium`}>
+                                    {placeOf(item)}
+                                </span>
                                 <span className={`${small} block text-muted`}>
                                     {days > OLD_DAYS
                                         ? oldNote(days)
@@ -326,15 +414,23 @@ function Alike({ list }: { list: Similar[] }) {
 
 function Stores({
     id,
+    title,
     list,
     best,
+    single = false,
     content,
+    freshDays,
 }: {
     id: string
+    title: string
     list: Entry[]
-    best: ReturnType<typeof cheapest>
+    /** Solo donde se vale comparar. */
+    best?: ReturnType<typeof cheapest>
+    single?: boolean
     content?: Content
+    freshDays: number
 }) {
+    const uid = useId()
     const [order, setOrder] = useState<Order>('low')
     const [moved, setMoved] = useState(false)
     const rows = useRef<HTMLOListElement>(null)
@@ -365,9 +461,9 @@ function Stores({
     }
 
     return (
-        <section aria-labelledby="tiendas">
-            <h2 id="tiendas" className={heading}>
-                Tiendas que lo tienen
+        <section aria-labelledby={uid}>
+            <h2 id={uid} className={heading}>
+                {title}
             </h2>
             {list.length > 1 && (
                 <fieldset className="mt-3">
@@ -380,7 +476,7 @@ function Stores({
                             >
                                 <input
                                     type="radio"
-                                    name="orden"
+                                    name={`orden${uid}`}
                                     className="sr-only"
                                     checked={order === option.value}
                                     onChange={() => sortBy(option.value)}
@@ -400,10 +496,10 @@ function Stores({
             <ol ref={rows} className="stagger mt-3 flex flex-col gap-2">
                 {sorted.map((entry) => {
                     const days = daysSince(entry.date)
-                    const more = gap(entry.price, best.price)
+                    const more = best && single ? gap(entry.price, best.price) : 0
                     return (
-                        <li key={entry.store} className={`${card} p-4`}>
-                            {list.length > 1 && best.winners.includes(entry) && (
+                        <li key={keyOf(entry)} className={`${card} p-4`}>
+                            {single && list.length > 1 && best?.winners.includes(entry) && (
                                 <span className={`${small} block font-bold text-success`}>
                                     El más barato
                                 </span>
@@ -412,6 +508,7 @@ function Stores({
                                 <span className="min-w-0">{entry.store}</span>
                                 <span>{money(entry.price)}</span>
                             </span>
+                            <span className={`${small} block font-medium`}>{placeOf(entry)}</span>
                             {entry.offer && (
                                 <span className={`${small} block font-medium text-success`}>
                                     {offerText(entry)}
@@ -428,9 +525,11 @@ function Stores({
                                 </span>
                             )}
                             <span className={`${small} block text-muted`}>
-                                {days > OLD_DAYS
+                                {days > freshDays
                                     ? oldNote(days)
                                     : `Precio del ${longDate(entry.date)}`}
+                                {entry.people !== undefined &&
+                                    ` · lo ${entry.people === 1 ? 'reportó 1 persona' : `reportaron ${entry.people} personas`}`}
                             </span>
                             <ReportPrice productId={id} store={entry.store} price={entry.price} />
                         </li>

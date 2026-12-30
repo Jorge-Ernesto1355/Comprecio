@@ -17,6 +17,7 @@ import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
 import { useState } from 'react'
 import { getMonth, getPopular, type Home } from '@/src/lib/api'
+import { useCity } from '@/src/lib/city'
 import { RollingNumber } from '../_fx/rolling-number'
 import { AppleArt, artFor, BreadArt, EggArt, MilkArt } from './art'
 import {
@@ -305,7 +306,11 @@ const productPage = (id: string) => `/productos/${encodeURIComponent(id)}`
 /** Lo que más se escanea entre todos; ocupa el lugar de la invitación al primer ticket. */
 export function Popular() {
     // La misma consulta del buscador: no se pide dos veces.
-    const popular = useQuery({ queryKey: ['popular'], queryFn: ({ signal }) => getPopular(signal) })
+    const city = useCity()
+    const popular = useQuery({
+        queryKey: ['popular', city],
+        queryFn: ({ signal }) => getPopular(city, signal),
+    })
     const items = popular.data
     const failed = useFailed(popular)
     return (
@@ -351,7 +356,7 @@ export function Popular() {
                                               {shortName(item.name)}
                                           </span>{' '}
                                           <span className={`${small} block text-muted`}>
-                                              {bestPrice(item) ?? 'Sin precio reciente'}
+                                              {bestPrice(item, city) ?? 'Sin precio reciente'}
                                           </span>
                                       </span>
                                       <ChevronRight
@@ -531,7 +536,7 @@ export function CheapestIn({ items }: { items?: Home['cheapestIn'] }) {
                                     <span>{money(item.price)}</span>
                                 </span>
                                 <span className={`${small} block`}>
-                                    {`En ${item.next.store} cuesta ${money(item.next.price)}. Ahorras ${money(item.difference)}.`}
+                                    {`${item.city ? `En ${item.city}. ` : ''}En ${item.next.store} cuesta ${money(item.next.price)}. Ahorras ${money(item.difference)}.`}
                                 </span>
                                 <span className={`${small} block text-muted`}>
                                     {`Precio del ${longDate(item.date)}`}

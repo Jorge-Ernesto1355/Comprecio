@@ -1,6 +1,10 @@
 /** La cuenta es opcional: junta los tickets de varios teléfonos. El token del teléfono es la sesión. */
 import { z } from 'zod'
 import { ApiError, deviceToken, forgetToken, request } from './api'
+import { CITY_KEY } from './city'
+import { LIST_KEY } from './list'
+import { forgetPhotos } from './product-photo'
+import { forgetPending } from './tickets/pending'
 import { recoverTickets } from './tickets/recover'
 import { forgetTickets, loadDeleted } from './tickets/storage'
 import { forgetMarks, syncIdle, syncTickets, ticketStatus } from './tickets/sync'
@@ -58,7 +62,9 @@ export const bringTickets = () => recoverTickets(deviceToken())
 export class PendingError extends Error {}
 
 /** El teléfono queda como nuevo; los tickets de la cuenta siguen en el servidor. */
-function leaveDevice() {
+async function leaveDevice() {
+    for (const key of [LIST_KEY, CITY_KEY]) localStorage.removeItem(key)
+    await Promise.all([forgetPending(), forgetPhotos()])
     forgetTickets()
     forgetMarks()
     forgetToken()
@@ -69,14 +75,14 @@ export async function signOut() {
     await syncIdle()
     if (ticketStatus().pending || loadDeleted().length) throw new PendingError()
     await send('DELETE', '/account/session')
-    leaveDevice()
+    await leaveDevice()
 }
 
 export async function removeAccount(password: string) {
     // Nada debe estar subiendo: crearía otra vez lo que se borra.
     await syncIdle()
     await send('POST', '/account/remove', { password })
-    leaveDevice()
+    await leaveDevice()
 }
 
 /** Lo que dice el servidor, si lo dice para la persona. */
@@ -149,6 +155,32 @@ export const getAccounts = async (query: string, signal: AbortSignal) =>
     z
         .object({ data: accounts })
         .parse(await read(`/moderation/accounts?q=${encodeURIComponent(query)}`, signal)).data
+
+const readings = z.array(
+    z.object({
+        store: z.string(),
+        tickets: z.number(),
+        current: z.number().nullable(),
+        usual: z.number().nullable(),
+        dropped: z.boolean(),
+    }),
+)
+const words = z.array(
+    z.object({
+        storeKey: z.string(),
+        read: z.string(),
+        name: z.string(),
+        people: z.number(),
+    }),
+)
+export type Word = z.infer<typeof words>[number]
+
+export const getReadings = async (signal: AbortSignal) =>
+    z.object({ data: readings }).parse(await read('/moderation/readings', signal)).data
+export const getWords = async (signal: AbortSignal) =>
+    z.object({ data: words }).parse(await read('/moderation/words', signal)).data
+export const dropWord = ({ storeKey, read, name }: Word) =>
+    send('POST', '/moderation/words/drop', { storeKey, read, name })
 
 export type ActionKind = 'hide-price' | 'hide-product' | 'mute-source' | 'dismiss'
 export const moderate = (kind: ActionKind, { productId, storeKey, price }: Report) =>

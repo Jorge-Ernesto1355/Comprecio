@@ -134,6 +134,9 @@ export function TicketsScreen() {
                             savedId={correcting.id}
                             initial={{
                                 ...toDraft(correcting, correcting),
+                                city: correcting.city ?? '',
+                                online: correcting.online ?? false,
+                                readMatched: correcting.readMatched,
                                 // La suma ya se revisó al guardar: no hubo lectura de la que dudar.
                                 unmatched: false,
                             }}

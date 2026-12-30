@@ -174,7 +174,9 @@ export function toResult(draft: Draft) {
     const items = draft.items.map((item) => {
         // Lo que leyó la cámara, solo si la persona lo cambió: así aprenden los demás.
         const read = item.readName
-        const fixed = read && read !== UNNAMED && read !== item.name.trim()
+        // Lo que ya venía propuesto no es una corrección suya: contaría dos veces.
+        const name = item.name.trim()
+        const fixed = read && read !== UNNAMED && read !== name && item.shownName !== name
         const unitPrice = parseAmount(item.unitPrice)!
         const regularPrice = parseAmount(item.regularPrice)
         return {

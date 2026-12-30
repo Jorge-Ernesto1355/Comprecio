@@ -10,4 +10,4 @@ export async function openItem(user: UserEvent, number = 1) {
 }
 
 export const openData = (user: UserEvent) =>
-    user.click(screen.getByRole('button', { name: 'Cambiar tienda, fecha o total' }))
+    user.click(screen.getByRole('button', { name: 'Cambiar tienda, ciudad, fecha o total' }))

@@ -20,6 +20,8 @@ const remoteSchema = z.object({
     date: z.string().nullable(),
     savedAt: z.string(),
     total: amount.nullable(),
+    city: z.string().max(60).optional(),
+    online: z.boolean().optional(),
     items: z.array(itemSchema),
 })
 

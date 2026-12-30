@@ -2,12 +2,16 @@
 
 import { Camera, Check, ImageUp, Lock } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { cancelScan, scanPhoto } from '@/src/lib/tickets/client'
+import { cancelScan, checkFile, ScanFailure, scanPhoto } from '@/src/lib/tickets/client'
 import { toDraft, type Draft } from '@/src/lib/tickets/draft'
+import type { ScanErrorCode } from '@/src/lib/tickets/errors'
 import { joinReadings } from '@/src/lib/tickets/join'
+import { KIND_NOTES } from '@/src/lib/tickets/kind'
 import { applyLearning } from '@/src/lib/tickets/learning'
 import type { Progress } from '@/src/lib/tickets/ocr.worker'
 import type { Reading as Read, Reason } from '@/src/lib/tickets/parse'
+import { forgetPending, keepPending, loadPending, type Pending } from '@/src/lib/tickets/pending'
+import { applyShared, sharedNames } from '@/src/lib/tickets/shared-names'
 import { loadLearned, loadTickets } from '@/src/lib/tickets/storage'
 import { findSwaps, type Swap } from '@/src/lib/tickets/swap'
 import { syncTickets } from '@/src/lib/tickets/sync'
@@ -16,7 +20,7 @@ import { Reading } from './reading'
 import { Review } from './review'
 import { SwapNotice } from './swap-notice'
 import { money } from '@/src/lib/tickets/problems'
-import { button, primary } from './ui'
+import { button, primary, secondary } from './ui'
 
 /** Un ticket leído, abierto para revisarlo. */
 interface Open {
@@ -27,6 +31,8 @@ interface Open {
     draft: Draft
     note?: string
     error?: string
+    /** Venía guardado a medias: ya tiene correcciones. */
+    resumed?: boolean
 }
 
 type State =
@@ -36,6 +42,8 @@ type State =
           saved?: { items: number; total: number | null }
           /** Se volvió de otra pantalla: el foco necesita un lugar. */
           back?: boolean
+          /** La foto que no se pudo leer: se puede volver a intentar. */
+          retry?: { file: File; force: boolean; label: string }
       }
     | { step: 'reading'; file: File; progress: Progress; base?: Open }
     | Open
@@ -82,14 +90,34 @@ function useFileDrop(active: boolean, onDrop: (files: FileList) => void) {
 
 let opened = 0
 
-function open(reading: Read, photos: File[], say: Pick<Open, 'note' | 'error'> = {}): Open {
+const noNames = new Map<string, string>()
+
+function open(
+    reading: Read,
+    photos: File[],
+    say: Pick<Open, 'note' | 'error'> = {},
+    shared = noNames,
+): Open {
     const { ticket, storeKeys } = reading
     const reasons = reading.reasons.map((list): Reason[] => [...list])
-    const known = applyLearning(ticket, storeKeys, loadLearned(), (index) =>
+    const own = applyLearning(ticket, storeKeys, loadLearned(), (index) =>
         reasons[index].push({ kind: 'learned', read: ticket.items[index].name }),
     )
+    const known = applyShared(ticket, own, shared, reasons)
     const draft = toDraft(ticket, known, { ...reading, reasons })
-    return { step: 'review', key: ++opened, reading, photos, draft, ...say }
+    const note = [say.note, KIND_NOTES[reading.kind]].filter(Boolean).join(' ')
+    return { step: 'review', key: ++opened, reading, photos, draft, ...say, ...(note && { note }) }
+}
+
+/** Lo que falló no fue la foto: vale la pena conservarla. */
+const KEEP: ScanErrorCode[] = ['offline', 'model', 'start', 'failed']
+const RETRY: Partial<Record<ScanErrorCode, string>> = {
+    blurry: 'Leerla de todos modos',
+    dark: 'Leerla de todos modos',
+    offline: 'Leer la foto ahora',
+    model: 'Volver a intentar con esta foto',
+    start: 'Volver a intentar con esta foto',
+    failed: 'Volver a intentar con esta foto',
 }
 
 export function Scanner() {
@@ -99,32 +127,82 @@ export function Scanner() {
     // Cada lectura tiene su turno: una respuesta cancelada no debe pisar la pantalla.
     const turn = useRef(0)
 
+    const [pending, setPending] = useState<Pending | null>(null)
+    const saving = useRef<ReturnType<typeof setTimeout>>(undefined)
+
     useEffect(() => cancelScan, [])
+    useEffect(() => {
+        let gone = false
+        void loadPending().then((found) => !gone && setPending(found))
+        return () => {
+            gone = true
+        }
+    }, [])
+
+    /** Lo corregido se guarda solo, para que cerrar la app no lo pierda. */
+    function keep({ reading, photos }: Open, draft: Draft) {
+        clearTimeout(saving.current)
+        saving.current = setTimeout(() => void keepPending(photos, { reading, draft }), 400)
+    }
+    function forget() {
+        clearTimeout(saving.current)
+        setPending(null)
+        void forgetPending()
+    }
+    function resume({ photos, review }: Pending) {
+        setPending(null)
+        if (!review) return void scan(photos[0])
+        setState({
+            step: 'review',
+            key: ++opened,
+            reading: review.reading,
+            photos,
+            draft: review.draft,
+            note: 'Sigue donde te quedaste.',
+            resumed: true,
+        })
+    }
 
     /** Con `base`, la foto es otra parte de ese mismo ticket. */
-    async function scan(file: File | undefined, base?: Open) {
+    async function scan(file: File | undefined, base?: Open, force = false) {
         if (!file) return
         const mine = ++turn.current
-        if (!base) setSwapped(null)
+        if (!base) {
+            setSwapped(null)
+            setPending(null)
+            // Antes de leer: si la app se cierra o no hay señal, la foto no se pierde.
+            if (!checkFile(file)) void keepPending([file])
+        }
         setState({ step: 'reading', file, progress: { stage: 'open' }, base })
         try {
-            const reading = await scanPhoto(file, (progress) => {
-                if (mine === turn.current) setState({ step: 'reading', file, progress, base })
-            })
+            const reading = await scanPhoto(
+                file,
+                (progress) => {
+                    if (mine === turn.current) setState({ step: 'reading', file, progress, base })
+                },
+                force,
+            )
+            if (mine !== turn.current) return
+            const shared = await sharedNames(reading.ticket.store)
             if (mine !== turn.current) return
             if (!base) {
                 const note = reading.next && 'Hay más de un ticket en la foto. Este es el primero.'
-                return setState(open(reading, [file], { note }))
+                return setState(open(reading, [file], { note }, shared))
             }
             const photos = [...base.photos, file]
             const joined = joinReadings(base.reading, reading)
-            setState(open(joined, photos, { note: `Juntamos ${photos.length} fotos.` }))
+            const note = `Juntamos ${photos.length} fotos.`
+            setState(open(joined, photos, { note }, shared))
         } catch (error) {
             if (mine !== turn.current) return
             const { message } = error as Error
             // Una foto mala no echa a perder lo que ya se había leído.
-            if (base) setState(open(base.reading, base.photos, { error: message }))
-            else setState({ step: 'start', error: message, back: true })
+            if (base) return setState(open(base.reading, base.photos, { error: message }))
+            const code = error instanceof ScanFailure ? error.code : 'failed'
+            const label = RETRY[code]
+            const retry = label ? { file, label, force: !KEEP.includes(code) } : undefined
+            if (!KEEP.includes(code)) void forgetPending()
+            setState({ step: 'start', error: message, back: true, retry })
         }
     }
 
@@ -132,6 +210,7 @@ export function Scanner() {
         turn.current++
         cancelScan()
         const base = state.step === 'reading' && state.base
+        if (!base) forget()
         setState(base || { step: 'start', back: true })
     }
 
@@ -139,12 +218,22 @@ export function Scanner() {
     const following = ({ reading, photos }: Open, note: string) =>
         reading.next ? open(reading.next, photos, { note }) : null
 
+    /** Cada ticket abierto se guarda a medias hasta que se guarda bien o se descarta. */
+    const opened_ = state.step === 'review' ? state : null
+    const openKey = opened_?.key
+    useEffect(() => {
+        if (opened_) keep(opened_, opened_.draft)
+        // Solo al abrir otro: los cambios llegan por `onDraft`.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [openKey])
+
     function saved(
         from: Open,
         { id, ...totals }: { id: string; items: number; total: number | null },
     ) {
         window.scrollTo?.(0, 0)
         const next = following(from, 'Ticket guardado. Ahora revisa el otro de la foto.')
+        if (!next) forget()
         setState(next ?? { step: 'start', saved: totals })
         // En segundo plano: el ticket ya quedó guardado en el teléfono.
         void syncTickets()
@@ -193,15 +282,14 @@ export function Scanner() {
                     photos={state.photos}
                     readStore={state.reading.ticket.store}
                     storeKeys={state.reading.storeKeys}
+                    resumed={state.resumed}
+                    onDraft={(draft) => keep(state, draft)}
                     onSaved={(result) => saved(state, result)}
-                    onDiscard={() =>
-                        setState(
-                            following(state, 'Este es el otro ticket de la foto.') ?? {
-                                step: 'start',
-                                back: true,
-                            },
-                        )
-                    }
+                    onDiscard={() => {
+                        const next = following(state, 'Este es el otro ticket de la foto.')
+                        if (!next) forget()
+                        setState(next ?? { step: 'start', back: true })
+                    }}
                     onMore={(file) => void scan(file, state)}
                 />
             </div>
@@ -238,6 +326,36 @@ export function Scanner() {
                 <p role="alert" className="rounded-xl border-2 border-danger p-3">
                     {state.error}
                 </p>
+            )}
+            {state.retry && (
+                <button
+                    type="button"
+                    className={secondary}
+                    onClick={() => void scan(state.retry!.file, undefined, state.retry!.force)}
+                >
+                    {state.retry.label}
+                </button>
+            )}
+            {pending && !state.retry && (
+                <section
+                    aria-labelledby="a-medias"
+                    className="enter flex flex-col gap-2 rounded-2xl border-2 border-primary bg-surface p-4"
+                >
+                    <h2 id="a-medias" className="font-semibold">
+                        {pending.review ? 'Tienes un ticket a medias' : 'Tienes una foto sin leer'}
+                    </h2>
+                    <p className="text-sm text-muted">
+                        {pending.review
+                            ? `${pending.review.draft.store || 'Tienda sin nombre'}. Tus correcciones siguen ahí.`
+                            : 'Quedó guardada en este teléfono.'}
+                    </p>
+                    <button type="button" className={primary} onClick={() => resume(pending)}>
+                        {pending.review ? 'Continuar' : 'Leerla ahora'}
+                    </button>
+                    <button type="button" className={secondary} onClick={forget}>
+                        Descartarlo
+                    </button>
+                </section>
             )}
             {state.saved && (
                 <div

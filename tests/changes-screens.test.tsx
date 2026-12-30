@@ -75,7 +75,7 @@ describe('mis tickets', () => {
         await click(user, 'Corregir')
         expect(screen.getByRole('heading', { name: 'Corrige tu ticket' })).toBeInTheDocument()
         expect(document.body.textContent).not.toMatch(/foto|escane/i)
-        await click(user, 'Cambiar tienda, fecha o total')
+        await click(user, 'Cambiar tienda, ciudad, fecha o total')
         await user.clear(screen.getByLabelText('Tienda'))
         await user.type(screen.getByLabelText('Tienda'), 'Soriana')
         await click(user, 'Guardar ticket')
@@ -91,7 +91,7 @@ describe('mis tickets', () => {
         const user = page(<TicketsScreen />)
         await user.click((await screen.findAllByRole('button', { expanded: false }))[0])
         await user.click(screen.getAllByRole('button', { name: 'Corregir' })[0])
-        await click(user, 'Cambiar tienda, fecha o total')
+        await click(user, 'Cambiar tienda, ciudad, fecha o total')
         const other = screen.getByLabelText<HTMLInputElement>('Tienda')
         const name = other.value === 'Ley' ? 'Soriana' : 'Ley'
         await user.clear(other)

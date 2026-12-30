@@ -24,11 +24,15 @@ function trend(points: Point[]) {
         : `Igual que ${since}`
 }
 
+/** La misma tienda puede tener otro precio en otra ciudad. */
+const labelOf = ({ store, city, online }: StoreHistory) =>
+    [store, online ? 'en línea' : city].filter(Boolean).join(' · ')
+
 export function History({ history }: { history: StoreHistory[] }) {
     // Con un solo precio no hay historia que contar.
     const stores = history.filter(({ points }) => points.length > 1)
-    const [store, setStore] = useState(stores[0]?.store)
-    const chosen = stores.find((option) => option.store === store) ?? stores[0]
+    const [store, setStore] = useState(stores[0] && labelOf(stores[0]))
+    const chosen = stores.find((option) => labelOf(option) === store) ?? stores[0]
     if (!chosen) return null
     const { points } = chosen
 
@@ -41,20 +45,20 @@ export function History({ history }: { history: StoreHistory[] }) {
                 <label className="mt-3 block">
                     <span className={`${small} text-muted`}>Tienda</span>
                     <select
-                        value={chosen.store}
+                        value={labelOf(chosen)}
                         onChange={(event) => setStore(event.target.value)}
                         className="mt-1 min-h-12 w-full rounded-xl border border-edge bg-surface px-3 text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
                         {stores.map((option) => (
-                            <option key={option.store}>{option.store}</option>
+                            <option key={labelOf(option)}>{labelOf(option)}</option>
                         ))}
                     </select>
                 </label>
             )}
             <div className={`${card} mt-3 p-4`}>
-                {stores.length === 1 && <p className="font-semibold">{chosen.store}</p>}
+                {stores.length === 1 && <p className="font-semibold">{labelOf(chosen)}</p>}
                 <p className="font-medium">{trend(points)}</p>
-                <Chart key={chosen.store} points={points} />
+                <Chart key={labelOf(chosen)} points={points} />
                 <details className="mt-2">
                     <summary className="flex min-h-12 cursor-pointer items-center font-semibold text-primary underline underline-offset-4">
                         Ver los {points.length} precios

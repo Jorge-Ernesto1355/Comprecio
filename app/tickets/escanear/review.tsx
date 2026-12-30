@@ -1,7 +1,8 @@
 'use client'
 
 import { Check, ChevronDown, ImagePlus, Plus, Trash2, Undo2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { loadCity, saveCity } from '@/src/lib/city'
 import {
     arithmeticFails,
     draftMatches,
@@ -131,6 +132,46 @@ interface Undo {
     back?: string
 }
 
+/** Una pregunta que se contesta con un toque; se puede dejar sin contestar. */
+function Choices({
+    label,
+    options,
+    onPick,
+    onOther,
+}: {
+    label: string
+    options: string[]
+    onPick: (value: string) => void
+    onOther?: () => void
+}) {
+    return (
+        <div
+            role="group"
+            aria-label={label}
+            className="flex flex-col gap-2 border-t border-line py-2"
+        >
+            <p className="text-sm">{label}</p>
+            <div className="flex flex-wrap gap-2">
+                {options.map((option) => (
+                    <button
+                        key={option}
+                        type="button"
+                        className={secondary}
+                        onClick={() => onPick(option)}
+                    >
+                        {option}
+                    </button>
+                ))}
+                {onOther && (
+                    <button type="button" className={secondary} onClick={onOther}>
+                        {options.length ? 'En otra ciudad' : 'Escribir la ciudad'}
+                    </button>
+                )}
+            </div>
+        </div>
+    )
+}
+
 const ALL: FieldName[] = ['name', 'quantity', 'unitPrice', 'total']
 
 export function Review({
@@ -142,6 +183,8 @@ export function Review({
     onDiscard,
     savedId,
     onMore,
+    onDraft,
+    resumed = false,
 }: {
     initial: Draft
     photos?: File[]
@@ -153,6 +196,10 @@ export function Review({
     savedId?: string
     /** Lee otra foto del mismo ticket y la junta con lo que hay. */
     onMore?: (photo: File) => void
+    /** Cada cambio, para guardarlo a medias. */
+    onDraft?: (draft: Draft) => void
+    /** Ya trae correcciones de antes: salir sin avisar las perdería. */
+    resumed?: boolean
 }) {
     const correcting = savedId !== undefined
     const [repeated, setRepeated] = useState<SavedTicket | null>(null)
@@ -174,11 +221,17 @@ export function Review({
     const [zoom, setZoom] = useState<Region | null>(null)
     const [learned] = useState(() => Object.values(storeNames(storeKeys, loadLearned())))
     const heading = useRef<HTMLHeadingElement>(null)
-    const nextId = useRef(initial.items.length)
+    const [myCity] = useState(loadCity)
+    // Al continuar uno a medias, los id ya no van del 0 en adelante.
+    const nextId = useRef(Math.max(-1, ...initial.items.map((item) => item.id)) + 1)
     const wanted = useRef<string | null>(null)
     const lastTap = useRef({ at: 0, x: 0, y: 0 })
 
     useEffect(() => heading.current?.focus(), [])
+    const changed = useEffectEvent((next: Draft) => onDraft?.(next))
+    useEffect(() => {
+        if (draft !== initial) changed(draft)
+    }, [draft, initial])
     // El destino del foco puede aparecer hasta que se vuelve a dibujar.
     useEffect(() => {
         if (!wanted.current) return
@@ -492,6 +545,8 @@ export function Review({
                               : [{ read: i.readName, final: i.name }],
                       ),
                   })
+            // La primera ciudad que se escribe es la suya mientras no elija otra.
+            if (result.city && !myCity) saveCity(result.city)
             onSaved({ items: result.items.length, total: result.total, id })
         } catch (cause) {
             setRepeated(null)
@@ -716,6 +771,8 @@ export function Review({
                                 : correcting
                                   ? 'Sin fecha'
                                   : 'Sin fecha en la foto'}
+                            {' · '}
+                            {draft.online ? 'En línea' : draft.city || 'Sin ciudad'}
                         </span>
                     </p>
                     <p className="ml-auto shrink-0 font-display text-[min(1.875rem,13vw)] leading-tight font-bold tabular-nums">
@@ -745,13 +802,35 @@ export function Review({
                     <button
                         type="button"
                         aria-expanded={dataOpen}
-                        aria-label="Cambiar tienda, fecha o total"
+                        aria-label="Cambiar tienda, ciudad, fecha o total"
                         className={`${button} -mr-3 min-w-11 shrink-0 px-3 text-primary-deep underline`}
                         onClick={() => setDataOpen(!dataOpen)}
                     >
                         Editar
                     </button>
                 </div>
+                {!draft.store.trim() && !!draft.maybeStores?.length && !dataOpen && (
+                    <Choices
+                        label="¿En cuál compraste?"
+                        options={draft.maybeStores}
+                        onPick={(store) => change({ store })}
+                    />
+                )}
+                {!draft.city && !draft.online && !dataOpen && (
+                    <Choices
+                        label={
+                            myCity
+                                ? '¿Compraste aquí?'
+                                : '¿En qué ciudad compraste? Sirve para comparar precios.'
+                        }
+                        options={myCity ? [myCity] : []}
+                        onPick={(city) => change({ city })}
+                        onOther={() => {
+                            setDataOpen(true)
+                            wanted.current = 'city'
+                        }}
+                    />
+                )}
                 {dataOpen && (
                     <div className="enter flex flex-col gap-2">
                         <Field
@@ -762,6 +841,25 @@ export function Review({
                             maxLength={120}
                             onChange={(store) => change({ store })}
                         />
+                        {!draft.online && (
+                            <Field
+                                id="city"
+                                label="Ciudad de la tienda"
+                                value={draft.city ?? ''}
+                                placeholder="Ejemplo: Los Mochis, Sin."
+                                maxLength={60}
+                                onChange={(city) => change({ city })}
+                            />
+                        )}
+                        <label className="flex min-h-11 items-center gap-3">
+                            <input
+                                type="checkbox"
+                                checked={!!draft.online}
+                                className="size-6 shrink-0 accent-primary"
+                                onChange={(event) => change({ online: event.target.checked })}
+                            />
+                            Fue un pedido en línea
+                        </label>
                         <Field
                             id="date"
                             label="Fecha"
@@ -790,7 +888,7 @@ export function Review({
                 {summary}
             </p>
             {/* Lo ya corregido se perdería al volver a leer: solo se ofrece antes de tocar nada. */}
-            {onMore && draft === initial && !matches && (
+            {onMore && !resumed && draft === initial && !matches && (
                 <section
                     aria-label="Otra foto del mismo ticket"
                     className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
@@ -1049,7 +1147,7 @@ export function Review({
                 id="discard"
                 type="button"
                 className={`${button} mt-4 rounded-none! border-t border-line px-2 text-sm font-normal text-muted underline`}
-                onClick={() => (draft === initial ? onDiscard() : setDiscarding(true))}
+                onClick={() => (draft === initial && !resumed ? onDiscard() : setDiscarding(true))}
             >
                 {correcting ? 'Salir sin cambios' : 'Descartar y escanear otro'}
             </button>

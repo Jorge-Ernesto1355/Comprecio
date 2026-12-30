@@ -87,6 +87,10 @@ const price = z.object({
         .custom<Promo>((value) => typeof value === 'string' && isPromo(value))
         .optional()
         .catch(undefined),
+    /** Sin ella no se sabe de qué ciudad es. */
+    city: z.string().optional(),
+    /** De un pedido en línea. */
+    online: z.boolean().optional(),
 })
 
 const category = z.object({ slug: z.string(), label: z.string() })
@@ -103,6 +107,8 @@ export type Product = z.infer<typeof product>
 
 const history = z.object({
     store: z.string(),
+    city: z.string().optional(),
+    online: z.boolean().optional(),
     points: z.array(z.object({ date: z.string(), price: z.number() })),
 })
 export type StoreHistory = z.infer<typeof history>
@@ -118,7 +124,10 @@ const productPrices = z.object({
         content: z
             .object({ amount: z.number().positive(), unit: z.enum(['litro', 'kilo', 'pieza']) })
             .nullish(),
-        prices: z.array(price),
+        /** Cuántas personas subieron ese mismo precio. */
+        prices: z.array(price.extend({ people: z.number().optional() })),
+        /** Cuántos días se presume vigente: la fruta, mucho menos que una lata. */
+        freshDays: z.number().default(60),
         history: z.array(history).default(() => []),
         /** Otros productos que podrían ser este mismo. */
         similar: z.array(price.extend({ id: z.string(), name: z.string() })),
@@ -166,21 +175,78 @@ const home = z.object({
 })
 export type Home = z.infer<typeof home>['data']
 
-export const getPopular = async (signal: AbortSignal) =>
-    products.parse(await request('/products/popular', { signal })).data
+/** «?city=…» solo si se eligió una. */
+const inCity = (city: string, start: '?' | '&' = '?') =>
+    city ? `${start}city=${encodeURIComponent(city)}` : ''
+
+export const getPopular = async (city: string, signal: AbortSignal) =>
+    products.parse(await request(`/products/popular${inCity(city)}`, { signal })).data
+
+export const getCities = async (signal: AbortSignal) =>
+    z
+        .object({ data: z.array(z.object({ city: z.string(), tickets: z.number() })) })
+        .parse(await request('/products/cities', { signal })).data
+
+const basket = z.object({
+    data: z.object({
+        items: z.array(z.object({ productId: z.string(), name: z.string(), quantity: z.number() })),
+        gone: z.array(z.string()),
+        stores: z.array(
+            z.object({
+                store: z.string(),
+                city: z.string().optional(),
+                online: z.boolean().optional(),
+                total: z.number(),
+                found: z.number(),
+                complete: z.boolean(),
+                missing: z.array(z.string()),
+                old: z.array(z.string()),
+                conditions: z.array(z.object({ productId: z.string(), promo: z.string() })),
+            }),
+        ),
+        cheapest: z.number().nullable(),
+        substitutes: z.array(
+            z.object({
+                productId: z.string(),
+                options: z.array(price.extend({ id: z.string(), name: z.string() })),
+            }),
+        ),
+    }),
+})
+export type Basket = z.infer<typeof basket>['data']
+
+export const compareBasket = async (
+    items: { productId: string; quantity: number }[],
+    city: string,
+    signal: AbortSignal,
+) =>
+    basket.parse(
+        await request('/products/basket', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ city: city || null, items }),
+            signal,
+        }),
+    ).data
 
 export const getCategories = async (signal: AbortSignal) =>
     z
         .object({ data: z.array(category.extend({ products: z.number() })) })
         .parse(await request('/products/categories', { signal })).data
 
-export const getCategory = async (slug: string, signal: AbortSignal) =>
-    z
-        .object({ data: category.extend({ products: z.array(product) }) })
-        .parse(await request(`/products/categories/${encodeURIComponent(slug)}`, { signal })).data
+export const getCategory = async (slug: string, city: string, signal: AbortSignal) =>
+    z.object({ data: category.extend({ products: z.array(product) }) }).parse(
+        await request(`/products/categories/${encodeURIComponent(slug)}${inCity(city)}`, {
+            signal,
+        }),
+    ).data
 
-export const searchProducts = async (q: string, signal: AbortSignal) =>
-    products.parse(await request(`/products/search?q=${encodeURIComponent(q)}`, { signal })).data
+export const searchProducts = async (q: string, city: string, signal: AbortSignal) =>
+    products.parse(
+        await request(`/products/search?q=${encodeURIComponent(q)}${inCity(city, '&')}`, {
+            signal,
+        }),
+    ).data
 
 export const getPrices = async (id: string, signal: AbortSignal) =>
     productPrices.parse(await request(`/products/${encodeURIComponent(id)}/prices`, { signal }))

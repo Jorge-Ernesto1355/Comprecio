@@ -52,6 +52,32 @@ function percentiles(data: Uint8Array) {
     return { low: at(0.02), high: at(0.98) }
 }
 
+/** Más oscura que esto, ni subiendo el contraste se lee. */
+const DARK = 55
+/**
+ * Qué tan marcados están los bordes de la letra, contra el contraste de la foto. En las 6 fotos
+ * reales da de 0.28 a 0.64; movidas a propósito dejan de leerse por debajo de 0.04.
+ */
+const BLURRY = 0.04
+
+/** Lo que haría perder el tiempo leyendo. Solo detiene lo que de verdad no se lee. */
+export function photoProblem({ data, width, height }: Gray): 'dark' | 'blurry' | null {
+    const { low, high } = percentiles(data)
+    if (high < DARK) return 'dark'
+    const steps = new Array<number>(256).fill(0)
+    let all = 0
+    for (let y = 0; y < height; y += 2) {
+        for (let x = 1; x < width; x++) {
+            const at = y * width + x
+            steps[Math.abs(data[at] - data[at - 1])]++
+            all++
+        }
+    }
+    let seen = 0
+    const edge = steps.findIndex((count) => (seen += count) >= all * 0.99)
+    return edge / Math.max(high - low, 1) < BLURRY ? 'blurry' : null
+}
+
 /** Solo sube el contraste cuando la foto está oscura o deslavada; una buena no se toca. */
 export function enhance(image: Gray): Gray {
     const { low, high } = percentiles(image.data)
