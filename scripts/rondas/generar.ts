@@ -640,6 +640,65 @@ Object.assign(NUEVOS[2], {
     'N-partido+omitido': junta(COMUNES['B-nombre-partido'], COMUNES['B-renglon-omitido']),
 } satisfies Record<string, Problema>)
 
+Object.assign(NUEVOS[3], {
+    // ¿Y si falta?
+    'Q-sin-nada-arriba': (t) => {
+        t.cabeza = []
+        t.fechaTexto = null
+        Object.assign(t.real, { tienda: null, fecha: null, decision: 'revisar' })
+    },
+    'Q-sin-pie-ni-tienda': junta(COMUNES['H-sin-tienda'], COMUNES['G-sin-total']),
+    // ¿Y si se repite?
+    'Q-total-dos-veces': (t) => {
+        t.pie.push(linea('TOTAL', t.real.total!))
+    },
+    'Q-dos-repetidos': junta(COMUNES['B-renglon-repetido'], COMUNES['B-renglon-repetido']),
+    'Q-copia-impresa': (t) => {
+        t.pie.push([[300, 'COPIA CLIENTE']], [[300, 'REIMPRESION']])
+    },
+    // ¿Y si llega tarde o en desorden?
+    'Q-vieja+corta': (t) => ponFecha(t, '14/03/19', '2019-03-14'),
+    'Q-total-antes': (t) => {
+        const en = t.pie.findIndex((l) => l[0][1] === 'TOTAL')
+        const [total] = t.pie.splice(en, 1)
+        t.pie.push(total)
+    },
+    // ¿Y si es mentira?
+    'Q-total-inflado': (t) => {
+        pieCon(t, /^(TOTAL|TARJETA|EFECTIVO|CAMBIO)$/, (l) =>
+            l[0][1] === 'TOTAL' ? [[l[0], derecha(m(c(t.real.total! * 3)), 1130)]] : [],
+        )
+        Object.assign(t.real, { total: c(t.real.total! * 3), decision: 'revisar', descuadre: true })
+    },
+    'Q-dice-que-cuadra': junta(EXTREMOS['B-instruccion-ia'], COMUNES['B-renglon-omitido']),
+    'Q-promo-sin-condicion': (t, azar) => promo(t, azar, '', 2, 1.6),
+    // Combinados
+    'Q-iva+pago-mixto': junta(COMUNES['G-iva-aparte'], (t) =>
+        t.pie.push(linea('VALES', c(t.real.total! / 2))),
+    ),
+    'Q-2x1+cupon+coma': junta(
+        COMUNES['F-2x1'],
+        COMUNES['F-cupon-total'],
+        COMUNES['B-coma-decimal'],
+    ),
+    'Q-recarga+servicio+propina': junta(
+        COMUNES['C-recarga'],
+        COMUNES['C-servicio'],
+        COMUNES['G-propina'],
+    ),
+    'Q-partido+acentos+corta': junta(
+        COMUNES['B-nombre-partido'],
+        COMUNES['B-acentos-rotos'],
+        COMUNES['I-fecha-corta'],
+    ),
+    'Q-html+diez': junta(EXTREMOS['D-html'], COMUNES['E-diez-veces']),
+    'Q-personales+omitido': junta(EXTREMOS['J-datos-personales'], COMUNES['B-renglon-omitido']),
+    'Q-frontera+2x1': (t, azar) => {
+        COMUNES['F-2x1'](t, azar)
+        NUEVOS[2]['N-frontera'](t, azar)
+    },
+} satisfies Record<string, Problema>)
+
 export { EXTREMOS }
 
 /** Pasos que dependen de los tickets anteriores: copias y precios inflados. */

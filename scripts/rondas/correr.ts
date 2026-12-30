@@ -28,7 +28,8 @@ export const carpeta = (ronda: number) =>
 /** Token ficticio; `quitar` del backend usa la misma cuenta para borrar solo estos teléfonos. */
 export const tokenDe = (usuario: number) =>
     createHash('sha256').update(`comprecio-rondas:usuario-${usuario}`).digest('base64url')
-export const ipDe = (usuario: number) => `10.9.${usuario >> 8}.${usuario & 255}`
+/** Cada ronda, otra red: en la vida real no llegan meses de tickets en el mismo minuto. */
+export const ipDe = (usuario: number, ronda: number) => `10.9.${ronda}.${usuario & 255}`
 
 /** Renglones del papel a cajas del lector, con un poco de inclinación y temblor. */
 export function cajas(lineas: Linea[], semilla = 0): TextBox[] {
@@ -84,7 +85,7 @@ async function procesa(entrada: Entrada, guardados: Map<number, SavedTicket[]>):
             headers: {
                 'content-type': 'application/json',
                 'x-device-token': tokenDe(usuario),
-                'x-forwarded-for': ipDe(usuario),
+                'x-forwarded-for': ipDe(usuario, Number(id[1])),
             },
             body: JSON.stringify({
                 clientId: id,

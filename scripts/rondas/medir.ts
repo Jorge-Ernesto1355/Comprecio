@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { crearAzar } from './azar'
-import { API, carpeta, ipDe, tokenDe, type Salida } from './correr'
+import { API, carpeta, tokenDe, type Salida } from './correr'
 import type { RenglonReal, Respuesta } from './generar'
 
 const ronda = Number(process.argv[2])
@@ -366,4 +366,3 @@ if (!detalle) {
     }
 }
 void tokenDe
-void ipDe
