@@ -90,6 +90,16 @@ const profile = {
     tickets: 8,
     devices: 2,
 }
+const achievements = {
+    weeks: 3,
+    badges: [
+        { id: 'primer-ticket', have: 1, need: 1, earned: true },
+        { id: 'cinco-tickets', have: 5, need: 5, earned: true },
+        { id: 'veinticinco-tickets', have: 8, need: 25, earned: false },
+        { id: 'precios-confirmados', have: 0, need: 5, earned: false },
+        { id: 'ayuda-a-tu-ciudad', have: 19, need: 25, earned: false },
+    ],
+}
 const report = {
     productId: COCA,
     product: 'COCA COLA 600ML',
@@ -149,6 +159,10 @@ export async function prepare(context: BrowserContext, { full, signedIn, offline
             return reply(route, { data: { deleted: true, created: true } })
         }
         if (path === '/account') return reply(route, { data: signedIn ? profile : null })
+        if (path === '/achievements')
+            return reply(route, {
+                data: full || signedIn ? achievements : { weeks: 0, badges: [] },
+            })
         if (path === '/home') return reply(route, { data: full ? fullHome : emptyHome })
         if (path === '/products/cities')
             return reply(route, { data: [{ city: 'Los Mochis, Sin.', tickets: 4 }] })

@@ -36,11 +36,24 @@ const profile = z.object({
 })
 export type Profile = z.infer<typeof profile>
 
+const achievements = z.object({
+    data: z.object({
+        /** Semanas seguidas con un ticket que cuadra. */
+        weeks: z.number(),
+        badges: z.array(
+            z.object({ id: z.string(), have: z.number(), need: z.number(), earned: z.boolean() }),
+        ),
+    }),
+})
+
 const recovery = z.object({ data: z.object({ recoveryCode: z.string() }) })
 
 /** null si no se ha entrado a una cuenta. */
 export const getProfile = async (signal: AbortSignal) =>
     z.object({ data: z.nullable(profile) }).parse(await read('/account', signal)).data
+
+export const getAchievements = async (signal: AbortSignal) =>
+    achievements.parse(await read('/achievements', signal)).data
 
 /** Devuelve el código de recuperación: solo se enseña esta vez. */
 export const signUp = async (username: string, password: string) =>

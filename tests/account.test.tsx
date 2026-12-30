@@ -93,6 +93,34 @@ describe('mi cuenta', () => {
         expect(called('POST', '/tickets')).toHaveLength(1)
     })
 
+    it('enseña las insignias que manda el servidor y nada si no las conoce', async () => {
+        const badges = [
+            { id: 'primer-ticket', have: 1, need: 1, earned: true },
+            { id: 'cinco-tickets', have: 3, need: 5, earned: false },
+            { id: 'una-del-futuro', have: 1, need: 1, earned: true },
+        ]
+        serve({
+            'GET /account': () => ok(profile),
+            'GET /achievements': () => ok({ weeks: 2, badges }),
+        })
+        show(<AccountScreen />)
+        const section = await screen.findByRole('region', { name: 'Tus insignias' })
+        expect(within(section).getAllByRole('listitem')).toHaveLength(2)
+        expect(within(section).getByText('Ganada')).toBeInTheDocument()
+        expect(within(section).getByText('3 de 5')).toBeInTheDocument()
+        expect(within(section).getByText('2 semanas seguidas ayudando')).toBeInTheDocument()
+        cleanup()
+
+        serve({
+            'GET /account': () => ok(profile),
+            'GET /achievements': () => fail(404, 'No existe'),
+        })
+        show(<AccountScreen />)
+        expect(await screen.findByRole('heading', { name: 'ana_1' })).toBeInTheDocument()
+        await waitFor(() => expect(called('GET', '/achievements')).toHaveLength(2))
+        expect(screen.queryByText('Tus insignias')).not.toBeInTheDocument()
+    })
+
     it('dice el error del servidor y no pierde lo escrito', async () => {
         serve({
             'GET /account': () => ok(null),

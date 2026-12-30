@@ -26,6 +26,7 @@ import { Button } from '../_ui/button'
 import { Card } from '../_ui/card'
 import { Field } from '../_ui/field'
 import { Alert } from '../_ui/alert'
+import { Badges } from './badges'
 
 const ROLE_NAMES = { USER: 'Usuario', MODERATOR: 'Moderador', ADMIN: 'Administrador' }
 
@@ -66,7 +67,10 @@ export function AccountScreen() {
                     }}
                 />
             ) : (
-                <SignedOut onEntered={entered} />
+                <>
+                    <SignedOut onEntered={entered} />
+                    <Badges />
+                </>
             )}
         </>
     )
@@ -354,6 +358,8 @@ function ProfileCards({
                     Ver mis tickets
                 </Button>
             </Card>
+
+            <Badges />
 
             {moderates && (
                 <Card
