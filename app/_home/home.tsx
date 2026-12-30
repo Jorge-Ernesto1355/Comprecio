@@ -6,13 +6,15 @@ import Link from 'next/link'
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { getHome } from '@/src/lib/api'
 import { syncTickets, ticketStatus } from '@/src/lib/tickets/sync'
-import { secondaryLink, ServiceError } from '../_error/service-error'
+import { ServiceError } from '../_error/service-error'
 import { Words } from '../_fx/words'
 import { Banner, Header } from './chrome'
 import { CityPicker } from './city'
 import { ProductSearch, type SearchHandle } from './search'
 import { CheapestIn, HowItWorks, Month, MostBought, Popular } from './summary'
-import { Bar, outline, SLOW, useFailed, useSlow } from './ui'
+import { SLOW, useFailed, useSlow } from './ui'
+import { Button } from '../_ui/button'
+import { Skeleton } from '../_ui/skeleton'
 
 function subscribe(change: () => void) {
     window.addEventListener('online', change)
@@ -101,9 +103,12 @@ export function HomeScreen() {
                         autoRetry
                         busy={home.isFetching}
                         secondary={
-                            <a href="/tickets/escanear" data-sound className={secondaryLink}>
+                            <Button
+                                variant="link"
+                                render={<a href="/tickets/escanear" data-sound />}
+                            >
                                 Escanear ticket
-                            </a>
+                            </Button>
                         }
                     >
                         {!online && <p>Revisa tu wifi o tus datos.</p>}
@@ -130,22 +135,34 @@ export function HomeScreen() {
                     </p>
                     {/* Aquí y no arriba: a media pantalla ya los alcanza el pulgar. */}
                     <nav aria-label="Explorar" className="mt-4 flex flex-wrap gap-2">
-                        <Link href="/canasta" className={`${outline} flex-auto`}>
+                        <Button
+                            variant="outline"
+                            className="flex-auto"
+                            render={<Link href="/canasta" />}
+                        >
                             <ListChecks aria-hidden className="size-5 shrink-0" />
                             Mi lista
-                        </Link>
-                        <Link href="/categorias" className={`${outline} flex-auto`}>
+                        </Button>
+                        <Button
+                            variant="outline"
+                            className="flex-auto"
+                            render={<Link href="/categorias" />}
+                        >
                             <LayoutGrid aria-hidden className="size-5 shrink-0" />
                             Categorías
-                        </Link>
-                        <Link href="/tiendas" className={`${outline} flex-auto`}>
+                        </Button>
+                        <Button
+                            variant="outline"
+                            className="flex-auto"
+                            render={<Link href="/tiendas" />}
+                        >
                             <MapPin aria-hidden className="size-5 shrink-0" />
                             Tiendas cerca
-                        </Link>
+                        </Button>
                     </nav>
                 </div>
                 {/* La invitación es solo para quien aún no sube su primer ticket. */}
-                {!hasTickets && (tickets ? <Banner /> : <Bar className="h-56 w-full" />)}
+                {!hasTickets && (tickets ? <Banner /> : <Skeleton className="h-56 w-full" />)}
 
                 {loading && (
                     <p role="status" className={slow ? '-mb-4' : 'sr-only'}>

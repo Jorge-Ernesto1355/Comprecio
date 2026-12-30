@@ -25,7 +25,7 @@ import { CameraTicketArt, ScanArt, ScanMark } from './art'
 import { useNavVisibility } from './nav-scroll'
 import { SearchSheet } from './search'
 import { leaveSheet, openFrom, Sheet } from './sheet'
-import { main } from './ui'
+import { Button } from '../_ui/button'
 
 // Carga completa: el escáner necesita sus propios encabezados para usar varios hilos.
 const SCAN = '/tickets/escanear'
@@ -107,7 +107,7 @@ function MoreSheet({ label, onClose }: { label: string; onClose: () => void }) {
             onClose()
         },
     })
-    const option = `${focus} press flex min-h-14 min-w-0 items-center gap-[12px] rounded-xl border border-line p-[8px] hover:bg-primary-soft aria-[current]:border-primary aria-[current]:bg-primary-soft`
+    const option = `${focus} press flex min-h-14 min-w-0 items-center gap-[12px] rounded-lg border border-line p-[8px] shadow-xs/5 hover:bg-primary-soft aria-[current]:border-primary aria-[current]:bg-primary-soft`
     const icon =
         'flex size-[40px] shrink-0 items-center justify-center rounded-full bg-primary-soft text-success'
     const text = 'min-w-0 flex-1 text-[min(1rem,8vw)] leading-tight font-semibold'
@@ -160,10 +160,10 @@ export function Banner() {
                 <ScanArt className="mx-auto h-auto w-[min(5.5rem,22vw)] shrink-0" />
             </div>
             {/* Medidas en px: con letra muy grande el texto pasa de renglón sin salirse. */}
-            <a
-                href={SCAN}
-                data-sound
-                className={`${main} mt-3 min-h-14 w-full gap-[10px] px-[10px] text-[1.125rem] focus-visible:outline-white`}
+            <Button
+                size="lg"
+                className="mt-3 w-full focus-visible:outline-white"
+                render={<a href={SCAN} data-sound />}
             >
                 <span
                     aria-hidden
@@ -173,7 +173,7 @@ export function Banner() {
                 </span>
                 <span className="min-w-0 flex-1 text-center leading-snug">Escanear ticket</span>
                 <ArrowRight aria-hidden className="size-[22px] shrink-0" />
-            </a>
+            </Button>
             <p className="mt-2 text-center text-[0.9375rem] leading-snug text-[#cbd5e1]">
                 Toma una foto o elige una que ya tengas
             </p>

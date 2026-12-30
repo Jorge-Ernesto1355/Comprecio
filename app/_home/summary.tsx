@@ -31,12 +31,14 @@ import {
     shiftMonth,
     shortName,
 } from './format'
-import { Bar, card, heading, outline, softCard, useFailed } from './ui'
+import { heading, useFailed } from './ui'
+import { Button } from '../_ui/button'
+import { Badge } from '../_ui/badge'
+import { Card } from '../_ui/card'
+import { Skeleton } from '../_ui/skeleton'
 
 const small = 'text-[0.9375rem]'
 const iconBox = 'flex items-center justify-center rounded-lg'
-
-const arrow = `${card} press flex size-[48px] shrink-0 items-center justify-center rounded-full text-primary-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-disabled:cursor-default aria-disabled:text-muted aria-disabled:opacity-40`
 
 /**
  * El gasto y ahorro de un mes; abre en el actual y deja recorrer los pasados.
@@ -118,16 +120,17 @@ export function Month({ home, first }: { home?: Home; first: boolean }) {
                         const off = target < oldest || target > current
                         const Chevron = by < 0 ? ChevronLeft : ChevronRight
                         return (
-                            <button
+                            <Button
                                 key={by}
-                                type="button"
+                                variant="outline"
+                                size="icon"
                                 aria-label={`Ver ${label(target)}`}
                                 aria-disabled={off}
-                                className={`${arrow} ${by < 0 ? 'order-first' : 'order-last'}`}
+                                className={`aria-disabled:cursor-default aria-disabled:opacity-40 ${by < 0 ? 'order-first' : 'order-last'}`}
                                 onClick={() => !off && go(target)}
                             >
                                 <Chevron aria-hidden className="size-[24px]" />
-                            </button>
+                            </Button>
                         )
                     })}
                     <p className="min-w-0 text-center text-[min(1rem,5vw)] font-semibold">
@@ -139,24 +142,24 @@ export function Month({ home, first }: { home?: Home; first: boolean }) {
                 {moved ? `${stale ? 'Cargando' : 'Mostrando'} ${name}` : ''}
             </p>
             {failed ? (
-                <div role="alert" className={`${softCard} mt-3 p-4`}>
+                <Card role="alert" tone="soft" className="mt-3 p-4">
                     <p>No pudimos cargar {name}.</p>
-                    <button
-                        type="button"
+                    <Button
                         data-sound
                         aria-disabled={query.isFetching}
-                        className={`${outline} mt-2 w-full`}
                         onClick={() => void query.refetch({ cancelRefetch: false })}
+                        variant="outline"
+                        className="mt-2 w-full"
                     >
                         {query.isFetching ? 'Reintentando…' : 'Intentar de nuevo'}
-                    </button>
-                </div>
+                    </Button>
+                </Card>
             ) : (
                 <div aria-busy={stale} className={stale ? 'opacity-50' : ''}>
                     <div aria-hidden={stale || undefined}>
                         {/* Lado a lado; solo se apilan con letra muy grande. */}
                         <dl className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-3">
-                            <div className="rounded-2xl border border-[#a7e3c8] bg-primary-soft p-3 shadow-soft">
+                            <Card tone="accent" className="p-3">
                                 <span
                                     aria-hidden
                                     className={`${iconBox} size-9 bg-[#d1f6e5] text-success`}
@@ -179,21 +182,17 @@ export function Month({ home, first }: { home?: Home; first: boolean }) {
                                                     saved
                                                 )}
                                             </span>
-                                            <span
-                                                className={`${small} mt-1.5 inline-block rounded-xl bg-[#d1f6e5] px-2 py-0.5 leading-snug font-medium text-success`}
-                                            >
-                                                {note}
-                                            </span>
+                                            <Badge className="mt-1.5">{note}</Badge>
                                         </>
                                     ) : (
                                         <>
-                                            <Bar className="mt-1 h-7 w-28" />
-                                            <Bar className="mt-2 h-6 w-full" />
+                                            <Skeleton className="mt-1 h-7 w-28" />
+                                            <Skeleton className="mt-2 h-6 w-full" />
                                         </>
                                     )}
                                 </dd>
-                            </div>
-                            <div className={`${softCard} p-3`}>
+                            </Card>
+                            <Card tone="soft" className="p-3">
                                 <span
                                     aria-hidden
                                     className={`${iconBox} size-9 bg-line text-muted`}
@@ -218,12 +217,12 @@ export function Month({ home, first }: { home?: Home; first: boolean }) {
                                         </>
                                     ) : (
                                         <>
-                                            <Bar className="mt-1 h-7 w-24" />
-                                            <Bar className="mt-2 h-6 w-full" />
+                                            <Skeleton className="mt-1 h-7 w-24" />
+                                            <Skeleton className="mt-2 h-6 w-full" />
                                         </>
                                     )}
                                 </dd>
-                            </div>
+                            </Card>
                         </dl>
                         {phrase ? (
                             <p className={`${small} mt-2 flex gap-1.5 text-muted`}>
@@ -234,28 +233,20 @@ export function Month({ home, first }: { home?: Home; first: boolean }) {
                                 {phrase}
                             </p>
                         ) : (
-                            <Bar className="mt-2 h-6 w-3/4" />
+                            <Skeleton className="mt-2 h-6 w-3/4" />
                         )}
                     </div>
                 </div>
             )}
             {offerLast && (
-                <button
-                    type="button"
-                    className={`${outline} mt-2 w-full`}
-                    onClick={() => go(latest)}
-                >
+                <Button onClick={() => go(latest)} variant="outline" className="mt-2 w-full">
                     Ver {label(latest)}
-                </button>
+                </Button>
             )}
             {past && shiftMonth(past, 1) !== current && (
-                <button
-                    type="button"
-                    className={`${outline} mt-2 w-full`}
-                    onClick={() => go(current!)}
-                >
+                <Button onClick={() => go(current!)} variant="outline" className="mt-2 w-full">
                     Volver a {label(current!)}
-                </button>
+                </Button>
             )}
         </section>
     )
@@ -299,7 +290,6 @@ const samples = [
     { Art: AppleArt, label: 'Manzana', term: 'manzana' },
 ]
 
-const tile = `${card} lift hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`
 const fourTiles = 'mt-3 grid grid-cols-[repeat(auto-fit,minmax(4rem,1fr))] gap-2'
 const productPage = (id: string) => `/productos/${encodeURIComponent(id)}`
 
@@ -320,30 +310,31 @@ export function Popular() {
             </h2>
             <p className={`${small} mt-0.5 text-muted`}>Entre todos los que usan Comprecio</p>
             {failed ? (
-                <div role="alert" className={`${softCard} mt-3 p-4`}>
+                <Card role="alert" tone="soft" className="mt-3 p-4">
                     <p>No pudimos cargar los productos.</p>
-                    <button
-                        type="button"
+                    <Button
                         data-sound
                         aria-disabled={popular.isFetching}
-                        className={`${outline} mt-2 w-full`}
                         onClick={() => void popular.refetch({ cancelRefetch: false })}
+                        variant="outline"
+                        className="mt-2 w-full"
                     >
                         {popular.isFetching ? 'Reintentando…' : 'Intentar de nuevo'}
-                    </button>
-                </div>
+                    </Button>
+                </Card>
             ) : items?.length === 0 ? (
-                <p className={`${softCard} ${small} mt-3 p-4 text-muted`}>
+                <Card tone="soft" className={`${small} mt-3 p-4 text-muted`} render={<p />}>
                     Todavía no hay productos. Aparecerán cuando se escaneen más tickets.
-                </p>
+                </Card>
             ) : (
                 <ol className="stagger mt-3 grid grid-cols-1 gap-2 md:grid-cols-2">
                     {items
                         ? items.map((item, i) => (
                               <li key={item.id}>
-                                  <Link
-                                      href={productPage(item.id)}
-                                      className={`${tile} flex min-h-16 w-full items-center gap-3 p-3 text-left`}
+                                  <Card
+                                      press
+                                      className="flex min-h-16 w-full items-center gap-3 p-3 text-left"
+                                      render={<Link href={productPage(item.id)} />}
                                   >
                                       <span
                                           aria-hidden
@@ -363,14 +354,14 @@ export function Popular() {
                                           aria-hidden
                                           className="size-5 shrink-0 text-edge"
                                       />
-                                  </Link>
+                                  </Card>
                               </li>
                           ))
                         : [0, 1, 2, 3, 4].map((row) => (
-                              <li key={row} aria-hidden className={`${card} min-h-16 p-3`}>
-                                  <Bar className="h-5 w-1/2" />
-                                  <Bar className="mt-2 h-4 w-3/4" />
-                              </li>
+                              <Card key={row} className="min-h-16 p-3" render={<li aria-hidden />}>
+                                  <Skeleton className="h-5 w-1/2" />
+                                  <Skeleton className="mt-2 h-4 w-3/4" />
+                              </Card>
                           ))}
                 </ol>
             )}
@@ -400,10 +391,10 @@ export function MostBought({
             {!items ? (
                 <div className={fourTiles}>
                     {samples.map(({ term }) => (
-                        <div key={term} className={`${card} p-2`}>
-                            <Bar className="mx-auto size-12" />
-                            <Bar className="mt-2 h-6 w-full" />
-                        </div>
+                        <Card key={term} className="p-2">
+                            <Skeleton className="mx-auto size-12" />
+                            <Skeleton className="mt-2 h-6 w-full" />
+                        </Card>
                     ))}
                 </div>
             ) : empty ? (
@@ -411,11 +402,16 @@ export function MostBought({
                     <ul className={fourTiles}>
                         {samples.map(({ Art, label, term }) => (
                             <li key={term} className="flex">
-                                <button
-                                    type="button"
-                                    aria-label={`Buscar precio de ${label.toLowerCase()}`}
-                                    className={`${tile} relative flex min-h-24 w-full flex-col items-center justify-end gap-1 pt-5 pb-2`}
-                                    onClick={() => onFind(term)}
+                                <Card
+                                    press
+                                    className="flex min-h-24 w-full cursor-pointer flex-col items-center justify-end gap-1 pt-5 pb-2"
+                                    render={
+                                        <button
+                                            type="button"
+                                            aria-label={`Buscar precio de ${label.toLowerCase()}`}
+                                            onClick={() => onFind(term)}
+                                        />
+                                    }
                                 >
                                     <Search
                                         aria-hidden
@@ -423,11 +419,11 @@ export function MostBought({
                                     />
                                     <Art className="blur-up size-12" />
                                     <span className={`${small} font-semibold`}>{label}</span>
-                                </button>
+                                </Card>
                             </li>
                         ))}
                     </ul>
-                    <div className={`${softCard} mt-3 flex flex-wrap items-center gap-3 p-4`}>
+                    <Card tone="soft" className="mt-3 flex flex-wrap items-center gap-3 p-4">
                         <div className="min-w-0 flex-1 basis-40">
                             <p className="font-semibold">Aquí verás lo que más compras</p>
                             <p className={`${small} mt-1 leading-snug text-muted`}>
@@ -441,7 +437,7 @@ export function MostBought({
                         >
                             <ShoppingBasket className="size-6" />
                         </span>
-                    </div>
+                    </Card>
                 </>
             ) : (
                 <ul className={ownTiles}>
@@ -449,9 +445,10 @@ export function MostBought({
                         const Art = artFor(item.name)
                         return (
                             <li key={item.productId} className="flex min-w-0">
-                                <Link
-                                    href={productPage(item.productId)}
-                                    className={`${tile} flex w-full min-w-0 flex-col items-start gap-0.5 p-3 text-left`}
+                                <Card
+                                    press
+                                    className="flex w-full min-w-0 flex-col items-start gap-0.5 p-3 text-left"
+                                    render={<Link href={productPage(item.productId)} />}
                                 >
                                     {Art ? (
                                         <Art className="blur-up size-10" />
@@ -476,7 +473,7 @@ export function MostBought({
                                         {daysAgo(item.date)}
                                     </span>
                                     {item.change && <Change {...item.change} />}
-                                </Link>
+                                </Card>
                             </li>
                         )
                     })}
@@ -507,26 +504,27 @@ export function CheapestIn({ items }: { items?: Home['cheapestIn'] }) {
                 Más barato en…
             </h2>
             {!items ? (
-                <div className={`${card} mt-3 p-4`}>
-                    <Bar className="h-6 w-1/2" />
-                    <Bar className="mt-2 h-7 w-11/12" />
-                    <Bar className="mt-2 h-6 w-2/3" />
-                </div>
+                <Card className="mt-3 p-4">
+                    <Skeleton className="h-6 w-1/2" />
+                    <Skeleton className="mt-2 h-7 w-11/12" />
+                    <Skeleton className="mt-2 h-6 w-2/3" />
+                </Card>
             ) : !items.length ? (
-                <div className={`${softCard} mt-3 flex items-center gap-3 p-4`}>
+                <Card tone="soft" className="mt-3 flex items-center gap-3 p-4">
                     <p className={`${small} min-w-0 flex-1 leading-snug text-muted`}>
                         Cuando un producto tuyo tenga precio en dos tiendas, aquí te diremos en cuál
                         cuesta menos.
                     </p>
                     <Store aria-hidden className="size-8 shrink-0 text-[#94a3b8]" />
-                </div>
+                </Card>
             ) : (
                 <ul className="mt-3 grid gap-3 md:grid-cols-2">
                     {items.map((item) => (
                         <li key={item.productId} className="flex">
-                            <Link
-                                href={productPage(item.productId)}
-                                className={`${tile} block w-full p-4 tabular-nums`}
+                            <Card
+                                press
+                                className="block w-full p-4 tabular-nums"
+                                render={<Link href={productPage(item.productId)} />}
                             >
                                 <span className="line-clamp-3 font-semibold">
                                     {shortName(item.name)}
@@ -541,7 +539,7 @@ export function CheapestIn({ items }: { items?: Home['cheapestIn'] }) {
                                 <span className={`${small} block text-muted`}>
                                     {`Precio del ${longDate(item.date)}`}
                                 </span>
-                            </Link>
+                            </Card>
                         </li>
                     ))}
                 </ul>
