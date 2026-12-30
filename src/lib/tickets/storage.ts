@@ -2,51 +2,51 @@
  * Único lugar que toca el almacenamiento del teléfono; después se puede cambiar por el backend.
  * Solo se guardan tienda, fecha, productos y precios: ni la foto ni el texto leído.
  */
-import { z } from 'zod'
+import * as z from 'zod/mini'
 import { isPromo, type Promo } from '../promos'
 import { emptyLearned, learn, type Correction } from './learning'
 
 export const TICKETS_KEY = 'comprecio:tickets:v1'
 
-const amount = z.number().finite().nonnegative()
+const amount = z.number().check(z.nonnegative())
 export const itemSchema = z.object({
-    name: z.string().max(120),
+    name: z.string().check(z.maxLength(120)),
     quantity: amount,
     unitPrice: amount,
-    regularPrice: amount.nullable(),
-    promo: z.custom<Promo>((value) => typeof value === 'string' && isPromo(value)).optional(),
+    regularPrice: z.nullable(amount),
+    promo: z.optional(z.custom<Promo>((value) => typeof value === 'string' && isPromo(value))),
     total: amount,
     needsReview: z.boolean(),
-    readName: z.string().max(120).optional(),
+    readName: z.optional(z.string().check(z.maxLength(120))),
 })
 const ticketSchema = z.object({
     id: z.string(),
     savedAt: z.string(),
-    store: z.string().max(120).nullable(),
-    date: z.string().nullable(),
-    total: amount.nullable(),
+    store: z.nullable(z.string().check(z.maxLength(120))),
+    date: z.nullable(z.string()),
+    total: z.nullable(amount),
     totalMatches: z.boolean(),
-    city: z.string().max(60).optional(),
-    online: z.boolean().optional(),
-    readMatched: z.boolean().optional(),
+    city: z.optional(z.string().check(z.maxLength(60))),
+    online: z.optional(z.boolean()),
+    readMatched: z.optional(z.boolean()),
     items: z.array(itemSchema),
 })
 export type SavedTicket = z.infer<typeof ticketSchema>
 
 // Cada parte se valida por separado: un ticket dañado no borra los demás ni lo aprendido.
 const dataSchema = z.object({
-    tickets: z.array(z.unknown()).catch([]),
-    stores: z.record(z.string(), z.string()).catch({}),
-    names: z.record(z.string(), z.record(z.string(), z.string())).catch({}),
+    tickets: z.catch(z.array(z.unknown()), []),
+    stores: z.catch(z.record(z.string(), z.string()), {}),
+    names: z.catch(z.record(z.string(), z.record(z.string(), z.string())), {}),
     /** Borrados que el servidor aún no confirma; va en la misma clave que los tickets. */
-    deleted: z.array(z.string()).catch(() => []),
+    deleted: z.catch(z.array(z.string()), () => []),
 })
 
 const intactSchema = z.object({
     tickets: z.array(ticketSchema),
     stores: z.record(z.string(), z.string()),
     names: z.record(z.string(), z.record(z.string(), z.string())),
-    deleted: z.array(z.string()).optional(),
+    deleted: z.optional(z.array(z.string())),
 })
 
 export class StorageError extends Error {}

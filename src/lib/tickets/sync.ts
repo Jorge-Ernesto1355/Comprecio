@@ -2,7 +2,7 @@
  * Pone al día el servidor con el teléfono: primero los borrados pendientes y luego las subidas.
  * Lo subido se anota en una clave aparte; si algo falla, queda pendiente y se vuelve a intentar.
  */
-import { z } from 'zod'
+import * as z from 'zod/mini'
 import { ApiError, deviceToken, request } from '../api'
 import { isTransientError, MAX_RETRIES, retryDelayMs } from '../retry'
 import { forgetDeleted, loadDeleted, loadTickets, type SavedTicket } from './storage'
@@ -11,10 +11,10 @@ export const MARKS_KEY = 'comprecio:subidos:v1'
 
 const marksSchema = z.object({
     // Con función: con un valor fijo zod entrega siempre el mismo arreglo y se arrastraría.
-    sent: z.array(z.string()).catch(() => []),
-    rejected: z.array(z.string()).catch(() => []),
+    sent: z.catch(z.array(z.string()), () => []),
+    rejected: z.catch(z.array(z.string()), () => []),
     /** Ya se volvieron a mandar los que se rechazaron cuando el máximo era de 200 renglones. */
-    longRetried: z.boolean().optional().catch(undefined),
+    longRetried: z.catch(z.optional(z.boolean()), undefined),
 })
 type Marks = z.infer<typeof marksSchema>
 

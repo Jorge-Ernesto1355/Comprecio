@@ -1,5 +1,5 @@
 /** Nombres que varias personas corrigieron igual en esa tienda. Se proponen; no se imponen. */
-import { z } from 'zod'
+import * as z from 'zod/mini'
 import { request } from '../api'
 import { simplify } from './learning'
 import type { Reason } from './parse'

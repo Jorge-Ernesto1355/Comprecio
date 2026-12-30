@@ -1,6 +1,6 @@
 /** La lista del súper: qué productos y cuántos. Se queda en este teléfono. */
 import { useSyncExternalStore } from 'react'
-import { z } from 'zod'
+import * as z from 'zod/mini'
 
 export const LIST_KEY = 'comprecio:lista:v1'
 const CHANGED = 'comprecio:lista'
@@ -11,7 +11,7 @@ const schema = z.array(
     z.object({
         productId: z.string(),
         name: z.string(),
-        quantity: z.number().positive().max(1000),
+        quantity: z.number().check(z.positive(), z.maximum(1000)),
     }),
 )
 export type ListItem = z.infer<typeof schema>[number]

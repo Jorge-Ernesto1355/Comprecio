@@ -1,5 +1,5 @@
 /** Sucursales cercanas. La distancia se calcula en el teléfono: su ubicación no se envía. */
-import { z } from 'zod'
+import * as z from 'zod/mini'
 
 const point = z.tuple([z.number(), z.number()])
 const file = z.object({ date: z.string(), stores: z.record(z.string(), z.array(point)) })

@@ -1,5 +1,5 @@
 /** Trae los tickets de otro teléfono con su token y se queda con ese token. */
-import { z } from 'zod'
+import * as z from 'zod/mini'
 import { adoptToken, deviceToken, request, TOKEN_KEY } from '../api'
 import { sumMatches } from './math'
 import {
@@ -12,16 +12,16 @@ import {
 } from './storage'
 import { MARKS_KEY, readMarks, syncIdle } from './sync'
 
-const amount = z.number().finite().nonnegative()
+const amount = z.number().check(z.nonnegative())
 const listSchema = z.object({ data: z.array(z.unknown()) })
 const remoteSchema = z.object({
-    clientId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
-    store: z.string().max(120).nullable(),
-    date: z.string().nullable(),
+    clientId: z.string().check(z.regex(/^[A-Za-z0-9_-]{1,64}$/)),
+    store: z.nullable(z.string().check(z.maxLength(120))),
+    date: z.nullable(z.string()),
     savedAt: z.string(),
-    total: amount.nullable(),
-    city: z.string().max(60).optional(),
-    online: z.boolean().optional(),
+    total: z.nullable(amount),
+    city: z.optional(z.string().check(z.maxLength(60))),
+    online: z.optional(z.boolean()),
     items: z.array(itemSchema),
 })
 

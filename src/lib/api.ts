@@ -1,5 +1,5 @@
 /** Cliente del backend. El teléfono se identifica con un token aleatorio, con o sin cuenta. */
-import { z } from 'zod'
+import * as z from 'zod/mini'
 import { isPromo, type Promo } from './promos'
 
 export const BASE = `${process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000'}/api/v1`
@@ -81,16 +81,16 @@ const price = z.object({
     store: z.string(),
     price: z.number(),
     date: z.string(),
-    offer: z.boolean().optional(),
+    offer: z.optional(z.boolean()),
     // Una condición que esta versión no conoce no deja sin precios.
-    promo: z
-        .custom<Promo>((value) => typeof value === 'string' && isPromo(value))
-        .optional()
-        .catch(undefined),
+    promo: z.catch(
+        z.optional(z.custom<Promo>((value) => typeof value === 'string' && isPromo(value))),
+        undefined,
+    ),
     /** Sin ella no se sabe de qué ciudad es. */
-    city: z.string().optional(),
+    city: z.optional(z.string()),
     /** De un pedido en línea. */
-    online: z.boolean().optional(),
+    online: z.optional(z.boolean()),
 })
 
 const category = z.object({ slug: z.string(), label: z.string() })
@@ -98,9 +98,9 @@ const category = z.object({ slug: z.string(), label: z.string() })
 const product = z.object({
     id: z.string(),
     name: z.string(),
-    best: price.nullable(),
+    best: z.nullable(price),
     /** El precio es por kilo aunque el nombre no lo diga. */
-    unit: z.literal('kilo').optional(),
+    unit: z.optional(z.literal('kilo')),
 })
 export const cityList = z.object({
     data: z.array(z.object({ city: z.string(), tickets: z.number() })),
@@ -108,7 +108,7 @@ export const cityList = z.object({
 export type CityList = z.infer<typeof cityList>['data']
 
 export const categoryList = z.object({
-    data: z.array(category.extend({ products: z.number() })),
+    data: z.array(z.extend(category, { products: z.number() })),
 })
 
 const products = z.object({ data: z.array(product) })
@@ -116,8 +116,8 @@ export type Product = z.infer<typeof product>
 
 const history = z.object({
     store: z.string(),
-    city: z.string().optional(),
-    online: z.boolean().optional(),
+    city: z.optional(z.string()),
+    online: z.optional(z.boolean()),
     points: z.array(z.object({ date: z.string(), price: z.number() })),
 })
 export type StoreHistory = z.infer<typeof history>
@@ -127,19 +127,22 @@ export const productPrices = z.object({
         id: z.string(),
         name: z.string(),
         // Opcionales: la app puede actualizarse antes que el servidor.
-        unit: z.enum(['kilo', 'pieza']).nullish(),
-        category: category.optional(),
+        unit: z.nullish(z.enum(['kilo', 'pieza'])),
+        category: z.optional(category),
         /** Cuánto trae la presentación, para comparar por unidad. */
-        content: z
-            .object({ amount: z.number().positive(), unit: z.enum(['litro', 'kilo', 'pieza']) })
-            .nullish(),
+        content: z.nullish(
+            z.object({
+                amount: z.number().check(z.positive()),
+                unit: z.enum(['litro', 'kilo', 'pieza']),
+            }),
+        ),
         /** Cuántas personas subieron ese mismo precio. */
-        prices: z.array(price.extend({ people: z.number().optional() })),
+        prices: z.array(z.extend(price, { people: z.optional(z.number()) })),
         /** Cuántos días se presume vigente: la fruta, mucho menos que una lata. */
-        freshDays: z.number().default(60),
-        history: z.array(history).default(() => []),
+        freshDays: z._default(z.number(), 60),
+        history: z._default(z.array(history), () => []),
         /** Otros productos que podrían ser este mismo. */
-        similar: z.array(price.extend({ id: z.string(), name: z.string() })),
+        similar: z.array(z.extend(price, { id: z.string(), name: z.string() })),
     }),
 })
 
@@ -148,7 +151,7 @@ const monthSummary = z.object({
     start: z.string(),
     spent: z.number(),
     tickets: z.number(),
-    saved: z.number().nullable(),
+    saved: z.nullable(z.number()),
     comparedItems: z.number(),
 })
 export type MonthSummary = z.infer<typeof monthSummary>
@@ -158,22 +161,22 @@ const home = z.object({
         /** Siempre el mes actual. */
         month: monthSummary,
         /** Mes del ticket más viejo, y del más reciente antes del actual. */
-        firstMonth: z.string().nullable(),
-        lastMonth: z.string().nullable(),
+        firstMonth: z.nullable(z.string()),
+        lastMonth: z.nullable(z.string()),
         mostBought: z.array(
             z.object({
                 productId: z.string(),
                 name: z.string(),
                 price: z.number(),
-                store: z.string().nullable(),
+                store: z.nullable(z.string()),
                 date: z.string(),
-                change: z
-                    .object({ direction: z.enum(['up', 'down']), amount: z.number() })
-                    .nullable(),
+                change: z.nullable(
+                    z.object({ direction: z.enum(['up', 'down']), amount: z.number() }),
+                ),
             }),
         ),
         cheapestIn: z.array(
-            price.extend({
+            z.extend(price, {
                 productId: z.string(),
                 name: z.string(),
                 next: z.object({ store: z.string(), price: z.number() }),
@@ -201,8 +204,8 @@ const basket = z.object({
         stores: z.array(
             z.object({
                 store: z.string(),
-                city: z.string().optional(),
-                online: z.boolean().optional(),
+                city: z.optional(z.string()),
+                online: z.optional(z.boolean()),
                 total: z.number(),
                 found: z.number(),
                 complete: z.boolean(),
@@ -211,11 +214,11 @@ const basket = z.object({
                 conditions: z.array(z.object({ productId: z.string(), promo: z.string() })),
             }),
         ),
-        cheapest: z.number().nullable(),
+        cheapest: z.nullable(z.number()),
         substitutes: z.array(
             z.object({
                 productId: z.string(),
-                options: z.array(price.extend({ id: z.string(), name: z.string() })),
+                options: z.array(z.extend(price, { id: z.string(), name: z.string() })),
             }),
         ),
     }),
@@ -242,10 +245,10 @@ export const getCategories = async (signal: AbortSignal) =>
 export type CategoryList = Awaited<ReturnType<typeof getCategories>>
 
 export const categoryPage = z.object({
-    data: category.extend({
+    data: z.extend(category, {
         products: z.array(product),
         /** Con qué se pide la página que sigue; sin él, ya no hay más. */
-        next: z.string().nullish(),
+        next: z.nullish(z.string()),
     }),
 })
 export type CategoryPage = z.infer<typeof categoryPage>['data']

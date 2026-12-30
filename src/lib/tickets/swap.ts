@@ -1,5 +1,5 @@
 /** Dos precios que la lectura pudo cambiar de lugar: la suma cuadra igual y solo se nota al comparar. */
-import { z } from 'zod'
+import * as z from 'zod/mini'
 import { deviceToken, request } from '../api'
 import type { SavedTicket } from './storage'
 import type { TicketItem } from './types'

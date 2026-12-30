@@ -1,6 +1,6 @@
 /** Reintentos cada vez más espaciados y al azar, para que los teléfonos no vuelvan todos a la vez. */
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ZodError } from 'zod'
+import { $ZodError } from 'zod/v4/core'
 import { ApiError } from './api'
 
 /** Al azar entre la mitad y el total de `ms`. */
@@ -23,7 +23,7 @@ export function isTransientError(error: unknown) {
     if (error instanceof ApiError)
         return [408, 425, 429].includes(error.status) || error.status >= 500
     // Una respuesta con otra forma se repetiría igual.
-    return !(error instanceof ZodError)
+    return !(error instanceof $ZodError)
 }
 
 export const MAX_RETRIES = 4

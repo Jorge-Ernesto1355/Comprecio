@@ -3,7 +3,6 @@
  * lleguen ya escritos en el HTML. Solo productos y categorías: nada que dependa de la persona.
  */
 import { cookies } from 'next/headers'
-import type { ZodType } from 'zod'
 import {
     BASE,
     categoryList,
@@ -16,7 +15,10 @@ import {
 import { CITY_COOKIE } from './city-cookie'
 
 /** Si la API tarda o falla, la página sale igual y los pide el teléfono, como antes. */
-async function early<T>(path: string, shape: ZodType<T>): Promise<T | undefined> {
+async function early<T>(
+    path: string,
+    shape: { parse: (data: unknown) => T },
+): Promise<T | undefined> {
     try {
         const response = await fetch(`${BASE}${path}`, {
             // Un minuto; al abrir, el teléfono confirma que siga igual.

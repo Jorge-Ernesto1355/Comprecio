@@ -1,5 +1,5 @@
 /** La cuenta es opcional: junta los tickets de varios teléfonos. El token del teléfono es la sesión. */
-import { z } from 'zod'
+import * as z from 'zod/mini'
 import { ApiError, deviceToken, forgetToken, request } from './api'
 import { saveCity } from './city'
 import { LIST_KEY } from './list'
@@ -39,7 +39,7 @@ const recovery = z.object({ data: z.object({ recoveryCode: z.string() }) })
 
 /** null si no se ha entrado a una cuenta. */
 export const getProfile = async (signal: AbortSignal) =>
-    z.object({ data: profile.nullable() }).parse(await read('/account', signal)).data
+    z.object({ data: z.nullable(profile) }).parse(await read('/account', signal)).data
 
 /** Devuelve el código de recuperación: solo se enseña esta vez. */
 export const signUp = async (username: string, password: string) =>
@@ -129,9 +129,9 @@ const actions = z.array(
         id: z.string(),
         moderator: z.string(),
         kind: z.string(),
-        product: z.string().nullable(),
-        detail: z.string().nullable(),
-        price: z.number().nullable(),
+        product: z.nullable(z.string()),
+        detail: z.nullable(z.string()),
+        price: z.nullable(z.number()),
         createdAt: z.string(),
         undone: z.boolean(),
     }),
@@ -161,8 +161,8 @@ const readings = z.array(
     z.object({
         store: z.string(),
         tickets: z.number(),
-        current: z.number().nullable(),
-        usual: z.number().nullable(),
+        current: z.nullable(z.number()),
+        usual: z.nullable(z.number()),
         dropped: z.boolean(),
     }),
 )
