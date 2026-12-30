@@ -34,14 +34,14 @@ export function CSSBox({ size, faces }: { size: number; faces: React.ReactNode[]
                     {[0, 90, 180, 270].map((angle, i) => (
                         <div
                             key={angle}
-                            className="absolute inset-0 grid place-items-center border-2 border-primary bg-primary-soft text-primary-deep backface-hidden"
+                            className="absolute inset-0 grid place-items-center border-2 border-primary bg-primary-soft text-primary-deep"
                             style={{ transform: `rotateY(${angle}deg) translateZ(${half}px)` }}
                         >
                             {faces[i % faces.length]}
                         </div>
                     ))}
                     <div
-                        className="absolute inset-0 border-2 border-primary bg-[#cdeedd] backface-hidden"
+                        className="absolute inset-0 border-2 border-primary bg-[#cdeedd]"
                         style={{ transform: `rotateX(90deg) translateZ(${half}px)` }}
                     />
                 </div>
