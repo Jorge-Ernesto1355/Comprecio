@@ -52,6 +52,19 @@ afterEach(() => {
     vi.restoreAllMocks()
 })
 
+it('dibuja 20 tickets y luego más por bloques; el total cuenta todos', async () => {
+    save(Array.from({ length: 45 }, (_, i) => ticket(`t${i}`)))
+    const user = page()
+    const cards = () => screen.getAllByRole('button', { name: /^Tienda t/ })
+    expect(await screen.findByText(/^45 tickets/)).toBeInTheDocument()
+    expect(cards()).toHaveLength(20)
+    await user.click(screen.getByRole('button', { name: 'Ver más tickets' }))
+    expect(cards()).toHaveLength(40)
+    await user.click(screen.getByRole('button', { name: 'Ver más tickets' }))
+    expect(cards()).toHaveLength(45)
+    expect(screen.queryByRole('button', { name: 'Ver más tickets' })).not.toBeInTheDocument()
+})
+
 describe('menú del perfil', () => {
     const setup = () => {
         render(<Header notices={[]} />)

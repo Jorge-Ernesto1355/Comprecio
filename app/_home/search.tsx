@@ -9,6 +9,8 @@ import { useCity } from '@/src/lib/city'
 import { bestPrice, shortName } from './format'
 import { Bar, heading, outline, SLOW, useSlow } from './ui'
 
+const SEARCH_PARAM = 'buscar'
+
 export type SearchHandle = {
     /** Escribe el término, deja el campo a la vista y abre los resultados. */
     find: (term: string) => void
@@ -27,6 +29,15 @@ export function ProductSearch({ ref }: { ref?: React.Ref<SearchHandle> }) {
         const timer = setTimeout(() => setTerm(typed), 200)
         return () => clearTimeout(timer)
     }, [typed])
+
+    // Al volver de una ficha, la búsqueda sigue donde estaba.
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            const before = new URLSearchParams(location.search).get(SEARCH_PARAM)
+            if (before) setText((now) => now || before)
+        })
+        return () => clearTimeout(timer)
+    }, [])
 
     // Se piden al entrar, para que la lista salga de inmediato.
     const city = useCity()
@@ -81,6 +92,9 @@ export function ProductSearch({ ref }: { ref?: React.Ref<SearchHandle> }) {
     function choose(product: { id: string }) {
         setOpen(false)
         setActive(-1)
+        // Se anota en esta página del historial, que es a la que se regresa.
+        const search = typed && `?${new URLSearchParams({ [SEARCH_PARAM]: typed })}`
+        window.history.replaceState(null, '', location.pathname + search)
         router.push(`/productos/${encodeURIComponent(product.id)}`)
     }
 

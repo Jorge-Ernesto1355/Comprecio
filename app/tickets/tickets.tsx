@@ -13,7 +13,7 @@ import { ScanArt } from '../_home/art'
 import { BackHeader, headerTitle } from '../_home/back-header'
 import { longDate, money, monthTitle, shortName } from '../_home/format'
 import { Bar, card, heading, main, outline } from '../_home/ui'
-import { Review } from './escanear/review'
+import { Review, usePreloadedReview } from './escanear/lazy-review'
 
 const small = 'text-[0.9375rem]'
 const cents = (value: number) => Math.round(value * 100) / 100
@@ -65,6 +65,9 @@ function byMonth(tickets: Ticket[]) {
     return [...months]
 }
 
+/** Cuántos tickets se dibujan de una vez. */
+const PAGE = 20
+
 type Actions = {
     /** El ticket que vuelve abierto y con el foco, después de corregir. */
     back: string | null
@@ -74,10 +77,13 @@ type Actions = {
 
 export function TicketsScreen() {
     const client = useQueryClient()
+    usePreloadedReview()
     // Sin datos en el servidor ni al hidratar: los tickets solo existen en el teléfono.
     const { data } = useQuery({ queryKey: ['local', 'tickets'], queryFn: read, staleTime: 0 })
     const [correcting, setCorrecting] = useState<Ticket | null>(null)
     const [back, setBack] = useState<string | null>(null)
+    // Aquí y no en la lista: al volver de corregir siguen los mismos a la vista.
+    const [shown, setShown] = useState(PAGE)
     // `key` cambia en cada aviso: así vuelve a anunciarse y a recibir el foco.
     const [notice, setNotice] = useState<{ key: number; text: string } | null>(null)
     const say = (text: string) => setNotice((old) => ({ key: (old?.key ?? 0) + 1, text }))
@@ -158,6 +164,8 @@ export function TicketsScreen() {
                             ) : data.length ? (
                                 <List
                                     tickets={data}
+                                    shown={shown}
+                                    onMore={() => setShown(shown + PAGE)}
                                     back={back}
                                     onCorrect={(ticket) => {
                                         setNotice(null)
@@ -270,7 +278,12 @@ const scan = (
     </a>
 )
 
-function List({ tickets, ...actions }: { tickets: Ticket[] } & Actions) {
+function List({
+    tickets,
+    shown,
+    onMore,
+    ...actions
+}: { tickets: Ticket[]; shown: number; onMore: () => void } & Actions) {
     const total = cents(tickets.reduce((sum, ticket) => sum + ticket.amount, 0))
     return (
         <>
@@ -278,7 +291,7 @@ function List({ tickets, ...actions }: { tickets: Ticket[] } & Actions) {
                 {tickets.length} {tickets.length === 1 ? 'ticket' : 'tickets'} ·{' '}
                 <RollingNumber value={total} format={money} suffix=" en total" />
             </p>
-            {byMonth(tickets).map(([month, list]) => (
+            {byMonth(tickets.slice(0, shown)).map(([month, list]) => (
                 <section key={month} aria-labelledby={`mes-${month}`}>
                     <h2 id={`mes-${month}`} className={heading}>
                         {month ? monthTitle(month) : 'Sin fecha'}
@@ -290,6 +303,11 @@ function List({ tickets, ...actions }: { tickets: Ticket[] } & Actions) {
                     </ul>
                 </section>
             ))}
+            {tickets.length > shown && (
+                <button type="button" className={outline} onClick={onMore}>
+                    Ver más tickets
+                </button>
+            )}
             {scan}
         </>
     )

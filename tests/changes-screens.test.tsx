@@ -73,7 +73,9 @@ describe('mis tickets', () => {
         const user = page(<TicketsScreen />)
         await user.click(await screen.findByRole('button', { expanded: false }))
         await click(user, 'Corregir')
-        expect(screen.getByRole('heading', { name: 'Corrige tu ticket' })).toBeInTheDocument()
+        expect(
+            await screen.findByRole('heading', { name: 'Corrige tu ticket' }),
+        ).toBeInTheDocument()
         expect(document.body.textContent).not.toMatch(/foto|escane/i)
         await click(user, 'Cambiar tienda, ciudad, fecha o total')
         await user.clear(screen.getByLabelText('Tienda'))

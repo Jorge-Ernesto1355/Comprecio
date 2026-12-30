@@ -39,6 +39,7 @@ beforeEach(() => {
 })
 afterEach(() => {
     cleanup()
+    window.history.replaceState(null, '', '/')
     vi.useRealTimers()
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
@@ -156,6 +157,16 @@ describe('buscador', () => {
         await user.clear(input)
         await user.type(input, 'xx')
         expect(await screen.findByRole('button', { name: 'Intentar de nuevo' })).toBeInTheDocument()
+    })
+
+    it('al volver de una ficha la búsqueda sigue escrita', async () => {
+        const { user, input } = server(async () => ok([product('9', 'LECHE LALA 1L')]))
+        await user.type(input, 'lala')
+        await user.click(await screen.findByRole('option', { name: /Leche lala/i }))
+        expect(push).toHaveBeenCalledWith('/productos/9')
+        cleanup()
+        show(<ProductSearch />)
+        expect(await screen.findByDisplayValue('lala')).toBeInTheDocument()
     })
 
     it('sin productos lo dice, y tocar uno sin precio lleva a su página', async () => {

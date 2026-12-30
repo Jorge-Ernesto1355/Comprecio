@@ -58,6 +58,29 @@ describe('categorías', () => {
         expect(screen.getByRole('link', { name: 'Kiwi Sin precio reciente' })).toBeInTheDocument()
     })
 
+    it('carga la página que sigue sin repetir productos', async () => {
+        const page = (ids: string[], next: string | null) => ({
+            slug: 'bebidas',
+            label: 'Bebidas',
+            products: ids.map((id) => ({ id, name: `JUGO ${id}`.toUpperCase(), best: null })),
+            next,
+        })
+        const fetch = vi.fn(async (url: string) =>
+            Response.json({
+                data: url.includes('after=')
+                    ? page(['mango', 'pera'], null)
+                    : page(['uva', 'mango'], '3.mango'),
+            }),
+        )
+        vi.stubGlobal('fetch', fetch)
+        const user = show(<CategoryScreen slug="bebidas" />)
+        await user.click(await screen.findByRole('button', { name: 'Ver más productos' }))
+        expect(await screen.findByRole('link', { name: /Jugo pera/ })).toBeInTheDocument()
+        expect(screen.getAllByRole('link', { name: /Jugo/ })).toHaveLength(3)
+        expect(screen.queryByRole('button', { name: 'Ver más productos' })).not.toBeInTheDocument()
+        expect(fetch.mock.calls.some(([url]) => url.includes('limit=20&after=3.mango'))).toBe(true)
+    })
+
     it('avisa si la categoría no existe', async () => {
         serve({}, 404)
         show(<CategoryScreen slug="nada" />)
