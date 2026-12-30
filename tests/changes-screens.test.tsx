@@ -61,7 +61,7 @@ describe('mis tickets', () => {
         expect(screen.getByRole('button', { name: 'Borrar' })).toHaveFocus()
         await click(user, 'Borrar')
         await click(user, 'Sí, borrar')
-        expect(screen.getByText('Ticket borrado.')).toHaveFocus()
+        expect(screen.getByText('Ticket borrado.').closest('[role=status]')).toHaveFocus()
         expect(
             await screen.findByRole('heading', { name: 'Aún no tienes tickets' }),
         ).toBeInTheDocument()
@@ -82,7 +82,7 @@ describe('mis tickets', () => {
         await user.type(screen.getByLabelText('Tienda'), 'Soriana')
         await click(user, 'Guardar ticket')
         expect(await screen.findByText('Soriana')).toBeInTheDocument()
-        expect(screen.getByText('Cambios guardados.')).toHaveFocus()
+        expect(screen.getByText('Cambios guardados.').closest('[role=status]')).toHaveFocus()
         expect(loadTickets()).toHaveLength(1)
         expect(loadDeleted()).toEqual(['a'])
         expect(loadLearned()).toEqual({ stores: {}, names: {} })

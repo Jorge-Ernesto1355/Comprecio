@@ -7,7 +7,9 @@ import { TOKEN } from '@/src/lib/api'
 import { DamagedError, recoverTickets } from '@/src/lib/tickets/recover'
 import { StorageError } from '@/src/lib/tickets/storage'
 import { syncTickets } from '@/src/lib/tickets/sync'
-import { card, heading, main } from '../../_home/ui'
+import { heading } from '../../_home/ui'
+import { Button } from '../../_ui/button'
+import { Card } from '../../_ui/card'
 
 type State =
     | { step: 'reading' | 'invalid' | 'ask' | 'loading' | 'empty' }
@@ -78,7 +80,7 @@ export function Recover() {
     }
 
     return (
-        <section className={`${card} mt-auto flex flex-col gap-3 p-5 text-center`}>
+        <Card className="mt-auto flex flex-col gap-3 p-5 text-center" render={<section />}>
             <h2 ref={title} tabIndex={-1} className={heading}>
                 {titles[state.step]}
             </h2>
@@ -95,11 +97,9 @@ export function Recover() {
                 </p>
             )}
             {(state.step === 'ask' || state.step === 'error' || state.step === 'loading') && (
-                <button
-                    type="button"
+                <Button
                     data-sound
                     aria-disabled={state.step === 'loading'}
-                    className={`${main} aria-disabled:cursor-wait aria-disabled:opacity-80`}
                     onClick={() => state.step !== 'loading' && void recover()}
                 >
                     {state.step === 'ask'
@@ -107,13 +107,11 @@ export function Recover() {
                         : state.step === 'loading'
                           ? 'Recuperando…'
                           : 'Intentar de nuevo'}
-                </button>
+                </Button>
             )}
             {(state.step === 'done' || state.step === 'empty' || state.step === 'invalid') && (
-                <Link href="/tickets" className={main}>
-                    Ver mis tickets
-                </Link>
+                <Button render={<Link href="/tickets" />}>Ver mis tickets</Button>
             )}
-        </section>
+        </Card>
     )
 }

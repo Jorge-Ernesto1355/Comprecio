@@ -12,8 +12,13 @@ import { Words } from '../_fx/words'
 import { ScanArt } from '../_home/art'
 import { BackHeader, headerTitle } from '../_home/back-header'
 import { longDate, money, monthTitle, shortName } from '../_home/format'
-import { Bar, card, heading, main, outline } from '../_home/ui'
+import { heading } from '../_home/ui'
 import { Review, usePreloadedReview } from './escanear/lazy-review'
+import { Skeleton } from '../_ui/skeleton'
+import { Button } from '../_ui/button'
+import { Card } from '../_ui/card'
+import { Alert } from '../_ui/alert'
+import { Badge } from '../_ui/badge'
 
 const small = 'text-[0.9375rem]'
 const cents = (value: number) => Math.round(value * 100) / 100
@@ -157,9 +162,9 @@ export function TicketsScreen() {
                             {!data ? (
                                 <div role="status" className="flex flex-col gap-4">
                                     <span className="sr-only">Cargando tus tickets…</span>
-                                    <Bar className="h-8 w-2/3" />
-                                    <Bar className="h-24 w-full" />
-                                    <Bar className="h-24 w-full" />
+                                    <Skeleton className="h-8 w-2/3" />
+                                    <Skeleton className="h-24 w-full" />
+                                    <Skeleton className="h-24 w-full" />
                                 </div>
                             ) : data.length ? (
                                 <List
@@ -202,18 +207,13 @@ export function TicketsScreen() {
 }
 
 function Notice({ text }: { text: string }) {
-    const ref = useRef<HTMLParagraphElement>(null)
+    const ref = useRef<HTMLDivElement>(null)
     // Lo borrado o corregido ya no está donde estaba el foco.
     useEffect(() => ref.current?.focus(), [])
     return (
-        <p
-            ref={ref}
-            tabIndex={-1}
-            role="status"
-            className="enter rounded-xl border-2 border-success bg-surface p-3 text-center font-semibold"
-        >
+        <Alert ref={ref} tabIndex={-1} variant="success" className="enter font-semibold">
             {text}
-        </p>
+        </Alert>
     )
 }
 
@@ -242,7 +242,7 @@ function Backup({ unsent }: { unsent: number }) {
     }
 
     return (
-        <section aria-labelledby="copia" className={`${card} flex flex-col gap-3 p-4`}>
+        <Card className="flex flex-col gap-3 p-4" render={<section aria-labelledby="copia" />}>
             <h2 id="copia" className={heading}>
                 Guarda una copia de tus tickets
             </h2>
@@ -251,31 +251,33 @@ function Backup({ unsent }: { unsent: number }) {
                 privado: quien lo tenga puede ver tus compras.
             </p>
             {unsent > 0 && (
-                <p className="font-semibold text-amber-800">
+                <Alert role={undefined} className="font-semibold">
                     {unsent === 1
                         ? 'Hay 1 ticket sin subir: todavía no se recupera con el enlace.'
                         : `Hay ${unsent} tickets sin subir: todavía no se recuperan con el enlace.`}
-                </p>
+                </Alert>
             )}
-            <button type="button" data-sound className={outline} onClick={() => void share()}>
+            <Button data-sound onClick={() => void share()} variant="outline">
                 <Share2 aria-hidden className="size-5 shrink-0" />
                 Guardar mi enlace
-            </button>
+            </Button>
             <p role="status" className={message ? '' : 'sr-only'}>
                 {message}
             </p>
             {link && (
-                <p className="rounded-xl border border-edge p-3 break-all select-all">{link}</p>
+                <p className="rounded-lg border border-edge bg-[#f8f9fb] p-3 break-all select-all">
+                    {link}
+                </p>
             )}
-        </section>
+        </Card>
     )
 }
 
 const scan = (
-    <a href="/tickets/escanear" data-sound className={`${main} w-full`}>
+    <Button className="w-full" render={<a href="/tickets/escanear" data-sound />}>
         <Camera aria-hidden className="draw size-5 shrink-0" />
         Escanear ticket
-    </a>
+    </Button>
 )
 
 function List({
@@ -298,15 +300,15 @@ function List({
                     </h2>
                     <ul className="stagger mt-3 flex flex-col gap-4">
                         {list.map((ticket) => (
-                            <Card key={ticket.id} ticket={ticket} {...actions} />
+                            <TicketCard key={ticket.id} ticket={ticket} {...actions} />
                         ))}
                     </ul>
                 </section>
             ))}
             {tickets.length > shown && (
-                <button type="button" className={outline} onClick={onMore}>
+                <Button onClick={onMore} variant="outline">
                     Ver más tickets
-                </button>
+                </Button>
             )}
             {scan}
         </>
@@ -314,12 +316,12 @@ function List({
 }
 
 // En rojo solo lo que falló: lo pendiente se envía solo.
-const states: Record<string, { text: string; tone: string }> = {
-    pending: { text: 'Pendiente de sumar', tone: 'text-amber-800' },
-    rejected: { text: 'No pudimos sumarlo', tone: 'text-danger' },
+const states: Record<string, { text: string; variant: 'warning' | 'error' }> = {
+    pending: { text: 'Pendiente de sumar', variant: 'warning' },
+    rejected: { text: 'No pudimos sumarlo', variant: 'error' },
 }
 
-function Card({ ticket, back, onCorrect, onDelete }: { ticket: Ticket } & Actions) {
+function TicketCard({ ticket, back, onCorrect, onDelete }: { ticket: Ticket } & Actions) {
     const returned = back === ticket.id
     const [open, setOpen] = useState(returned)
     const [asking, setAsking] = useState(false)
@@ -370,9 +372,9 @@ function Card({ ticket, back, onCorrect, onDelete }: { ticket: Ticket } & Action
                     />
                 </span>
                 {states[ticket.state] && (
-                    <span className={`${small} font-semibold ${states[ticket.state].tone}`}>
+                    <Badge variant={states[ticket.state].variant} className="mt-1">
                         {states[ticket.state].text}
-                    </span>
+                    </Badge>
                 )}
             </button>
             <div
@@ -403,47 +405,45 @@ function Card({ ticket, back, onCorrect, onDelete }: { ticket: Ticket } & Action
                         <span>{money(ticket.amount)}</span>
                     </p>
                     {asking ? (
-                        <div className="enter mx-[16px] mb-4 flex flex-col gap-2 rounded-xl border-2 border-danger p-3">
+                        <Alert
+                            variant="error"
+                            role="group"
+                            aria-labelledby={question}
+                            className="enter mx-[16px] mb-4 w-auto!"
+                        >
                             <p id={question} role="alert">
                                 ¿Borrar este ticket? Ya no contará en tu gasto.
                             </p>
-                            <button
-                                type="button"
+                            <Button
                                 data-sound
-                                className={`${outline} text-danger`}
                                 onClick={() => onDelete(ticket)}
+                                variant="destructive-outline"
                             >
                                 Sí, borrar
-                            </button>
-                            <button
-                                type="button"
+                            </Button>
+                            <Button
                                 autoFocus
                                 aria-describedby={question}
-                                className={outline}
                                 onClick={() => setAsking(false)}
+                                variant="outline"
                             >
                                 No
-                            </button>
-                        </div>
+                            </Button>
+                        </Alert>
                     ) : (
                         <div className="mx-[16px] mb-4 flex flex-wrap gap-2 *:flex-auto *:flex-wrap">
-                            <button
-                                type="button"
-                                className={outline}
-                                onClick={() => onCorrect(ticket)}
-                            >
+                            <Button onClick={() => onCorrect(ticket)} variant="outline">
                                 <Pencil aria-hidden className="size-5 shrink-0" />
                                 Corregir
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                                 ref={trash}
-                                type="button"
-                                className={`${outline} text-danger`}
                                 onClick={() => setAsking(true)}
+                                variant="destructive-outline"
                             >
                                 <Trash2 aria-hidden className="size-5 shrink-0" />
                                 Borrar
-                            </button>
+                            </Button>
                         </div>
                     )}
                 </div>
