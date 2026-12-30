@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { SearchSheet } from '@/app/_home/search'
 import { Sheet, useBack } from '@/app/_home/sheet'
 import { BasketScreen } from '@/app/canasta/basket'
-import { Field } from '@/app/tickets/escanear/ui'
+import { Field } from '@/app/_ui/field'
 import { loadList, saveList } from '@/src/lib/list'
 import { loadSearches, rememberSearch } from '@/src/lib/searches'
 

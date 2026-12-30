@@ -22,7 +22,9 @@
         "movil": "tsx scripts/movil/revisar.ts"
     },
     "dependencies": {
+        "@base-ui/react": "^1.10.0",
         "@tanstack/react-query": "^5.109.0",
+        "class-variance-authority": "^0.7.1",
         "lucide-react": "^1.41.0",
         "next": "^16.5.3",
         "onnxruntime-web": "^1.31.1",
