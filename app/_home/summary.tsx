@@ -35,7 +35,7 @@ import { heading, useFailed } from './ui'
 import { Button } from '../_ui/button'
 import { Badge } from '../_ui/badge'
 import { Card } from '../_ui/card'
-import { DepthCarousel } from '../_ui/depth-carousel'
+import { DepthCarousel, DepthContent } from '../_ui/depth-carousel'
 import { Skeleton } from '../_ui/skeleton'
 
 const small = 'text-[0.9375rem]'
@@ -447,32 +447,34 @@ export function MostBought({
                             card: (
                                 <Card
                                     press
-                                    className="flex w-full min-w-0 flex-col items-start gap-0.5 p-3 text-left"
+                                    className="flex w-full min-w-0 overflow-hidden p-3 text-left"
                                     render={<Link href={productPage(item.productId)} />}
                                 >
-                                    {Art ? (
-                                        <Art className="blur-up size-10" />
-                                    ) : (
-                                        <span
-                                            aria-hidden
-                                            className={`${iconBox} size-10 bg-primary-soft text-success`}
-                                        >
-                                            <ShoppingBasket className="size-5" />
-                                        </span>
-                                    )}
-                                    <span className="mt-1 line-clamp-4 leading-snug font-semibold">
-                                        {shortName(item.name)}
-                                    </span>
-                                    <span className="text-xl font-bold tabular-nums">
-                                        {money(item.price)}
-                                    </span>
-                                    <span className={`${small} leading-snug text-muted`}>
-                                        {item.store && (
-                                            <span className="block">en {item.store} </span>
+                                    <DepthContent>
+                                        {Art ? (
+                                            <Art className="blur-up size-10" />
+                                        ) : (
+                                            <span
+                                                aria-hidden
+                                                className={`${iconBox} size-10 bg-primary-soft text-success`}
+                                            >
+                                                <ShoppingBasket className="size-5" />
+                                            </span>
                                         )}
-                                        {daysAgo(item.date)}
-                                    </span>
-                                    {item.change && <Change {...item.change} />}
+                                        <span className="mt-1 line-clamp-4 leading-snug font-semibold">
+                                            {shortName(item.name)}
+                                        </span>
+                                        <span className="text-xl font-bold tabular-nums">
+                                            {money(item.price)}
+                                        </span>
+                                        <span className={`${small} leading-snug text-muted`}>
+                                            {item.store && (
+                                                <span className="block">en {item.store} </span>
+                                            )}
+                                            {daysAgo(item.date)}
+                                        </span>
+                                        {item.change && <Change {...item.change} />}
+                                    </DepthContent>
                                 </Card>
                             ),
                         }

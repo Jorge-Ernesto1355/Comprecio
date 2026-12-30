@@ -7,6 +7,7 @@ import { Button } from './button'
 /**
  * Una tarjeta al frente y las vecinas detrás, más chicas. Se cambia con las flechas, arrastrando de
  * lado o tocando una vecina; hacia arriba y abajo la página sigue bajando. No avanza solo.
+ * El contenido de cada tarjeta va en `DepthContent`.
  */
 export function DepthCarousel({
     items,
@@ -66,9 +67,12 @@ export function DepthCarousel({
                     return (
                         <li
                             key={id}
-                            className={`flex w-[max(64%,13rem)] max-w-full min-w-0 justify-self-center [grid-area:1/1] sm:w-60 ${drag ? '' : 'transition-[transform,opacity,filter] duration-300 ease-out motion-reduce:transition-none'}`}
+                            data-drag={drag ? true : undefined}
+                            className={`flex w-[max(56%,11rem)] max-w-full min-w-0 justify-self-center [grid-area:1/1] sm:w-60 ${drag ? '' : 'transition-[transform,opacity,filter] duration-300 ease-out motion-reduce:transition-none'}`}
                             style={{
-                                transform: `translateX(${far * 50}%) scale(${1 - Math.min(away, 2) * 0.16})`,
+                                // La de enfrente tapa la mitad izquierda de la que va a la derecha.
+                                ['--shift' as string]: `${Math.max(0, Math.min(1, far)) * 54}%`,
+                                transform: `translateX(${far * 52}%) scale(${1 - Math.min(away, 2) * 0.16})`,
                                 zIndex: Math.round(100 - away * 10),
                                 opacity,
                                 filter: `brightness(${1 - Math.min(away, 1) * 0.05})`,
@@ -115,5 +119,14 @@ export function DepthCarousel({
                 </div>
             )}
         </div>
+    )
+}
+
+/** Se recorre a la parte que sí se ve cuando su tarjeta queda a la derecha; la tarjeta recorta. */
+export function DepthContent({ children }: { children: React.ReactNode }) {
+    return (
+        <span className="flex w-full min-w-0 translate-x-(--shift) flex-col items-start gap-0.5 transition-[translate] duration-300 ease-out in-data-drag:transition-none motion-reduce:transition-none">
+            {children}
+        </span>
     )
 }
