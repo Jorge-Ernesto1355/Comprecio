@@ -3,8 +3,8 @@
 import { Flag } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { explain, REASONS, reportPrice, type ReportReason } from '@/src/lib/account'
-import { outline } from '../../_home/ui'
-import { tertiary } from '../../tickets/escanear/ui'
+import { Button } from '../../_ui/button'
+import { Alert } from '../../_ui/alert'
 
 /** Avisar de un precio malo. No lo quita: lo revisa una persona. */
 export function ReportPrice({
@@ -41,17 +41,18 @@ export function ReportPrice({
         )
     return (
         <>
-            <button
+            <Button
                 ref={trigger}
-                type="button"
                 aria-expanded={state !== 'closed'}
                 aria-label={`Reportar el precio de ${store}`}
-                className={`${tertiary} -ml-2 text-[0.9375rem]`}
                 onClick={() => setState(state === 'closed' ? 'open' : 'closed')}
+                variant="link"
+                size="text"
+                className="-ml-2 text-[0.9375rem]"
             >
                 <Flag aria-hidden className="size-4" />
                 Reportar
-            </button>
+            </Button>
             {state !== 'closed' && (
                 <div
                     role="group"
@@ -60,27 +61,26 @@ export function ReportPrice({
                 >
                     <p className="font-semibold">¿Qué está mal?</p>
                     {Object.entries(REASONS).map(([reason, label]) => (
-                        <button
+                        <Button
                             key={reason}
-                            type="button"
                             aria-disabled={state === 'sending'}
-                            className={outline}
                             onClick={() => void send(reason as ReportReason)}
+                            variant="outline"
                         >
                             {label}
-                        </button>
+                        </Button>
                     ))}
-                    {error && <p role="alert">{error}</p>}
-                    <button
-                        type="button"
-                        className={tertiary}
+                    {error && <Alert variant="error">{error}</Alert>}
+                    <Button
                         onClick={() => {
                             setState('closed')
                             trigger.current?.focus()
                         }}
+                        variant="link"
+                        size="text"
                     >
                         Cancelar
-                    </button>
+                    </Button>
                 </div>
             )}
         </>

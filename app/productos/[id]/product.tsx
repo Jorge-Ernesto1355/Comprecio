@@ -1,14 +1,14 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { Camera, Check, ListPlus, MapPin, Search } from 'lucide-react'
+import { Camera, Check, ListPlus, MapPin, ReceiptText, Search, SearchX } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ApiError, getPrices, type ProductPrices, type StoreHistory } from '@/src/lib/api'
 import { sameCity, useCity } from '@/src/lib/city'
 import { toggleInList, useList } from '@/src/lib/list'
 import { CityPicker } from '../../_home/city'
-import { secondaryLink, ServiceError } from '../../_error/service-error'
+import { ServiceError } from '../../_error/service-error'
 import { RollingNumber } from '../../_fx/rolling-number'
 import { artFor } from '../../_home/art'
 import { BackHeader, headerTitle } from '../../_home/back-header'
@@ -25,21 +25,16 @@ import {
 import { CategoryIcon } from '../../_home/category-icon'
 import { SearchSheet } from '../../_home/search'
 import { openFrom } from '../../_home/sheet'
-import {
-    ActionBar,
-    Bar,
-    card,
-    heading,
-    main,
-    outline,
-    SLOW,
-    softCard,
-    useFailed,
-    useSlow,
-} from '../../_home/ui'
+import { ActionBar, heading, SLOW, useFailed, useSlow } from '../../_home/ui'
 import { History } from './history'
 import { ProductPhoto } from './photo'
 import { ReportPrice } from './report'
+import { Button } from '../../_ui/button'
+import { Alert } from '../../_ui/alert'
+import { Badge } from '../../_ui/badge'
+import { Card } from '../../_ui/card'
+import { Empty } from '../../_ui/empty'
+import { Skeleton } from '../../_ui/skeleton'
 
 type Entry = {
     store: string
@@ -156,12 +151,15 @@ export function ProductScreen({ id, early }: { id: string; early?: ProductPrices
                             similar={data.similar}
                         />
                     ) : missing ? (
-                        <div role="alert" className={`${card} p-5 text-center`}>
-                            <h1 className={heading}>No encontramos este producto.</h1>
-                            <Link href="/" className={`${main} mt-4`}>
+                        <Empty
+                            role="alert"
+                            icon={<SearchX />}
+                            title={<h1 className={heading}>No encontramos este producto.</h1>}
+                        >
+                            <Button className="w-full" render={<Link href="/" />}>
                                 Volver al inicio
-                            </Link>
-                        </div>
+                            </Button>
+                        </Empty>
                     ) : failed ? (
                         <ServiceError
                             scene="server"
@@ -172,9 +170,12 @@ export function ProductScreen({ id, early }: { id: string; early?: ProductPrices
                             autoRetry
                             busy={prices.isFetching}
                             secondary={
-                                <a href="/tickets/escanear" data-sound className={secondaryLink}>
+                                <Button
+                                    variant="link"
+                                    render={<a href="/tickets/escanear" data-sound />}
+                                >
                                     Escanear ticket
-                                </a>
+                                </Button>
                             }
                         >
                             {!online && <p>Revisa tu wifi o tus datos.</p>}
@@ -185,11 +186,11 @@ export function ProductScreen({ id, early }: { id: string; early?: ProductPrices
                             <span className={slow ? '' : 'sr-only'}>
                                 {slow ? SLOW : 'Cargando precios…'}
                             </span>
-                            <Bar className="mx-auto size-24" />
-                            <Bar className="mx-auto h-8 w-2/3" />
-                            <Bar className="h-36 w-full" />
-                            <Bar className="h-20 w-full" />
-                            <Bar className="h-20 w-full" />
+                            <Skeleton className="mx-auto size-24" />
+                            <Skeleton className="mx-auto h-8 w-2/3" />
+                            <Skeleton className="h-36 w-full" />
+                            <Skeleton className="h-20 w-full" />
+                            <Skeleton className="h-20 w-full" />
                         </div>
                     )}
                     <Actions
@@ -208,22 +209,18 @@ function Actions({ product }: { product: { id: string; name: string } | null }) 
     return (
         <ActionBar>
             <div className="flex flex-wrap gap-2 *:flex-auto">
-                <button
-                    type="button"
+                <Button
                     aria-haspopup="dialog"
-                    className={outline}
                     onClick={openFrom(() => setSearching(true))}
+                    variant="outline"
                 >
                     <Search aria-hidden className="size-5 shrink-0" />
                     Buscar otro
-                </button>
+                </Button>
                 {product && (
-                    <button
-                        type="button"
+                    <Button
                         aria-pressed={inList}
-                        className={
-                            inList ? `${outline} border-primary bg-primary-soft` : `${main} px-3`
-                        }
+                        variant={inList ? 'outline' : 'default'}
                         onClick={() => toggleInList(product.id, product.name)}
                     >
                         {inList ? (
@@ -232,7 +229,7 @@ function Actions({ product }: { product: { id: string; name: string } | null }) 
                             <ListPlus aria-hidden className="size-5 shrink-0" />
                         )}
                         {inList ? 'Está en mi lista' : 'Agregar a mi lista'}
-                    </button>
+                    </Button>
                 )}
             </div>
             {searching && <SearchSheet onClose={() => setSearching(false)} />}
@@ -241,10 +238,10 @@ function Actions({ product }: { product: { id: string; name: string } | null }) 
 }
 
 const scan = (
-    <a href="/tickets/escanear" data-sound className={`${main} mt-3 w-full`}>
+    <Button className="mt-3 w-full" render={<a href="/tickets/escanear" data-sound />}>
         <Camera aria-hidden className="draw size-5 shrink-0" />
         Escanear ticket
-    </a>
+    </Button>
 )
 
 function Product({
@@ -302,22 +299,23 @@ function Product({
             </div>
 
             {!best ? (
-                <div className={`${softCard} p-4 text-center`}>
+                <Empty icon={<ReceiptText />}>
                     <p>Todavía no hay precios confiables para comparar.</p>
-                    <p className="mt-1 text-muted">Escanea tu ticket y ayuda a comparar.</p>
+                    <p className="text-muted">Escanea tu ticket y ayuda a comparar.</p>
                     {scan}
-                </div>
+                </Empty>
             ) : (
                 <>
                     <CityPicker />
                     {elsewhere && (
-                        <p role="status" className={`${softCard} p-4`}>
+                        <Alert>
                             Todavía no tenemos precios en {city}. Estos son de otros lugares.
-                        </p>
+                        </Alert>
                     )}
-                    <section
-                        aria-labelledby="destacado"
-                        className="rounded-2xl border border-[#a7e3c8] bg-primary-soft p-4 text-center shadow-soft"
+                    <Card
+                        tone="accent"
+                        className="p-4 text-center"
+                        render={<section aria-labelledby="destacado" />}
                     >
                         <h2 id="destacado" className="font-semibold text-success">
                             {best.old || !single
@@ -370,7 +368,7 @@ function Product({
                                 )}
                             </p>
                         )}
-                    </section>
+                    </Card>
                     <Stores
                         id={id}
                         title="Tiendas que lo tienen"
@@ -389,20 +387,20 @@ function Product({
                             freshDays={freshDays}
                         />
                     )}
-                    <Link href="/tiendas" className={outline}>
+                    <Button variant="outline" render={<Link href="/tiendas" />}>
                         <MapPin aria-hidden className="size-5 shrink-0" />
                         Ver tiendas cerca de mí
-                    </Link>
+                    </Button>
                     <History history={history} />
                     {others}
                     {listedIn === 1 && (
-                        <div className={`${softCard} p-4 text-center`}>
+                        <Card tone="soft" className="p-4 text-center">
                             <p>
                                 Solo tenemos el precio de una tienda. Escanea tu ticket y ayuda a
                                 comparar.
                             </p>
                             {scan}
-                        </div>
+                        </Card>
                     )}
                 </>
             )}
@@ -426,9 +424,10 @@ function Alike({ list }: { list: Similar[] }) {
                     const days = daysSince(item.date)
                     return (
                         <li key={item.id}>
-                            <Link
-                                href={`/productos/${encodeURIComponent(item.id)}`}
-                                className={`${card} press lift block p-4`}
+                            <Card
+                                press
+                                className="block p-4"
+                                render={<Link href={`/productos/${encodeURIComponent(item.id)}`} />}
                             >
                                 <span className="block font-semibold">{readable(item.name)}</span>
                                 <span className="flex flex-wrap items-baseline justify-between gap-x-4 text-xl font-bold">
@@ -443,7 +442,7 @@ function Alike({ list }: { list: Similar[] }) {
                                         ? oldNote(days)
                                         : `Precio del ${longDate(item.date)}`}
                                 </span>
-                            </Link>
+                            </Card>
                         </li>
                     )
                 })}
@@ -510,9 +509,11 @@ function Stores({
                     <legend className={`${small} text-muted`}>Ordenar por</legend>
                     <div className="mt-1 flex flex-wrap gap-2">
                         {orders.map((option) => (
-                            <label
+                            <Button
                                 key={option.value}
-                                className="press flex min-h-12 flex-auto cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-edge bg-surface px-3 font-semibold has-checked:border-primary has-checked:bg-primary-soft has-checked:text-success has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary"
+                                variant="outline"
+                                className="flex-auto"
+                                render={<label />}
                             >
                                 <input
                                     type="radio"
@@ -525,7 +526,7 @@ function Stores({
                                     <Check aria-hidden className="draw size-5 shrink-0" />
                                 )}
                                 {option.label}
-                            </label>
+                            </Button>
                         ))}
                     </div>
                 </fieldset>
@@ -538,11 +539,9 @@ function Stores({
                     const days = daysSince(entry.date)
                     const more = best && single ? gap(entry.price, best.price) : 0
                     return (
-                        <li key={keyOf(entry)} className={`${card} p-4`}>
+                        <Card key={keyOf(entry)} className="p-4" render={<li />}>
                             {single && list.length > 1 && best?.winners.includes(entry) && (
-                                <span className={`${small} block font-bold text-success`}>
-                                    El más barato
-                                </span>
+                                <Badge className="mb-1">El más barato</Badge>
                             )}
                             <span className="flex flex-wrap items-baseline justify-between gap-x-4 text-xl font-bold">
                                 <span className="min-w-0">{entry.store}</span>
@@ -572,7 +571,7 @@ function Stores({
                                     ` · lo ${entry.people === 1 ? 'reportó 1 persona' : `reportaron ${entry.people} personas`}`}
                             </span>
                             <ReportPrice productId={id} store={entry.store} price={entry.price} />
-                        </li>
+                        </Card>
                     )
                 })}
             </ol>

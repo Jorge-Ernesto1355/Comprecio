@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import type { StoreHistory } from '@/src/lib/api'
 import { longDate, money } from '../../_home/format'
-import { card, heading } from '../../_home/ui'
+import { heading } from '../../_home/ui'
+import { Card } from '../../_ui/card'
 
 const small = 'text-[0.9375rem]'
 
@@ -55,7 +56,7 @@ export function History({ history }: { history: StoreHistory[] }) {
                     </select>
                 </label>
             )}
-            <div className={`${card} mt-3 p-4`}>
+            <Card className="mt-3 p-4">
                 {stores.length === 1 && <p className="font-semibold">{labelOf(chosen)}</p>}
                 <p className="font-medium">{trend(points)}</p>
                 <Chart key={labelOf(chosen)} points={points} />
@@ -82,7 +83,7 @@ export function History({ history }: { history: StoreHistory[] }) {
                         </tbody>
                     </table>
                 </details>
-            </div>
+            </Card>
         </section>
     )
 }

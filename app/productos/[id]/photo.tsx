@@ -4,11 +4,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Camera } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { canKeepPhotos, deletePhoto, loadPhoto, savePhoto, shrink } from '@/src/lib/product-photo'
-import { card } from '../../_home/ui'
 import { useObjectUrl } from '../../tickets/escanear/ui'
-
-const link =
-    'min-h-12 px-2 font-semibold text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-primary'
+import { Alert } from '../../_ui/alert'
+import { Button } from '../../_ui/button'
 
 /** La imagen del producto: la foto que tomó la persona o, si no hay, el dibujo. */
 export function ProductPhoto({ id, children }: { id: string; children: React.ReactNode }) {
@@ -37,9 +35,7 @@ export function ProductPhoto({ id, children }: { id: string; children: React.Rea
 
     return (
         <>
-            <span
-                className={`${card} flex size-24 items-center justify-center overflow-hidden rounded-full text-success`}
-            >
+            <span className="flex size-24 items-center justify-center overflow-hidden rounded-full border border-line bg-surface text-success shadow-soft">
                 {photo ? <Picture photo={photo} /> : children}
             </span>
             {/* `undefined` es que todavía no se sabe si hay foto: se aparta el lugar del botón. */}
@@ -62,41 +58,37 @@ export function ProductPhoto({ id, children }: { id: string; children: React.Rea
                             void change(async () => savePhoto(id, await shrink(file)))
                         }}
                     />
-                    <button type="button" className={link} onClick={() => input.current?.click()}>
-                        <Camera aria-hidden className="mr-1.5 inline size-5 align-text-bottom" />
+                    <Button variant="link" size="text" onClick={() => input.current?.click()}>
+                        <Camera aria-hidden className="size-5" />
                         {photo ? 'Cambiar foto' : 'Poner foto'}
-                    </button>
+                    </Button>
                     {photo && (
-                        <button
-                            type="button"
-                            className={link}
+                        <Button
+                            variant="link"
+                            size="text"
                             onClick={() => {
                                 setRemoved(photo)
                                 void change(() => deletePhoto(id))
                             }}
                         >
                             Quitar foto
-                        </button>
+                        </Button>
                     )}
                     {!photo && removed && (
-                        <button
-                            type="button"
-                            className={link}
+                        <Button
+                            variant="link"
+                            size="text"
                             onClick={() => void change(() => savePhoto(id, removed))}
                         >
                             Deshacer
-                        </button>
+                        </Button>
                     )}
                     <p className="w-full text-muted">
                         {photo ? 'Solo tú la ves, en este teléfono.' : ''}
                     </p>
                 </div>
             )}
-            {error && (
-                <p role="alert" className="font-medium text-danger">
-                    {error}
-                </p>
-            )}
+            {error && <Alert variant="error">{error}</Alert>}
         </>
     )
 }
