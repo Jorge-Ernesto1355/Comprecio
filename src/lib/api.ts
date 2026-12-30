@@ -2,7 +2,7 @@
 import { z } from 'zod'
 import { isPromo, type Promo } from './promos'
 
-const BASE = `${process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000'}/api/v1`
+export const BASE = `${process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000'}/api/v1`
 export const TOKEN_KEY = 'comprecio:token:v1'
 export const TOKEN = /^[A-Za-z0-9_-]{43}$/
 const TIMEOUT = 15_000
@@ -113,7 +113,7 @@ const history = z.object({
 })
 export type StoreHistory = z.infer<typeof history>
 
-const productPrices = z.object({
+export const productPrices = z.object({
     data: z.object({
         id: z.string(),
         name: z.string(),
@@ -234,12 +234,23 @@ export const getCategories = async (signal: AbortSignal) =>
         .object({ data: z.array(category.extend({ products: z.number() })) })
         .parse(await request('/products/categories', { signal })).data
 
-export const getCategory = async (slug: string, city: string, signal: AbortSignal) =>
-    z.object({ data: category.extend({ products: z.array(product) }) }).parse(
-        await request(`/products/categories/${encodeURIComponent(slug)}${inCity(city)}`, {
-            signal,
-        }),
-    ).data
+export const categoryPage = z.object({
+    data: category.extend({
+        products: z.array(product),
+        /** Con qué se pide la página que sigue; sin él, ya no hay más. */
+        next: z.string().nullish(),
+    }),
+})
+export type CategoryPage = z.infer<typeof categoryPage>['data']
+
+/** De 20 en 20. */
+export const categoryPath = (slug: string, city: string, after = '') =>
+    `/products/categories/${encodeURIComponent(slug)}?limit=20${inCity(city, '&')}${
+        after && `&after=${encodeURIComponent(after)}`
+    }`
+
+export const getCategory = async (slug: string, city: string, after: string, signal: AbortSignal) =>
+    categoryPage.parse(await request(categoryPath(slug, city, after), { signal })).data
 
 export const searchProducts = async (q: string, city: string, signal: AbortSignal) =>
     products.parse(
@@ -248,9 +259,11 @@ export const searchProducts = async (q: string, city: string, signal: AbortSigna
         }),
     ).data
 
+export const pricesPath = (id: string) => `/products/${encodeURIComponent(id)}/prices`
+
 export const getPrices = async (id: string, signal: AbortSignal) =>
-    productPrices.parse(await request(`/products/${encodeURIComponent(id)}/prices`, { signal }))
-        .data
+    productPrices.parse(await request(pricesPath(id), { signal })).data
+export type ProductPrices = Awaited<ReturnType<typeof getPrices>>
 
 const mine = async (path: string, signal: AbortSignal) =>
     request(path, { signal, headers: { 'x-device-token': deviceToken() } })

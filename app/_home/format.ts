@@ -43,6 +43,12 @@ export function daysSince(day: string, now = new Date()) {
     return Math.round((today - utc(day)) / 86_400_000)
 }
 
+const mexicoDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mazatlan' })
+
+/** Con la hora de México: el servidor y el teléfono deben escribir lo mismo. */
+export const daysInMexico = (day: string) =>
+    Math.round((utc(mexicoDay.format(new Date())) - utc(day)) / 86_400_000)
+
 export function daysAgo(day: string, now = new Date()) {
     const days = daysSince(day, now)
     if (days <= 0) return 'hoy'

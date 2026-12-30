@@ -1,24 +1,36 @@
 'use client'
 
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { ChevronRight } from 'lucide-react'
 import Link from 'next/link'
-import { useEffect } from 'react'
-import { ApiError, getCategory } from '@/src/lib/api'
-import { useCity } from '@/src/lib/city'
+import { useContext, useEffect } from 'react'
+import { ApiError, getCategory, type CategoryPage } from '@/src/lib/api'
+import { ServedCity, useCity } from '@/src/lib/city'
 import { bestPrice, shortName } from '../../_home/format'
 import { CityPicker } from '../../_home/city'
 import { Screen, Waiting } from '../../_home/screen'
 import { card, heading, main, outline } from '../../_home/ui'
 
-export function CategoryScreen({ slug }: { slug: string }) {
+/** `early`: la primera página, que el servidor ya puso; se confirma al abrir. */
+export function CategoryScreen({ slug, early }: { slug: string; early?: CategoryPage }) {
+    const served = useContext(ServedCity)
     const city = useCity()
-    const query = useQuery({
+    const query = useInfiniteQuery({
         queryKey: ['category', slug, city],
-        queryFn: ({ signal }) => getCategory(slug, city, signal),
+        queryFn: ({ pageParam, signal }) => getCategory(slug, city, pageParam, signal),
+        initialPageParam: '',
+        getNextPageParam: (last) => last.next,
+        initialData: early && city === served ? { pages: [early], pageParams: [''] } : undefined,
+        initialDataUpdatedAt: 0,
     })
     const { data, error } = query
-    const label = data?.label
+    const label = data?.pages[0].label
+    // Si uno cambió de lugar entre una página y otra, sale una sola vez.
+    const products = [
+        ...new Map(
+            data?.pages.flatMap((page) => page.products).map((one) => [one.id, one]),
+        ).values(),
+    ]
     useEffect(() => {
         if (label) document.title = `${label} · Comprecio`
     }, [label])
@@ -43,7 +55,7 @@ export function CategoryScreen({ slug }: { slug: string }) {
                     <h2 className={heading}>{label}</h2>
                     <CityPicker />
                     <ul className="stagger flex flex-col gap-2">
-                        {data.products.map((product) => (
+                        {products.map((product) => (
                             <li key={product.id}>
                                 <Link
                                     href={`/productos/${encodeURIComponent(product.id)}`}
@@ -65,6 +77,21 @@ export function CategoryScreen({ slug }: { slug: string }) {
                             </li>
                         ))}
                     </ul>
+                    {query.hasNextPage && (
+                        <button
+                            type="button"
+                            aria-disabled={query.isFetchingNextPage}
+                            className={outline}
+                            onClick={() => void query.fetchNextPage({ cancelRefetch: false })}
+                        >
+                            {query.isFetchingNextPage ? 'Cargando…' : 'Ver más productos'}
+                        </button>
+                    )}
+                    {query.isFetchNextPageError && (
+                        <p role="alert" className="text-center font-medium text-danger">
+                            No pudimos cargar más. Revisa tu conexión.
+                        </p>
+                    )}
                     <Link href="/categorias" className={outline}>
                         Ver todas las categorías
                     </Link>

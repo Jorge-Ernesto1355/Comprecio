@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Camera, Check, ListPlus, MapPin } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { ApiError, getPrices, type StoreHistory } from '@/src/lib/api'
+import { ApiError, getPrices, type ProductPrices, type StoreHistory } from '@/src/lib/api'
 import { sameCity, useCity } from '@/src/lib/city'
 import { toggleInList, useList } from '@/src/lib/list'
 import { CityPicker } from '../../_home/city'
@@ -13,7 +13,15 @@ import { RollingNumber } from '../../_fx/rolling-number'
 import { artFor } from '../../_home/art'
 import { BackHeader, headerTitle } from '../../_home/back-header'
 import { offerText, type Promo } from '@/src/lib/promos'
-import { daysSince, longAgo, longDate, money, perUnit, placeOf, readable } from '../../_home/format'
+import {
+    daysInMexico as daysSince,
+    longAgo,
+    longDate,
+    money,
+    perUnit,
+    placeOf,
+    readable,
+} from '../../_home/format'
 import { CategoryIcon } from '../../_home/category-icon'
 import {
     Bar,
@@ -102,10 +110,13 @@ function subscribe(change: () => void) {
     }
 }
 
-export function ProductScreen({ id }: { id: string }) {
+/** `early`: lo que el servidor ya puso en la página; se confirma al abrir. */
+export function ProductScreen({ id, early }: { id: string; early?: ProductPrices }) {
     const prices = useQuery({
         queryKey: ['prices', id],
         queryFn: ({ signal }) => getPrices(id, signal),
+        initialData: early,
+        initialDataUpdatedAt: 0,
     })
     const online = useSyncExternalStore(
         subscribe,

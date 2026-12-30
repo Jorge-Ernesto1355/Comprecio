@@ -1,5 +1,6 @@
 /** La ciudad de la que la persona quiere ver precios. Se queda en su teléfono. */
-import { useSyncExternalStore } from 'react'
+import { createContext, useContext, useSyncExternalStore } from 'react'
+import { CITY_COOKIE } from './city-cookie'
 import { tidyCity } from './tickets/place'
 
 export const CITY_KEY = 'comprecio:ciudad:v1'
@@ -20,6 +21,8 @@ export function saveCity(city: string) {
     } catch {
         // Sin guardar: se vuelve a elegir.
     }
+    // Copia para el servidor de la web: así la primera pantalla ya sale con su ciudad.
+    document.cookie = `${CITY_COOKIE}=${encodeURIComponent(city)}; path=/; samesite=lax; max-age=${city ? 31_536_000 : 0}`
     window.dispatchEvent(new Event(CHANGED))
 }
 
@@ -32,7 +35,13 @@ function subscribe(change: () => void) {
     }
 }
 
-export const useCity = () => useSyncExternalStore(subscribe, loadCity, () => '')
+/** La ciudad con la que el servidor escribió la página. */
+export const ServedCity = createContext('')
+
+export function useCity() {
+    const served = useContext(ServedCity)
+    return useSyncExternalStore(subscribe, loadCity, () => served)
+}
 
 /** «Culiacán, Sin.» y «CULIACAN SINALOA» son la misma. */
 export const sameCity = (a?: string, b?: string) => keyOf(a) === keyOf(b)

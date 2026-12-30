@@ -1,7 +1,7 @@
 /** La cuenta es opcional: junta los tickets de varios teléfonos. El token del teléfono es la sesión. */
 import { z } from 'zod'
 import { ApiError, deviceToken, forgetToken, request } from './api'
-import { CITY_KEY } from './city'
+import { saveCity } from './city'
 import { LIST_KEY } from './list'
 import { forgetPhotos } from './product-photo'
 import { forgetPending } from './tickets/pending'
@@ -63,7 +63,8 @@ export class PendingError extends Error {}
 
 /** El teléfono queda como nuevo; los tickets de la cuenta siguen en el servidor. */
 async function leaveDevice() {
-    for (const key of [LIST_KEY, CITY_KEY]) localStorage.removeItem(key)
+    localStorage.removeItem(LIST_KEY)
+    saveCity('')
     await Promise.all([forgetPending(), forgetPhotos()])
     forgetTickets()
     forgetMarks()
