@@ -1,9 +1,9 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { Minus, Plus, Trash2 } from 'lucide-react'
+import { Minus, Plus, Trash2, Undo2 } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { ApiError, compareBasket, type Basket } from '@/src/lib/api'
 import { useCity } from '@/src/lib/city'
 import { MAX_LIST, saveList, useList, type ListItem } from '@/src/lib/list'
@@ -13,6 +13,7 @@ import { CityPicker } from '../_home/city'
 import { money, placeOf, readable } from '../_home/format'
 import { Screen, Waiting } from '../_home/screen'
 import { card, heading, main, outline, softCard } from '../_home/ui'
+import { button } from '../tickets/escanear/ui'
 
 const small = 'text-[0.9375rem]'
 const count = (n: number) => `${n} ${n === 1 ? 'producto' : 'productos'}`
@@ -20,6 +21,17 @@ const count = (n: number) => `${n} ${n === 1 ? 'producto' : 'productos'}`
 export function BasketScreen() {
     const list = useList()
     const city = useCity()
+    // Lo último que se quitó y dónde estaba, para regresarlo.
+    const [removed, setRemoved] = useState<Removed>(null)
+    const undo = removed && (
+        <Undone
+            removed={removed}
+            onUndo={() => {
+                saveList(list.toSpliced(removed.at, 0, removed.item))
+                setRemoved(null)
+            }}
+        />
+    )
     const items = list.map(({ productId, quantity }) => ({ productId, quantity }))
     const query = useQuery({
         queryKey: ['basket', city, items],
@@ -32,8 +44,9 @@ export function BasketScreen() {
     return (
         <Screen title="Mi lista">
             <CityPicker />
+            {!list.length && undo}
             {!list.length ? (
-                <div className={`${softCard} p-5 text-center`}>
+                <div className={`${softCard} mt-auto p-5 text-center`}>
                     <h2 className={heading}>Tu lista está vacía</h2>
                     <p className="mt-1 text-muted">
                         Busca un producto y toca «Agregar a mi lista». Aquí verás cuánto cuesta todo
@@ -45,7 +58,7 @@ export function BasketScreen() {
                 </div>
             ) : (
                 <>
-                    <List list={list} />
+                    <List list={list} at={removed?.at} undo={undo} onRemove={setRemoved} />
                     {none ? (
                         <p className={`${softCard} p-4`}>
                             Ya no hay precios de estos productos. Quítalos y agrega otros.
@@ -61,7 +74,37 @@ export function BasketScreen() {
     )
 }
 
-function List({ list }: { list: ListItem[] }) {
+type Removed = { item: ListItem; at: number } | null
+
+function Undone({ removed, onUndo }: { removed: NonNullable<Removed>; onUndo: () => void }) {
+    const undo = useRef<HTMLButtonElement>(null)
+    // El botón que se tocó ya no existe.
+    useEffect(() => undo.current?.focus({ preventScroll: true }), [removed])
+    return (
+        <div className="enter flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-primary-soft py-2 pr-2 pl-4">
+            <p role="status" className="min-w-0 flex-1 basis-32">
+                Quitaste {readable(removed.item.name)}
+            </p>
+            <button ref={undo} type="button" className={outline} onClick={onUndo}>
+                <Undo2 aria-hidden className="size-5" />
+                Deshacer
+            </button>
+        </div>
+    )
+}
+
+function List({
+    list,
+    at: gone,
+    undo,
+    onRemove,
+}: {
+    list: ListItem[]
+    /** En qué lugar va el aviso de lo que se quitó. */
+    at?: number
+    undo: React.ReactNode
+    onRemove: (removed: Removed) => void
+}) {
     const change = (id: string, by: number) =>
         saveList(
             list.map((item) =>
@@ -79,48 +122,63 @@ function List({ list }: { list: ListItem[] }) {
                 <p className={`${small} text-muted`}>Es lo más que cabe en una lista.</p>
             )}
             <ul className="mt-2 flex flex-col gap-2">
-                {list.map(({ productId, name, quantity }) => (
-                    <li key={productId} className={`${card} flex flex-wrap items-center gap-2 p-3`}>
-                        <Link
-                            href={`/productos/${encodeURIComponent(productId)}`}
-                            className="flex min-h-11 min-w-0 flex-1 basis-40 items-center font-semibold"
-                        >
-                            {readable(name)}
-                        </Link>
-                        <div className="ml-auto flex items-center gap-1">
-                            <button
-                                type="button"
-                                aria-label={`Uno menos de ${name}`}
-                                disabled={quantity <= 1}
-                                className={`${outline} size-12 px-0! disabled:opacity-40`}
-                                onClick={() => change(productId, -1)}
-                            >
-                                <Minus aria-hidden className="size-5" />
-                            </button>
-                            <span aria-live="polite" className="min-w-8 text-center font-semibold">
-                                {quantity}
-                            </span>
-                            <button
-                                type="button"
-                                aria-label={`Uno más de ${name}`}
-                                className={`${outline} size-12 px-0!`}
-                                onClick={() => change(productId, 1)}
-                            >
-                                <Plus aria-hidden className="size-5" />
-                            </button>
-                            <button
-                                type="button"
-                                aria-label={`Quitar ${name} de la lista`}
-                                className={`${outline} size-12 border-transparent! px-0! text-danger`}
-                                onClick={() =>
-                                    saveList(list.filter((item) => item.productId !== productId))
-                                }
-                            >
-                                <Trash2 aria-hidden className="size-5" />
-                            </button>
-                        </div>
-                    </li>
-                ))}
+                {list.map((item, at) => {
+                    const { productId, name, quantity } = item
+                    return (
+                        <Fragment key={productId}>
+                            {gone === at && <li>{undo}</li>}
+                            <li className={`${card} flex flex-col gap-2 p-3`}>
+                                <Link
+                                    href={`/productos/${encodeURIComponent(productId)}`}
+                                    className="flex min-h-12 min-w-0 items-center font-semibold focus-visible:outline-2 focus-visible:outline-primary"
+                                >
+                                    {readable(name)}
+                                </Link>
+                                {/* Lo que quita va en la otra orilla, lejos de más y menos. */}
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <button
+                                        type="button"
+                                        aria-label={`Quitar ${name} de la lista`}
+                                        className={`${button} px-2 text-danger`}
+                                        onClick={() => {
+                                            onRemove({ item, at })
+                                            saveList(list.filter((one) => one !== item))
+                                        }}
+                                    >
+                                        <Trash2 aria-hidden className="size-5" />
+                                        Quitar
+                                    </button>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            aria-label={`Uno menos de ${name}`}
+                                            disabled={quantity <= 1}
+                                            className={`${outline} size-[48px] px-0! disabled:opacity-40`}
+                                            onClick={() => change(productId, -1)}
+                                        >
+                                            <Minus aria-hidden className="size-5" />
+                                        </button>
+                                        <span
+                                            aria-live="polite"
+                                            className="min-w-8 text-center font-semibold"
+                                        >
+                                            {quantity}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            aria-label={`Uno más de ${name}`}
+                                            className={`${outline} size-[48px] px-0!`}
+                                            onClick={() => change(productId, 1)}
+                                        >
+                                            <Plus aria-hidden className="size-5" />
+                                        </button>
+                                    </div>
+                                </div>
+                            </li>
+                        </Fragment>
+                    )
+                })}
+                {gone !== undefined && gone >= list.length && <li>{undo}</li>}
             </ul>
         </section>
     )

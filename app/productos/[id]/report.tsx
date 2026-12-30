@@ -46,7 +46,7 @@ export function ReportPrice({
                 type="button"
                 aria-expanded={state !== 'closed'}
                 aria-label={`Reportar el precio de ${store}`}
-                className={`${tertiary} -ml-2 text-sm`}
+                className={`${tertiary} -ml-2 text-[0.9375rem]`}
                 onClick={() => setState(state === 'closed' ? 'open' : 'closed')}
             >
                 <Flag aria-hidden className="size-4" />

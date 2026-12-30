@@ -73,7 +73,7 @@ export function ModerationScreen() {
 
 function NoAccess({ title, action }: { title: string; action: string }) {
     return (
-        <section role="alert" className={`${card} flex flex-col gap-3 p-5 text-center`}>
+        <section role="alert" className={`${card} mt-auto flex flex-col gap-3 p-5 text-center`}>
             <h2 className={heading}>{title}</h2>
             <Link href="/cuenta" className={main}>
                 {action}

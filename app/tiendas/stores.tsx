@@ -26,7 +26,7 @@ export function StoresScreen() {
     return (
         <Screen title="Tiendas cerca">
             {!found && (
-                <div className={`${softCard} p-4 text-center`}>
+                <div className={`${softCard} mt-auto p-4 text-center`}>
                     <MapPin aria-hidden className="mx-auto size-10 text-success" />
                     <h2 className={`${heading} mt-2`}>Encuentra el súper más cercano</h2>
                     <p className="mt-1 text-muted">

@@ -15,6 +15,7 @@ export function ProductPhoto({ id, children }: { id: string; children: React.Rea
     const client = useQueryClient()
     const input = useRef<HTMLInputElement>(null)
     const [error, setError] = useState('')
+    const [removed, setRemoved] = useState<Blob | null>(null)
     const photo = useQuery({
         queryKey: ['photo', id],
         queryFn: () => loadPhoto(id),
@@ -44,7 +45,7 @@ export function ProductPhoto({ id, children }: { id: string; children: React.Rea
             {/* `undefined` es que todavía no se sabe si hay foto: se aparta el lugar del botón. */}
             {photo === undefined && <div className="min-h-12" />}
             {photo !== undefined && canKeepPhotos() && (
-                <div className="flex flex-wrap items-center justify-center text-[0.9375rem]">
+                <div className="flex flex-wrap items-center justify-center gap-x-3 text-[0.9375rem]">
                     <input
                         ref={input}
                         type="file"
@@ -56,7 +57,9 @@ export function ProductPhoto({ id, children }: { id: string; children: React.Rea
                             const file = event.target.files?.[0]
                             // Para poder elegir otra vez la misma.
                             event.target.value = ''
-                            if (file) void change(async () => savePhoto(id, await shrink(file)))
+                            if (!file) return
+                            setRemoved(null)
+                            void change(async () => savePhoto(id, await shrink(file)))
                         }}
                     />
                     <button type="button" className={link} onClick={() => input.current?.click()}>
@@ -67,9 +70,21 @@ export function ProductPhoto({ id, children }: { id: string; children: React.Rea
                         <button
                             type="button"
                             className={link}
-                            onClick={() => void change(() => deletePhoto(id))}
+                            onClick={() => {
+                                setRemoved(photo)
+                                void change(() => deletePhoto(id))
+                            }}
                         >
                             Quitar foto
+                        </button>
+                    )}
+                    {!photo && removed && (
+                        <button
+                            type="button"
+                            className={link}
+                            onClick={() => void change(() => savePhoto(id, removed))}
+                        >
+                            Deshacer
                         </button>
                     )}
                     <p className="w-full text-muted">

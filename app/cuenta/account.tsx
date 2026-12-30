@@ -86,15 +86,18 @@ function Form({
 }) {
     const [values, setValues] = useState(() => fields.map(() => ''))
     const [error, setError] = useState('')
+    /** El campo que falta, con su aviso junto a él. */
+    const [missing, setMissing] = useState('')
     const [busy, setBusy] = useState(false)
 
     async function submit(event: React.FormEvent) {
         event.preventDefault()
         if (busy) return
         const empty = fields.find((_, i) => !values[i].trim())
+        setMissing(empty?.id ?? '')
         if (empty) {
-            document.getElementById(empty.id)?.focus()
-            return setError(`Escribe ${empty.label.toLowerCase()}.`)
+            setError('')
+            return document.getElementById(empty.id)?.focus()
         }
         setBusy(true)
         setError('')
@@ -119,10 +122,16 @@ function Form({
                     id={id}
                     label={label}
                     autoCapitalize="none"
+                    autoCorrect="off"
                     spellCheck={false}
+                    enterKeyHint={i === fields.length - 1 ? 'go' : 'next'}
+                    error={missing === id ? `Escribe ${label.toLowerCase()}.` : undefined}
                     {...props}
                     value={values[i]}
-                    onChange={(value) => setValues(values.map((old, j) => (j === i ? value : old)))}
+                    onChange={(value) => {
+                        setValues(values.map((old, j) => (j === i ? value : old)))
+                        if (missing === id) setMissing('')
+                    }}
                 />
             ))}
             {error && (
@@ -166,7 +175,7 @@ function SignedOut({ onEntered }: { onEntered: Entered }) {
     }
     return (
         <>
-            <section aria-labelledby="entrar" className={`${card} flex flex-col gap-3 p-4`}>
+            <section aria-labelledby="entrar" className={`${card} mt-auto flex flex-col gap-3 p-4`}>
                 <h2 id="entrar" className={heading}>
                     {titles[mode]}
                 </h2>
@@ -243,7 +252,10 @@ function SignedOut({ onEntered }: { onEntered: Entered }) {
 function RecoveryCode({ code, onDone }: { code: string; onDone: () => void }) {
     const [copied, setCopied] = useState('')
     return (
-        <section aria-labelledby="codigo-titulo" className={`${card} flex flex-col gap-3 p-4`}>
+        <section
+            aria-labelledby="codigo-titulo"
+            className={`${card} mt-auto flex flex-col gap-3 p-4`}
+        >
             <h2 id="codigo-titulo" className={heading}>
                 Guarda este código
             </h2>
