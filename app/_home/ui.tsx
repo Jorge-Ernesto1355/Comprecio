@@ -1,15 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { button } from '../tickets/escanear/ui'
-
-const large = `${button} min-h-12 py-2 text-base`
-export const main = `${large} press-solid bg-primary text-white hover:bg-primary-deep`
-export const outline = `${large} border border-edge bg-surface text-primary-deep hover:bg-primary-soft`
 
 export const heading = 'text-xl leading-tight font-semibold tracking-tight text-balance'
-export const card = 'rounded-2xl border border-line bg-surface shadow-soft'
-export const softCard = 'rounded-2xl border border-line bg-[#f8f9fb] shadow-soft'
 
 export const SLOW = 'Está tardando más de lo normal. Espera un momento.'
 
@@ -62,9 +55,4 @@ export function ActionBar({ children }: { children: React.ReactNode }) {
             {children}
         </div>
     )
-}
-
-/** Hueco de un dato que todavía no llega. */
-export function Bar({ className }: { className: string }) {
-    return <span aria-hidden className={`beat block max-w-full rounded-md bg-line ${className}`} />
 }

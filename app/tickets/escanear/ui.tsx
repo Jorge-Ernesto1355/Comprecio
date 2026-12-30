@@ -3,54 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Region } from '@/src/lib/tickets/parse'
 import { thumbnail } from '@/src/lib/webp'
-
-export const button =
-    'press flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
-export const primary = `${button} press-solid bg-primary text-white hover:bg-primary-deep`
-export const secondary = `${button} border border-edge bg-surface text-primary-deep hover:bg-primary-soft`
-/** Lo opcional: sigue siendo un botón, pero sin caja que compita. */
-export const tertiary = `${button} px-2 text-primary-deep underline hover:bg-primary-soft`
-
-const input =
-    'min-h-12 w-full min-w-0 rounded-lg border border-edge bg-surface px-2 text-base focus-visible:outline-2 focus-visible:outline-primary'
-
-export function Field({
-    id,
-    label,
-    value,
-    onChange,
-    error,
-    ...props
-}: {
-    id: string
-    label: string
-    /** Qué corregir; se lee junto con el campo. */
-    error?: string
-    value: string
-    onChange: (value: string) => void
-} & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange'>) {
-    return (
-        <div className="flex min-w-0 flex-col gap-1 text-sm text-muted">
-            <label htmlFor={id} className="flex min-w-0 flex-1 flex-col gap-1">
-                {label}
-                <input
-                    {...props}
-                    id={id}
-                    value={value}
-                    onChange={(event) => onChange(event.target.value)}
-                    aria-invalid={!!error || undefined}
-                    aria-describedby={error ? `${id}-error` : undefined}
-                    className={`${input} text-foreground aria-invalid:border-2 aria-invalid:border-danger`}
-                />
-            </label>
-            {error && (
-                <p id={`${id}-error`} role="alert" className="font-semibold text-danger">
-                    {error}
-                </p>
-            )}
-        </div>
-    )
-}
+import { Button } from '../../_ui/button'
 
 /** Nombres adivinados: se preguntan, no se afirman. */
 export function Suggestions({
@@ -64,14 +17,13 @@ export function Suggestions({
     onPick: (event: React.MouseEvent, name: string) => void
 }) {
     return names.map((name, i) => (
-        <button
+        <Button
             key={name}
-            type="button"
-            className={`${main && i === 0 ? primary : secondary} py-2 break-words`}
+            variant={main && i === 0 ? 'default' : 'outline'}
             onClick={(event) => onPick(event, name)}
         >
             <span className="min-w-0">¿Es «{name}»?</span>
-        </button>
+        </Button>
     ))
 }
 
