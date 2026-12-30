@@ -118,6 +118,7 @@ async function scan(file: File) {
     }
     const reading = await readTicket(photo, recognize)
     if (!isTicket(reading)) throw new ScanError('notTicket')
+    if (reading.foreign) throw new ScanError('currency')
     send({ type: 'done', reading })
 }
 

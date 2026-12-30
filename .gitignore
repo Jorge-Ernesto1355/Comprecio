@@ -10,3 +10,6 @@ next-env.d.ts
 
 # Fotos reales de tickets: traen nombres de clientes y datos de pago.
 tickets_test/
+
+# Datos de las rondas de prueba: se generan con semilla fija.
+.rondas/

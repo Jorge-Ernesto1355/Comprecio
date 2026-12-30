@@ -8,6 +8,8 @@ export const SCAN_ERRORS = {
     start: 'No se pudo abrir el lector. Cierra otras pestañas o aplicaciones y vuelve a intentar.',
     notTicket:
         'No encontramos un ticket en la foto. Toma la foto de frente, con buena luz y con todo el ticket dentro, sobre un fondo liso.',
+    currency:
+        'Este ticket no está en pesos mexicanos. Comprecio solo compara precios de tiendas de México, en pesos.',
     unsupported: 'Tu navegador no puede leer tickets. Actualízalo o usa Chrome o Safari reciente.',
     failed: 'Algo falló al leer la foto. Cierra otras pestañas y vuelve a intentar.',
 } as const

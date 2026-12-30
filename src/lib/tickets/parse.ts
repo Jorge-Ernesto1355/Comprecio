@@ -55,6 +55,8 @@ export interface Reading {
     shifted: boolean
     /** El ahorro impreso no comprueba los precios normales. */
     savingsDoubt: boolean
+    /** El ticket está en otra moneda: la app solo compara pesos mexicanos. */
+    foreign: boolean
 }
 
 interface Word {
@@ -132,10 +134,17 @@ export function toRows(boxes: TextBox[]): Row[] {
         })
 }
 
+const blank = (text: string) => ' '.repeat(text.length)
+
 /** Una caja puede traer varias columnas ("39.90 OFERTA 21.90"): se reparte su ancho por letra. */
 function toWords({ text, confidence, box }: TextBox): Word[] {
     // Los caracteres asiáticos sueltos son ruido del lector.
-    const clean = text.replace(/[^\u0020-\u024f]/g, ' ')
+    const clean = text
+        .replace(/[^\u0020-\u024f]/g, ' ')
+        // "MX$18.50", "$ 18.50" y "18.50 M.N." son pesos: queda el número, en su mismo lugar.
+        .replace(/(?<![A-Z\d])(MXN? ?\$?|\$)(?= ?\d[\d,]*[.,]\d{2}(?!\d))/gi, blank)
+        .replace(/(?<=\d[.,]\d{2}) ?(MXN|MXP|M\.?N\.?|PESOS)(?![A-Z])/gi, blank)
+        .replace(/^ *(MXN|MXP|M\.N\.?) *$/i, blank)
     const perChar = box.width / Math.max(clean.length, 1)
     return [...clean.matchAll(/\S+/g)].map((match) => ({
         text: match[0],
@@ -178,6 +187,9 @@ const SAVINGS = /(USTED ?|(?<![A-Z]))A(H[O0]?|[O0])RR?[AO]/
 const PAYMENT = /TARJETA|EFECTIVO|RECIBIDO|SU PAGO|CAMBIO|\bPAGO\b|VALES|DEBITO|CREDITO/
 const NOT_ITEM = /\bIVA\b|\bIEPS\b|AHORR|PUNTOS|DESCUENTO|CUPON|PROPINA|REDONDEO|SALDO|MONEDERO/
 const TOTAL_EXCLUDED = /ARTIC|\bARTS\b|AHORR|PUNTOS|\bIVA\b|\bIEPS\b|DESCUENTO/
+/** Los tickets de frontera también imprimen el total en dólares. */
+const OTHER_CURRENCY = /(?<![A-Z])(USD|US ?\$|DLLS?|DLS|DOLAR(ES)?|EUR|EUROS?)(?![A-Z])/
+const EXCHANGE_RATE = /TIPO DE CAMBIO|\bT\.? ?C\.? /
 /** Lo que puede ir antes de una etiqueta: "GRAN TOTAL", "SU PAGO", "IMPORTE TOTAL". */
 const LABEL_LEAD =
     /^(SUS?|TUS?|MIS?|DEL?|LOS|LAS|CON|POR|GRAN|IMPORTE|IMP|VENTA|COMPRA|NETO|MONTO|VALOR|FORMA|USTED|UDS?|HOY|ESTE|DIA|INCLUYE)$/
@@ -589,7 +601,17 @@ export function parseBoxes(boxes: TextBox[]): Reading {
         ),
         shifted,
         savingsDoubt,
+        foreign: isForeign(rows.map((r) => plain(r.text))),
     }
+}
+
+/** Declara otra moneda, o ningún total está en pesos. */
+function isForeign(lines: string[]) {
+    if (lines.some((l) => /^MONEDA\b/.test(l) && OTHER_CURRENCY.test(l))) return true
+    const totals = lines.filter(
+        (l) => isLabel(l, TOTAL) && !SUBTOTAL.test(l) && !TOTAL_EXCLUDED.test(l),
+    )
+    return totals.length > 0 && totals.every((l) => OTHER_CURRENCY.test(l))
 }
 
 /** La caja del renglón en la imagen leída; `read.ts` la regresa a la foto original. */
@@ -616,7 +638,11 @@ function regionOf(rows: Row[], line: number): Region | null {
  * El total impreso manda. Solo se prefiere otro importe impreso (pago, subtotal más impuestos)
  * cuando difiere por centavos y coincide con la suma: es un dígito mal leído en el total.
  */
-function chooseTotal(footer: Row[], sum: number) {
+function chooseTotal(all: Row[], sum: number) {
+    const footer = all.filter(({ text }) => {
+        const line = plain(text)
+        return !OTHER_CURRENCY.test(line) && !EXCHANGE_RATE.test(line)
+    })
     const totals = amountsFor(
         footer,
         (t) => TOTAL.test(t) && !SUBTOTAL.test(t) && !TOTAL_EXCLUDED.test(t),
