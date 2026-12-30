@@ -19,13 +19,16 @@ Solo tiendas de México y pesos mexicanos.
 ## Base de datos
 
 `Device` (teléfono anónimo) → `Ticket` → `TicketItem` → `Product`. `ProductSplit` guarda las uniones
-deshechas a mano. El dinero es `Decimal`. No hay triggers ni RLS: solo la API entra a la base.
+deshechas a mano. `Account` junta varios teléfonos y guarda el permiso. `PriceReport` son los reportes y
+`ModerationAction` lo que hizo cada moderador, para poder deshacerlo. El dinero es `Decimal`. No hay triggers ni RLS: solo la API entra a la base.
 
 ## Rutas de la API
 
 `POST/GET /tickets`, `DELETE /tickets/:clientId`, `GET /home`, `GET /home/month`,
 `GET /products/popular | search | categories | categories/:slug | :id/prices`.
-Las de tickets e inicio piden el token del teléfono. Las de productos son públicas.
+`POST /tickets/check`, `/account` (crear, entrar, salir, recuperar, borrar), `POST /reports` y
+`/moderation` (reportes, acciones, deshacer, cuentas). Las de tickets, inicio, cuenta y reportes piden el
+token del teléfono. Las de moderación piden además el permiso. Las de productos son públicas.
 
 ## Funciones
 
@@ -39,10 +42,13 @@ Las de tickets e inicio piden el token del teléfono. Las de productos son públ
 | Tiendas cercanas                                    | Completa. Datos de OpenStreetMap: pueden faltar tiendas    |
 | Recuperar tickets en otro teléfono                  | Completa, con enlace privado                               |
 | Deshacer una unión                                  | A medias: por comando (`products:separar`), sin pantalla   |
-| Dos tickets en una foto                             | A medias: avisa; si están lado a lado no los lee           |
-| Tickets de más de 200 renglones                     | A medias: quedan en el teléfono, la API no los acepta      |
+| Dos tickets en una foto                             | Completa lado a lado. Uno encima del otro: avisa           |
+| Tickets de más de 200 renglones                     | Completa hasta 1,000 renglones                             |
 | Foto del producto                                   | A medias: solo se ve en el teléfono que la puso            |
-| Ticket largo en varias fotos                        | Faltante                                                   |
+| Ticket largo en varias fotos                        | Completa. Las fotos deben repetir unos renglones           |
+| Aviso de precios cambiados de lugar                 | A medias: hay que conocer el precio de uno de los dos      |
+| Cuenta, perfil y recuperar con código               | Completa. Es opcional y no pide correo                     |
+| Permisos USER, MODERATOR y ADMIN                    | Completa                                                   |
+| Reportar un precio y moderación                     | Completa. Todo se puede deshacer                           |
 | Código de barras                                    | Faltante                                                   |
-| Cuentas, roles, perfil y moderación                 | Faltante: la app usa un teléfono anónimo                   |
 | Funciones simuladas                                 | Ninguna encontrada                                         |

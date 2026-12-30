@@ -1,25 +1,25 @@
 # Rondas
 
 Cada ronda: 40 tiendas, 200 usuarios ficticios, 1,000 productos, 5,000 o más variantes de nombre,
-2,000 tickets y unos 20,000 renglones. Semilla fija y distinta por ronda. 56 fotos por ronda.
+2,000 tickets y unos 20,000 renglones. Semilla fija y distinta por ronda. 60 fotos por ronda.
 El OCR es local y no cuesta.
 
 ## Metas, medidas en el 20 % apartado
 
 "Antes" es la app como estaba, medida con los datos de la ronda 1. Lo demás es el código final con las
-tres rondas cargadas (5,762 tickets y 57,788 renglones).
+tres rondas cargadas (5,782 tickets y unos 61,800 renglones; ahora entran los de más de 200).
 
 | Meta                                           | Antes     | Ronda 1 | Ronda 2     | Ronda 3     | ¿Cumple? |
 | ---------------------------------------------- | --------- | ------- | ----------- | ----------- | -------- |
 | 0 caídas y 0 guardados parciales               | 0 y 0     | 0 y 0   | 0 y 0       | 0 y 0       | Sí       |
 | 0 renglones de total, IVA o pago como producto | 11        | 0       | 0           | 0           | Sí       |
-| 98 % de uniones correctas                      | 84.63 %   | 99.10 % | 99.21 %     | 99.21 %     | Sí       |
-| Renglones que dejó sin unir                    | 50.35 %   | 55.58 % | 56.63 %     | 55.66 %     | Sin meta |
+| 98 % de uniones correctas                      | 84.63 %   | 99.12 % | 99.27 %     | 99.21 %     | Sí       |
+| Renglones que dejó sin unir                    | 50.35 %   | 51.97 % | 54.23 %     | 55.88 %     | Sin meta |
 | 97 % de precios correctos, texto legible       | 100 %     | 100 %   | 100 %       | 100 %       | Sí       |
 | Precios correctos contando también lo ilegible | no medido | 100 %   | 100 %       | 99.91 %     | Sin meta |
 | 99 % de tickets que no cuadran, detectados     | 100 %     | 100 %   | **92.68 %** | **96.30 %** | **No**   |
 | 0 tickets idénticos contados dos veces         | 0         | 0       | 0           | 0           | Sí       |
-| Búsqueda local, p95 menor a 500 ms             | 4 ms      | 7 ms    | 8 ms        | 7 ms        | Sí       |
+| Búsqueda local, p95 menor a 500 ms             | 4 ms      | 6 ms    | 15 ms       | 9 ms        | Sí       |
 | Tienda correcta                                | 79.16 %   | 100 %   | 100 %       | 100 %       | Sin meta |
 | Fecha correcta                                 | 95.83 %   | 97.55 % | 99.49 %     | 99.51 %     | Sin meta |
 
@@ -27,7 +27,7 @@ tres rondas cargadas (5,762 tickets y 57,788 renglones).
 recupera los $19.00 correctos, la suma cuadra y no hay nada que avisar. Tickets con un número malo y
 sin aviso: 0 en las tres rondas.
 
-**Cómo leer estos números.** Solo cuentan renglones que la app publicó: entre 74 % y 80 % de todos. Los
+**Cómo leer estos números.** Solo cuentan renglones que la app publicó: entre 78 % y 83 % de todos. Los
 demás esperan la revisión de la persona. En los datos simulados nadie corrige a mano.
 
 **Más de la mitad sin unir** es a propósito: los tickets cortan el nombre ("PASTA DENT COLGATE TOTAL 1")
@@ -35,8 +35,8 @@ y sin el tamaño no es seguro. Se ofrecen como "Puede ser el mismo producto".
 
 ## Otras rutas, con las tres rondas cargadas (p95)
 
-Ficha 7 ms, mis tickets 8 ms, búsqueda con falta 20 ms, inicio 56 ms, categorías 101 ms y populares
-138 ms. Una categoría fue de 140 ms a 310 ms.
+Mis tickets 9 ms, ficha 13 ms, búsqueda con falta 23 ms, inicio 77 ms, populares 112 ms, categorías
+123 ms y una categoría 150 ms.
 
 ## Causas raíz y arreglos
 
@@ -63,12 +63,22 @@ Ficha 7 ms, mis tickets 8 ms, búsqueda con falta 20 ms, inicio 56 ms, categorí
 - La búsqueda perdona dos letras volteadas ("lehce").
 - La ficha explica cuando hay un precio más bajo pero viejo.
 
+**Después de las rondas**
+
+- Precios cambiados de lugar: se comparan con lo que otros pagan. Precios malos publicados en las tres
+  rondas: de 21 a 11. Con dos importes cambiados a propósito en tickets limpios detecta entre 65 % y 71 %,
+  con 1 falsa alarma en 32,662 pares de renglones.
+- Cinco cuentas de acuerdo ya no cambian el precio.
+- Dos tickets lado a lado: 234 de 235 renglones leídos (antes 2 de 101, con otra forma de contar).
+- Un ticket en dos fotos: 138 de 138 renglones, sin repetir.
+- Tickets de hasta 1,000 renglones, cuentas, permisos, reportes y moderación.
+
 ## Pendientes
 
-1. Precio del renglón vecino: si dos precios se cambian de lugar, la suma cuadra. Pasó en 21 renglones de las tres rondas.
-2. Cinco o más cuentas de acuerdo le ganan a tres honestas. Se resuelve con cuentas verificadas.
-3. Ticket largo en varias fotos y dos tickets lado a lado.
-4. Tickets de más de 200 renglones no llegan a la API.
+1. Precios cambiados de lugar cuando nadie ha comprado ninguno de los dos productos.
+2. Seis cuentas de acuerdo, repartidas en tres días, todavía le ganan a tres honestas. También si son las primeras en subir un producto. Un administrador puede ignorarlas.
+3. Dos tickets uno encima del otro en la misma foto: avisa, pero no siempre los separa.
+4. Un ticket con impuesto aparte en varias fotos queda por revisar.
 5. Deshacer uniones no tiene pantalla.
 6. Escaneo sin probar en un teléfono real ni HEIC en iPhone.
 7. Al quitar datos de prueba pueden quedar unos pocos productos vacíos, sin precio (41 en la prueba).
