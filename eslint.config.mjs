@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Copia de una librería: se revisa allá.
+    "app/_ui/bklit/**",
   ]),
 ]);
 

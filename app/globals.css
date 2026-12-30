@@ -14,6 +14,10 @@
     --color-success: #0b6b4a;
     --color-danger: #b42318;
     --color-night: #101729;
+    /* Los nombres que usan las gráficas (app/_ui/bklit). */
+    --color-chart-label: var(--color-muted);
+    --color-chart-tooltip-background: var(--color-surface);
+    --color-chart-tooltip-foreground: var(--color-foreground);
     --font-sans: var(--font-inter, system-ui), system-ui, sans-serif;
     --font-display: var(--font-inter, system-ui), system-ui, sans-serif;
     /* Sombras en capas: contacto, cuerpo y ambiente. */

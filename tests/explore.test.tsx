@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { artFor, BreadArt, EggArt, MilkArt } from '@/app/_home/art'
@@ -197,17 +197,17 @@ describe('ficha del producto', () => {
         expect(section).toHaveTextContent('Subió $4.00 desde el 1 de octubre')
         // Con un solo precio no hay historia.
         expect(inside.getAllByRole('option').map((o) => o.textContent)).toEqual(['Ley', 'Merza'])
-        expect(inside.getByRole('img')).toHaveAccessibleName(
-            'Gráfica de 3 precios, de $10.00 a $16.00. Abajo está la lista.',
+        // El dibujo necesita medidas reales; aquí se comprueba lo que oye el lector de pantalla.
+        const chart = await inside.findByRole('figure', { name: 'Gráfica del precio en Ley' })
+        expect(chart).toHaveAccessibleDescription(
+            '3 precios, de $10.00 a $16.00. Abajo está la lista.',
         )
-        expect(section).toHaveTextContent('20 de diciembre: $14.00')
-        const chart = inside.getByRole('img')
-        chart.getBoundingClientRect = () => ({ left: 0, width: 320 }) as DOMRect
-        // jsdom no tiene PointerEvent: sin esto el toque llega sin posición.
-        fireEvent(chart, new MouseEvent('pointerdown', { clientX: 55, bubbles: true }))
-        expect(section).toHaveTextContent('1 de octubre: $10.00')
+        expect(within(chart).getByRole('table')).toHaveTextContent('$16.00')
+        expect(inside.getByText('20 de diciembre')).toBeInTheDocument()
         await user.selectOptions(inside.getByRole('combobox'), 'Merza')
         expect(section).toHaveTextContent('Igual que desde el 1 de noviembre')
+        // Con dos precios bastan las palabras.
+        expect(inside.queryByRole('figure')).not.toBeInTheDocument()
     })
 
     it('sin historial no enseña una gráfica vacía', async () => {
