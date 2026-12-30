@@ -118,14 +118,10 @@ export function Header({ notices }: { notices: string[] }) {
 /** Solo se monta al abrir el menú, ya en el teléfono: por eso puede leer los tickets. */
 function MenuOptions({ onChoose }: { onChoose: () => void }) {
     const count = loadTickets().length
+    const row = `${focus} press flex min-h-14 items-center gap-[12px] rounded-xl p-[8px] hover:bg-primary-soft`
     return (
         <div className="stagger">
-            <Link
-                href="/tickets"
-                data-sound
-                onClick={onChoose}
-                className={`${focus} press flex min-h-14 items-center gap-[12px] rounded-xl p-[8px] hover:bg-primary-soft`}
-            >
+            <Link href="/tickets" data-sound onClick={onChoose} className={row}>
                 <span
                     aria-hidden
                     className="flex size-[44px] shrink-0 items-center justify-center rounded-full bg-primary-soft text-success"
@@ -138,6 +134,21 @@ function MenuOptions({ onChoose }: { onChoose: () => void }) {
                         {count === 0
                             ? 'Aún no tienes'
                             : `${count} ${count === 1 ? 'guardado' : 'guardados'}`}
+                    </span>
+                </span>
+                <ChevronRight aria-hidden className="size-[20px] shrink-0 text-muted" />
+            </Link>
+            <Link href="/cuenta" data-sound onClick={onChoose} className={row}>
+                <span
+                    aria-hidden
+                    className="flex size-[44px] shrink-0 items-center justify-center rounded-full bg-primary-soft text-success"
+                >
+                    <UserRound className="draw size-[24px]" />
+                </span>
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                    <span className="block text-[min(1rem,8vw)] font-semibold">Mi cuenta</span>
+                    <span className="block text-[min(0.9375rem,7vw)] text-muted">
+                        Para usar varios teléfonos
                     </span>
                 </span>
                 <ChevronRight aria-hidden className="size-[20px] shrink-0 text-muted" />

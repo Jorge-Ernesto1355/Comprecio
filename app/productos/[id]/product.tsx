@@ -25,6 +25,7 @@ import {
 } from '../../_home/ui'
 import { History } from './history'
 import { ProductPhoto } from './photo'
+import { ReportPrice } from './report'
 
 type Entry = { store: string; price: number; date: string; offer?: boolean; promo?: Promo }
 type Content = { amount: number; unit: string } | null
@@ -262,7 +263,7 @@ function Product({
                             </p>
                         )}
                     </section>
-                    <Stores list={list} best={best} content={content} />
+                    <Stores id={id} list={list} best={best} content={content} />
                     <Link href="/tiendas" className={outline}>
                         <MapPin aria-hidden className="size-5 shrink-0" />
                         Ver tiendas cerca de mí
@@ -324,10 +325,12 @@ function Alike({ list }: { list: Similar[] }) {
 }
 
 function Stores({
+    id,
     list,
     best,
     content,
 }: {
+    id: string
     list: Entry[]
     best: ReturnType<typeof cheapest>
     content?: Content
@@ -429,6 +432,7 @@ function Stores({
                                     ? oldNote(days)
                                     : `Precio del ${longDate(entry.date)}`}
                             </span>
+                            <ReportPrice productId={id} store={entry.store} price={entry.price} />
                         </li>
                     )
                 })}
