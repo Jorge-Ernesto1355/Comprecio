@@ -3,7 +3,7 @@
 import { Check } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Progress } from '@/src/lib/tickets/ocr.worker'
-import { secondary, useObjectUrl } from './ui'
+import { secondary, useObjectUrl, useThumbnail } from './ui'
 
 const MODEL_MB = 31
 const STEPS = ['Abrir la foto', 'Preparar el lector', 'Leer el ticket', 'Comprobar']
@@ -25,7 +25,8 @@ export function Reading({
     progress: Progress
     onCancel: () => void
 }) {
-    const show = useObjectUrl(file)
+    const small = useThumbnail(file)
+    const show = useObjectUrl(small)
     const heading = useRef<HTMLHeadingElement>(null)
     const [broken, setBroken] = useState(false)
     const [slowFor, setSlowFor] = useState<string | null>(null)
@@ -58,7 +59,7 @@ export function Reading({
                 Leyendo tu ticket
             </h2>
             <div className="relative h-[34vh] overflow-hidden rounded-2xl border border-edge bg-surface">
-                {!broken && (
+                {small && !broken && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                         ref={show}

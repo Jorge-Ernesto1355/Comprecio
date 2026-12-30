@@ -1,7 +1,8 @@
 'use client'
 
-import { useCallback } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { Region } from '@/src/lib/tickets/parse'
+import { thumbnail } from '@/src/lib/webp'
 
 export const button =
     'press flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
@@ -73,6 +74,19 @@ export function useObjectUrl(file: Blob | undefined) {
         },
         [file],
     )
+}
+
+/** La miniatura de una foto, en cuanto esté lista. */
+export function useThumbnail(photo: File) {
+    const [small, setSmall] = useState<{ of: File; blob: Blob }>()
+    useEffect(() => {
+        let gone = false
+        void thumbnail(photo).then((blob) => gone || setSmall({ of: photo, blob }))
+        return () => {
+            gone = true
+        }
+    }, [photo])
+    return small?.of === photo ? small.blob : undefined
 }
 
 /** El renglón del producto, recortado y enderezado con CSS sobre la misma foto. */

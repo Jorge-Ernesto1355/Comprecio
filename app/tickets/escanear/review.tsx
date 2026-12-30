@@ -47,11 +47,22 @@ import { cardId, DateCard, EmptyCard, GroupCard, ItemCard, SumCard, type Act } f
 import { ItemEditor } from './item-editor'
 import { findOddDate } from './odd-date'
 import { longDate } from '../../_home/format'
-import { button, Field, primary, secondary, Suggestions, tertiary, useObjectUrl } from './ui'
+import {
+    button,
+    Field,
+    primary,
+    secondary,
+    Suggestions,
+    tertiary,
+    useObjectUrl,
+    useThumbnail,
+} from './ui'
 
 /** La foto se muestra desde el teléfono; su URL local se libera al salir de la revisión. */
 function Picture({ file, alt, big }: { file: File; alt: string; big: boolean }) {
-    const show = useObjectUrl(file)
+    const small = useThumbnail(file)
+    // Ampliada se necesita toda la nitidez de la original.
+    const show = useObjectUrl(big ? file : small)
     return (
         // eslint-disable-next-line @next/next/no-img-element
         <img

@@ -131,7 +131,7 @@ describe('revisión', () => {
         expect(onSaved).toHaveBeenCalled()
     })
 
-    it('muestra la foto y libera su URL al salir', () => {
+    it('muestra la foto y libera su URL al salir', async () => {
         URL.createObjectURL = vi.fn(() => 'blob:foto')
         URL.revokeObjectURL = vi.fn()
         const view = render(
@@ -144,7 +144,7 @@ describe('revisión', () => {
                 onDiscard={() => {}}
             />,
         )
-        expect(screen.getByAltText('Foto de tu ticket')).toHaveAttribute('src', 'blob:foto')
+        expect(await screen.findByAltText('Foto de tu ticket')).toHaveAttribute('src', 'blob:foto')
         view.unmount()
         expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:foto')
         expect(localStorage.length).toBe(0)

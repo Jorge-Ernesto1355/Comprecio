@@ -1,6 +1,7 @@
 'use client'
 
 import { Camera, Check, ImageUp, Lock } from 'lucide-react'
+import dynamic from 'next/dynamic'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { cancelScan, checkFile, ScanFailure, scanPhoto } from '@/src/lib/tickets/client'
 import { toDraft, type Draft } from '@/src/lib/tickets/draft'
@@ -17,10 +18,13 @@ import { findSwaps, type Swap } from '@/src/lib/tickets/swap'
 import { syncTickets } from '@/src/lib/tickets/sync'
 import { PhotoGuide } from './guide'
 import { Reading } from './reading'
-import { Review } from './review'
 import { SwapNotice } from './swap-notice'
 import { money } from '@/src/lib/tickets/problems'
 import { button, primary, secondary } from './ui'
+
+/** Solo hace falta cuando ya hay un ticket leído. */
+const loadReview = () => import('./review').then((file) => file.Review)
+const Review = dynamic(loadReview)
 
 /** Un ticket leído, abierto para revisarlo. */
 interface Open {
@@ -131,6 +135,11 @@ export function Scanner() {
     const saving = useRef<ReturnType<typeof setTimeout>>(undefined)
 
     useEffect(() => cancelScan, [])
+    // Se baja con calma después de la pantalla, para que esté aunque luego se vaya la señal.
+    useEffect(() => {
+        const timer = setTimeout(() => void loadReview().catch(() => {}), 2500)
+        return () => clearTimeout(timer)
+    }, [])
     useEffect(() => {
         let gone = false
         void loadPending().then((found) => !gone && setPending(found))

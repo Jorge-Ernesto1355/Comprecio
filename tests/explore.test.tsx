@@ -209,8 +209,9 @@ describe('ficha del producto', () => {
         vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
             drawImage,
         } as unknown as CanvasRenderingContext2D & null)
-        vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) =>
-            done(new Blob(['x'], { type: 'image/jpeg' })),
+        // Como Safari: pide WebP y recibe PNG; entonces debe quedarse con JPEG.
+        vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done, type) =>
+            done(new Blob(['x'], { type: type === 'image/webp' ? 'image/png' : type })),
         )
         URL.createObjectURL = vi.fn(() => 'blob:foto')
         URL.revokeObjectURL = vi.fn()
@@ -224,6 +225,10 @@ describe('ficha del producto', () => {
         expect(await screen.findByAltText('Tu foto del producto')).toBeInTheDocument()
         expect(screen.getByText('Solo tú la ves, en este teléfono.')).toBeInTheDocument()
         expect([...saved.keys()]).toEqual(['/fotos/p1'])
+        const asType = vi.mocked(HTMLCanvasElement.prototype.toBlob).mock.calls
+        expect(asType.map(([, type]) => type)).toEqual(['image/webp', 'image/jpeg'])
+        // Se ve a 96 px: no se guarda de más.
+        expect(drawImage.mock.calls[0].slice(-2)).toEqual([288, 288])
         // Recorta el centro: 600 de lado, 100 desde la izquierda.
         expect(drawImage.mock.calls[0].slice(1, 5)).toEqual([100, 0, 600, 600])
         // Solo se pidieron los precios y las ciudades: la foto no viajó.

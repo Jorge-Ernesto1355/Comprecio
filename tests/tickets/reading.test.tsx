@@ -76,8 +76,9 @@ describe('arrastrar y soltar', () => {
 })
 
 describe('pantalla de lectura', () => {
-    it('muestra la foto y la etapa de verdad, sin porcentaje inventado', () => {
+    it('muestra la foto y la etapa de verdad, sin porcentaje inventado', async () => {
         start()
+        await wait(0)
         expect(screen.getByAltText('La foto que elegiste')).toHaveAttribute('src', 'blob:foto')
         expect(current()).toBe('Abrir la foto')
         send({ stage: 'download', megas: 12 })

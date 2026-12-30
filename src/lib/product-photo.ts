@@ -1,6 +1,9 @@
 /** La foto que la persona le pone a un producto. Se queda en este teléfono: nunca se sube. */
+import { encode } from './webp'
+
 const CACHE = 'comprecio-fotos-v1'
-const SIZE = 480
+/** Se ve a 96 px: el triple, para las pantallas más finas. */
+const SIZE = 288
 
 const keyOf = (id: string) => `/fotos/${encodeURIComponent(id)}`
 
@@ -46,11 +49,5 @@ export async function shrink(file: File): Promise<Blob> {
             canvas.height,
         )
     image.close()
-    return new Promise((resolve, reject) =>
-        canvas.toBlob(
-            (blob) => (blob ? resolve(blob) : reject(new Error('No se pudo leer la foto'))),
-            'image/jpeg',
-            0.8,
-        ),
-    )
+    return encode(canvas)
 }
