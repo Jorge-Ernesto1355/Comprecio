@@ -1,11 +1,12 @@
 /** Lectura completa de una foto ya decodificada. La usan igual el navegador y Node. */
 import { enhance, findSkew, rotate, unrotate, type Gray } from './image'
 import { parseBoxes, type Reading, type Reason, type Region, type TextBox } from './parse'
+import { splitTickets } from './split'
 
 export type Recognize = (image: Gray) => Promise<TextBox[]>
 
-function score(reading: Reading, confidence: number) {
-    const { items, total, totalMatches } = reading.ticket
+function score({ ticket }: Reading, confidence: number) {
+    const { items, total, totalMatches } = ticket
     return (
         (totalMatches ? 1000 : 0) +
         items.filter((i) => !i.needsReview).length * 20 +
@@ -15,6 +16,10 @@ function score(reading: Reading, confidence: number) {
     )
 }
 
+const scoreAll = (readings: Reading[], confidence: number) =>
+    readings.reduce((sum, reading) => sum + score(reading, confidence), 0)
+
+/** Lee la foto. Si trae varios tickets, los demás vienen encadenados en `next`. */
 export async function readTicket(photo: Gray, recognize: Recognize) {
     const clean = enhance(photo)
 
@@ -31,15 +36,16 @@ export async function readTicket(photo: Gray, recognize: Recognize) {
         const boxes = await recognize(size === 1 ? image : scale(image, size))
         const confidence = boxes.reduce((s, b) => s + b.confidence, 0) / (boxes.length || 1)
         const tall = boxes.filter((b) => b.box.height > b.box.width * 1.5).length
-        const reading = parseBoxes(boxes)
-        reading.regions = reading.regions.map((r) => r && toPhoto(r, clean, turn, tilt, size))
+        const readings = splitTickets(boxes).map(parseBoxes)
+        for (const reading of readings)
+            reading.regions = reading.regions.map((r) => r && toPhoto(r, clean, turn, tilt, size))
         return {
             image,
             /** La foto sin enderezar, si se enderezó. */
             level: null as Gray | null,
             turn,
             tilt,
-            reading,
+            readings,
             confidence,
             boxes: boxes.length,
             sideways: tall > boxes.length * 0.4,
@@ -48,12 +54,13 @@ export async function readTicket(photo: Gray, recognize: Recognize) {
 
     let best = await attempt(0)
     const keep = (next: typeof best) => {
-        if (score(next.reading, next.confidence) > score(best.reading, best.confidence)) best = next
+        if (scoreAll(next.readings, next.confidence) > scoreAll(best.readings, best.confidence))
+            best = next
     }
     const readsWell = (a: typeof best) =>
         !a.sideways &&
-        (a.reading.ticket.totalMatches ||
-            (a.reading.ticket.items.length > 0 && a.confidence >= 0.85) ||
+        (a.readings.every((r) => r.ticket.totalMatches) ||
+            (a.readings[0].ticket.items.length > 0 && a.confidence >= 0.85) ||
             // Texto bien leído que no es un ticket: girarlo no lo convierte en uno.
             (a.boxes >= 5 && a.confidence >= 0.9))
 
@@ -66,20 +73,32 @@ export async function readTicket(photo: Gray, recognize: Recognize) {
         }
     }
 
-    if (!isTicket(best.reading)) return best.reading
-    let { reading } = best
-    if (!reading.ticket.totalMatches) {
+    let { readings } = best
+    if (!isTicket(readings[0])) return readings[0]
+    if (!readings.every((r) => r.ticket.totalMatches)) {
         // Segundo intento a otra escala: a veces recupera un dígito que no se leyó bien.
         const retry = await read(best.image, best.turn, best.tilt, 0.75)
-        if (score(retry.reading, retry.confidence) > score(best.reading, best.confidence))
-            reading = crossCheck(retry.reading, best.reading)
+        // Con otro número de tickets no se sabe cuál es cuál.
+        if (retry.readings.length === readings.length)
+            readings = readings.map((reading, i) => {
+                const again = retry.readings[i]
+                return score(again, retry.confidence) > score(reading, best.confidence)
+                    ? crossCheck(again, reading)
+                    : reading
+            })
     }
-    if (reading.ticket.date === null && best.level) {
+    if (best.level && readings.some((r) => r.ticket.date === null)) {
         // En papel curvo, enderezar puede estropear el renglón de la fecha.
-        const { date } = (await read(best.level, best.turn, 0, 1)).reading.ticket
-        reading = { ...reading, ticket: { ...reading.ticket, date } }
+        const level = await read(best.level, best.turn, 0, 1)
+        if (level.readings.length === readings.length)
+            readings = readings.map((reading, i) => {
+                const date = reading.ticket.date ?? level.readings[i].ticket.date
+                return { ...reading, ticket: { ...reading.ticket, date } }
+            })
     }
-    return reading
+    // Un ticket en otra moneda no impide leer el de al lado.
+    const pesos = readings.filter((r) => !r.foreign)
+    return (pesos.length ? pesos : readings).reduceRight((next, reading) => ({ ...reading, next }))
 }
 
 /** Si dos lecturas del mismo producto no coinciden, la persona debe revisarlo. */

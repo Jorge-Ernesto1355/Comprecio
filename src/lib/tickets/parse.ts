@@ -42,6 +42,8 @@ export interface Region {
     angle: number
     frameWidth: number
     frameHeight: number
+    /** De cuál de las fotos del ticket es; sin decir, la primera. */
+    photo?: number
 }
 
 export interface Reading {
@@ -54,7 +56,7 @@ export interface Reading {
     regions: (Region | null)[]
     /** Los renglones pudieron recorrerse: la duda es de todo el ticket. */
     shifted: boolean
-    /** Hay otro ticket más abajo; solo se leyó el primero. */
+    /** Hay otro ticket más abajo que no se pudo separar; solo se leyó el primero. */
     several: boolean
     /** El ahorro impreso no comprueba los precios normales. */
     savingsDoubt: boolean
@@ -62,6 +64,10 @@ export interface Reading {
     taxApart: number | null
     /** El ticket está en otra moneda: la app solo compara pesos mexicanos. */
     foreign: boolean
+    /** Otro ticket completo de la misma foto. */
+    next?: Reading
+    /** Cuántas fotos se unieron para leerlo. */
+    photos?: number
 }
 
 interface Word {
@@ -434,6 +440,31 @@ function amountsFor(rows: Row[], matches: (text: string) => boolean) {
     })
 }
 
+/** Dónde termina el primer ticket: un encabezado después de un total es de otro. */
+function findTickets(rows: Row[]) {
+    const headers = rows.flatMap((r, i) => (HEADER.test(plain(r.text)) ? [i] : []))
+    const totalAt = rows.findIndex(
+        (r) => isLabel(plain(r.text), TOTAL) && r.words.some((w) => parseMoney(w.text) !== null),
+    )
+    return {
+        headerAt: headers.find((i) => totalAt < 0 || i < totalAt) ?? -1,
+        totalAt,
+        secondAt: totalAt < 0 ? -1 : (headers.find((i) => i > totalAt) ?? -1),
+    }
+}
+
+/** La altura que separa al primer ticket del que está abajo, en el hueco más grande; o null. */
+export function secondTicketAt(boxes: TextBox[]): number | null {
+    const rows = toRows(boxes)
+    const { totalAt, secondAt } = findTickets(rows)
+    if (secondAt < 0) return null
+    const gaps = rows
+        .slice(totalAt, secondAt)
+        .map((row, i) => ({ from: row.bottom, to: rows[totalAt + i + 1].top }))
+    const widest = gaps.reduce((a, b) => (b.to - b.from > a.to - a.from ? b : a))
+    return (widest.from + widest.to) / 2
+}
+
 export function parseBoxes(boxes: TextBox[]): Reading {
     const rows = toRows(boxes)
     const words = rows.flatMap((r) => r.words)
@@ -445,13 +476,8 @@ export function parseBoxes(boxes: TextBox[]): Reading {
     ]
     const width = rightEdge - leftEdge
 
-    const headers = rows.flatMap((r, i) => (HEADER.test(plain(r.text)) ? [i] : []))
-    // Un encabezado después de un total es de otro ticket: el primero no lo traía.
-    const totalAt = rows.findIndex(
-        (r) => isLabel(plain(r.text), TOTAL) && r.words.some((w) => parseMoney(w.text) !== null),
-    )
-    const headerAt = headers.find((i) => totalAt < 0 || i < totalAt) ?? -1
-    const several = totalAt >= 0 && headers.some((i) => i > totalAt)
+    const { headerAt, secondAt } = findTickets(rows)
+    const several = secondAt >= 0
     const candidates: Candidate[] = []
     let name: { text: string; confidence: number; row: Row } | null = null
     let end = rows.length

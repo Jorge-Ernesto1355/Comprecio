@@ -34,7 +34,7 @@ export const LABELS: Record<FieldName, string> = {
 export const SHIFTED = 'El papel se ve corrido: los precios pueden estar en otro producto.'
 
 export const SEVERAL =
-    'Parece que hay dos tickets en la foto. Solo leímos el primero: toma una foto de cada uno.'
+    'Parece que hay dos tickets en la foto y no los pudimos separar. Solo leímos el primero: toma una foto de cada uno.'
 
 export const taxNote = (tax: number) =>
     `Este ticket cobra el impuesto aparte (${money(tax)}): sus precios no lo traen. Se guarda en tus gastos, pero no se usa para comparar tiendas.`

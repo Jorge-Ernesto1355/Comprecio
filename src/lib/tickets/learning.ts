@@ -25,7 +25,7 @@ export const simplify = (text: string) =>
         .toUpperCase()
         .replace(/[^A-Z0-9]/g, '')
 
-function distance(a: string, b: string) {
+export function distance(a: string, b: string) {
     let row = Array.from({ length: b.length + 1 }, (_, i) => i)
     for (let i = 1; i <= a.length; i++) {
         const next = [i]

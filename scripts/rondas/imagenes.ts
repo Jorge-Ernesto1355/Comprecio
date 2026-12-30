@@ -7,6 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import sharp from 'sharp'
+import { joinReadings } from '../../src/lib/tickets/join'
 import { isTicket } from '../../src/lib/tickets/read'
 import type { Reading } from '../../src/lib/tickets/parse'
 import { readTicketFile } from '../scan-ticket-node'
@@ -52,6 +53,13 @@ async function encima(foto: Buffer, dibujo: (w: number, h: number) => string) {
 }
 
 type Defecto = (lineas: Linea[], azar: Azar, otras: Linea[]) => Promise<Buffer>
+/** El ticket en dos fotos: la segunda repite unos renglones de la primera. */
+const EN_DOS = 'en-dos-fotos'
+async function enDosFotos(lineas: Linea[]) {
+    const corte = Math.ceil(lineas.length * 0.6)
+    const partes = [lineas.slice(0, corte), lineas.slice(Math.max(corte - 4, 0))]
+    return Promise.all(partes.map(async (parte) => enMesa(await papel(parte))))
+}
 const DEFECTOS: Record<string, { hace: Defecto; leer: 'bien' | 'avisar' | 'rechazar' }> = {
     limpia: { leer: 'bien', hace: async (l) => enMesa(await papel(l)) },
     inclinada: {
@@ -132,7 +140,7 @@ const DEFECTOS: Record<string, { hace: Defecto; leer: 'bien' | 'avisar' | 'recha
         hace: async (l) => enMesa(await papel(l.slice(0, Math.ceil(l.length * 0.6)))),
     },
     'dos-tickets': {
-        leer: 'avisar',
+        leer: 'bien',
         hace: async (l, _, otras) => {
             const [a, b] = await Promise.all([papel(l), papel(otras)])
             const [ma, mb] = await Promise.all([sharp(a).metadata(), sharp(b).metadata()])
@@ -173,6 +181,8 @@ const DEFECTOS: Record<string, { hace: Defecto; leer: 'bien' | 'avisar' | 'recha
 
 interface Lectura {
     id: string
+    /** El otro ticket de la misma foto. */
+    otra?: string
     defecto: string
     ms: number
     esTicket: boolean
@@ -183,7 +193,7 @@ interface Lectura {
 const igual = (a: number | null, b: number | null) =>
     a === null || b === null ? a === b : Math.abs(a - b) < 0.0051
 
-function compara(r: Respuesta, { lectura, esTicket }: Lectura) {
+function compara(r: Respuesta, { lectura, esTicket }: Pick<Lectura, 'lectura' | 'esTicket'>) {
     const items = esTicket ? (lectura?.ticket.items ?? []) : []
     const libres = [...items]
     let buenos = 0
@@ -225,11 +235,13 @@ async function main() {
     const normales = entradas.filter((e) => real.get(e.id)!.grupo === 'normal')
     const azar = crearAzar(ronda * 31)
     const nombres = Object.keys(DEFECTOS)
-    const fotos = Array.from({ length: 56 }, (_, i) => ({
-        defecto: nombres[i % nombres.length],
+    const una = (defecto: string) => ({
+        defecto,
         entrada: normales[Math.floor(azar.numero() * normales.length)],
         otra: normales[Math.floor(azar.numero() * normales.length)],
-    }))
+    })
+    const fotos = Array.from({ length: 56 }, (_, i) => una(nombres[i % nombres.length]))
+    for (let i = 0; i < 4; i++) fotos.push(una(EN_DOS))
 
     const lecturas: Lectura[] = []
     for (const [i, { defecto, entrada, otra }] of fotos.entries()) {
@@ -239,12 +251,23 @@ async function main() {
             lecturas.push(previa)
             continue
         }
-        const foto = await DEFECTOS[defecto].hace(entrada.lineas, azar, otra.lineas)
-        await sharp(foto).jpeg({ quality: 82 }).toFile(archivo)
+        const partes =
+            defecto === EN_DOS
+                ? await enDosFotos(entrada.lineas)
+                : [await DEFECTOS[defecto].hace(entrada.lineas, azar, otra.lineas)]
+        const archivos = partes.map((_, n) => (n ? archivo.replace('.jpg', '-b.jpg') : archivo))
+        for (const [n, foto] of partes.entries())
+            await sharp(foto).jpeg({ quality: 82 }).toFile(archivos[n])
         const inicio = Date.now()
-        const base = { id: `${i}-${entrada.id}`, defecto }
+        const base = {
+            id: `${i}-${entrada.id}`,
+            defecto,
+            ...(defecto === 'dos-tickets' && { otra: otra.id }),
+        }
         try {
-            const lectura = await readTicketFile(archivo)
+            const leidas: Reading[] = []
+            for (const nombre of archivos) leidas.push(await readTicketFile(nombre))
+            const lectura = leidas.reduce(joinReadings)
             lecturas.push({
                 ...base,
                 ms: Date.now() - inicio,
@@ -263,12 +286,21 @@ async function main() {
     }
     writeFileSync(guardadas, JSON.stringify(lecturas))
 
-    const tabla = nombres.map((defecto) => {
+    const tabla = [...nombres, EN_DOS].map((defecto) => {
         const suyas = lecturas.filter((l) => l.defecto === defecto)
-        const datos = suyas.map((l) => compara(real.get(l.id.slice(l.id.indexOf('-') + 1))!, l))
+        const datos = suyas.flatMap((l) => {
+            const primero = compara(real.get(l.id.slice(l.id.indexOf('-') + 1))!, l)
+            const segunda = l.lectura?.next ?? null
+            return l.otra
+                ? [
+                      primero,
+                      compara(real.get(l.otra)!, { lectura: segunda, esTicket: segunda !== null }),
+                  ]
+                : [primero]
+        })
         const suma = (f: (d: (typeof datos)[number]) => number) =>
             datos.reduce((s, d) => s + f(d), 0)
-        const { leer } = DEFECTOS[defecto]
+        const leer = defecto === EN_DOS ? 'bien' : DEFECTOS[defecto].leer
         return {
             defecto,
             fotos: suyas.length,
