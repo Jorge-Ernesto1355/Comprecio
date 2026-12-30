@@ -11,7 +11,7 @@ import { RollingNumber } from '../_fx/rolling-number'
 import { Words } from '../_fx/words'
 import { ScanArt } from '../_home/art'
 import { BackHeader, headerTitle } from '../_home/back-header'
-import { longDate, money, monthTitle, shortName } from '../_home/format'
+import { longDate, money, monthTitle, shiftMonth, shortName } from '../_home/format'
 import { heading } from '../_home/ui'
 import { Review, usePreloadedReview } from './escanear/lazy-review'
 import { Skeleton } from '../_ui/skeleton'
@@ -19,6 +19,7 @@ import { Button } from '../_ui/button'
 import { Card } from '../_ui/card'
 import { Alert } from '../_ui/alert'
 import { Badge } from '../_ui/badge'
+import { SpendingChart } from '../_ui/lazy-chart'
 
 const small = 'text-[0.9375rem]'
 const cents = (value: number) => Math.round(value * 100) / 100
@@ -293,6 +294,7 @@ function List({
                 {tickets.length} {tickets.length === 1 ? 'ticket' : 'tickets'} ·{' '}
                 <RollingNumber value={total} format={money} suffix=" en total" />
             </p>
+            <Spending tickets={tickets} />
             {byMonth(tickets.slice(0, shown)).map(([month, list]) => (
                 <section key={month} aria-labelledby={`mes-${month}`}>
                     <h2 id={`mes-${month}`} className={heading}>
@@ -312,6 +314,35 @@ function List({
             )}
             {scan}
         </>
+    )
+}
+
+/** Cuántos meses caben en el teléfono sin encimar sus nombres. */
+const MONTHS = 6
+
+/** Con uno o dos meses bastan los números de cada ticket. */
+function Spending({ tickets }: { tickets: Ticket[] }) {
+    const spent = new Map(
+        byMonth(tickets).map(([month, list]) => [
+            month,
+            cents(list.reduce((sum, ticket) => sum + ticket.amount, 0)),
+        ]),
+    )
+    const last = tickets[0].day?.slice(0, 7)
+    if (!last) return null
+    const months = Array.from({ length: MONTHS }, (_, i) => shiftMonth(last, i + 1 - MONTHS)).map(
+        (month) => ({ month, spent: spent.get(month) ?? 0 }),
+    )
+    if (months.filter(({ spent }) => spent > 0).length < 3) return null
+    return (
+        <section aria-labelledby="por-mes">
+            <h2 id="por-mes" className={heading}>
+                Tu gasto por mes
+            </h2>
+            <Card className="mt-3 px-3 pt-1 pb-3">
+                <SpendingChart months={months.slice(months.findIndex(({ spent }) => spent > 0))} />
+            </Card>
+        </section>
     )
 }
 
