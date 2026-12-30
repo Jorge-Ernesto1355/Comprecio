@@ -35,6 +35,7 @@ import { heading, useFailed } from './ui'
 import { Button } from '../_ui/button'
 import { Badge } from '../_ui/badge'
 import { Card } from '../_ui/card'
+import { DepthCarousel } from '../_ui/depth-carousel'
 import { Skeleton } from '../_ui/skeleton'
 
 const small = 'text-[0.9375rem]'
@@ -369,9 +370,6 @@ export function Popular() {
     )
 }
 
-const ownTiles =
-    'mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,8.5rem),1fr))] gap-2 md:grid-cols-4'
-
 export function MostBought({
     items,
     onFind,
@@ -440,11 +438,13 @@ export function MostBought({
                     </Card>
                 </>
             ) : (
-                <ul className={ownTiles}>
-                    {items.slice(0, 4).map((item) => {
+                <DepthCarousel
+                    items={items.map((item) => {
                         const Art = artFor(item.name)
-                        return (
-                            <li key={item.productId} className="flex min-w-0">
+                        return {
+                            id: item.productId,
+                            label: shortName(item.name),
+                            card: (
                                 <Card
                                     press
                                     className="flex w-full min-w-0 flex-col items-start gap-0.5 p-3 text-left"
@@ -474,10 +474,10 @@ export function MostBought({
                                     </span>
                                     {item.change && <Change {...item.change} />}
                                 </Card>
-                            </li>
-                        )
+                            ),
+                        }
                     })}
-                </ul>
+                />
             )}
         </section>
     )
