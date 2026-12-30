@@ -4,6 +4,8 @@ import {
     Cookie,
     CupSoda,
     Milk,
+    PawPrint,
+    Pill,
     Sandwich,
     ShoppingBasket,
     SoapDispenserDroplet,
@@ -21,6 +23,8 @@ const icons = {
     'botanas-dulces': Cookie,
     'limpieza-hogar': SprayCan,
     'higiene-bebe': SoapDispenserDroplet,
+    farmacia: Pill,
+    mascotas: PawPrint,
 } as const
 
 /** El dibujo de una categoría; una canasta si no se conoce. */
