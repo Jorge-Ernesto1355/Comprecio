@@ -180,25 +180,26 @@ export function SodaArt({ className }: Props) {
         <svg aria-hidden viewBox="0 0 64 64" className={className}>
             <defs>
                 <linearGradient id={`${id}refresco`} x1="0" x2="1">
-                    <stop offset="0" stopColor="#5b2313" />
-                    <stop offset=".35" stopColor="#a4522c" />
-                    <stop offset="1" stopColor="#3d160b" />
+                    <stop offset="0" stopColor="#2a0d06" />
+                    <stop offset=".3" stopColor="#6e2c16" />
+                    <stop offset="1" stopColor="#1c0703" />
                 </linearGradient>
             </defs>
             {shadow}
-            <rect x="27" y="3" width="10" height="6" rx="1.500" fill="#d97706" />
             <path
-                d="M28 9h8v7c0 3 8 6 8 13v4c0 3-2 4-2 6s2 3 2 6v9a4 4 0 0 1-4 4H24a4 4 0 0 1-4-4v-9c0-3 2-4 2-6s-2-3-2-6v-4c0-7 8-10 8-13Z"
+                d="M28.500 7h7v4c0 4 8 6.500 8 13v9c0 3-3.500 4-3.500 7.500s3.500 4.500 3.500 8.500v6c0 3-2 3.500-3.500 2l-2.500 1.500-2.500-1.500h-6l-2.500 1.500L24 57c-1.500 1.500-3.500 1-3.500-2v-6c0-4 3.500-5 3.500-8.500s-3.500-4.500-3.500-7.500v-9c0-6.500 8-9 8-13Z"
                 fill={`url(#${id}refresco)`}
             />
-            <path d="M20.500 32h23v12h-23Z" fill="#fef3c7" />
-            <circle cx="32" cy="38" r="3.500" fill="#f59e0b" />
+            <path d="M28.500 7h7v6h-7Z" fill="#cbd5e1" />
+            <rect x="26.500" y="2" width="11" height="6" rx="1.500" fill="#dc2626" />
+            <path d="M20.500 24h23v10h-23Z" fill="#dc2626" />
             <path
-                d="M25 24c-1 2-1.500 4-1.500 6M24 47v6"
+                d="M25 17c-1.500 2-2 4-2 6M23.500 35.500c.5 1.500 2.500 3 2.500 5M23.500 49v5"
+                fill="none"
                 stroke="#fff"
-                strokeWidth="2.200"
+                strokeWidth="2"
                 strokeLinecap="round"
-                opacity=".55"
+                opacity=".6"
             />
         </svg>
     )
@@ -210,27 +211,35 @@ export function OilArt({ className }: Props) {
         <svg aria-hidden viewBox="0 0 64 64" className={className}>
             <defs>
                 <linearGradient id={`${id}aceite`} x1="0" x2="1">
-                    <stop offset="0" stopColor="#e9a812" />
-                    <stop offset=".35" stopColor="#fddc5c" />
-                    <stop offset="1" stopColor="#c98a08" />
+                    <stop offset="0" stopColor="#f2b50f" />
+                    <stop offset=".35" stopColor="#ffe573" />
+                    <stop offset="1" stopColor="#dc9a06" />
                 </linearGradient>
             </defs>
             {shadow}
-            <rect x="26" y="3" width="12" height="7" rx="1.500" fill="#047857" />
             <path
-                d="M28 10h8v5c0 3 10 5 10 12v26a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4V27c0-7 10-9 10-12Z"
-                fill={`url(#${id}aceite)`}
-                stroke="#b07a0a"
+                d="M29 8h6v7c0 4 6 5 6 11v28a4 4 0 0 1-4 4H27a4 4 0 0 1-4-4V26c0-6 6-7 6-11Z"
+                fill="#fdf6d8"
+                stroke="#b8860b"
                 strokeWidth="1"
             />
-            <rect x="19" y="33" width="26" height="16" fill="#fffdf5" />
-            <path d="M32 36c3 4 4 5.500 4 7a4 4 0 0 1-8 0c0-1.500 1-3 4-7Z" fill="#eab308" />
             <path
-                d="M23 26v4M23 51v2"
+                d="M23.500 26c0-3 2-4.500 3.500-6h10c1.500 1.500 3.500 3 3.500 6v28a3.500 3.500 0 0 1-3.500 3.500H27a3.500 3.500 0 0 1-3.500-3.500Z"
+                fill={`url(#${id}aceite)`}
+                opacity=".92"
+            />
+            <rect x="28" y="2" width="8" height="7" rx="1.500" fill="#15803d" />
+            <rect x="23.500" y="33" width="17" height="13" fill="#fffdf5" />
+            <path
+                d="M32 35c2.500 3 3.500 4.500 3.500 6a3.500 3.500 0 0 1-7 0c0-1.500 1-3 3.500-6Z"
+                fill="#eab308"
+            />
+            <path
+                d="M27 24v6M27 49v5"
                 stroke="#fff"
-                strokeWidth="2.500"
+                strokeWidth="2.200"
                 strokeLinecap="round"
-                opacity=".8"
+                opacity=".85"
             />
         </svg>
     )

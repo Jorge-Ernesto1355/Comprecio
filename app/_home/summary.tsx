@@ -347,15 +347,10 @@ export function Popular() {
                     ? { near: true }
                     : { category: filter === 'todo' ? undefined : filter },
             ),
-        // Mientras llega el otro filtro se conserva la lista, atenuada.
-        placeholderData: (previous) => previous,
     })
     const items = popular.data
-    const failed = useFailed(
-        { ...popular, data: popular.isPlaceholderData ? undefined : popular.data },
-        `${city}/${filter}`,
-    )
-    const stale = popular.isPlaceholderData && !failed
+    const failed = useFailed(popular, `${city}/${filter}`)
+    const chosen = filters.find(({ id }) => id === filter)!
     // Un servidor anterior no filtra: sin categorías no se ofrece lo que no puede cumplir.
     const old = !!items?.some((item) => item.category === undefined)
 
@@ -387,7 +382,7 @@ export function Popular() {
                     ref={pills}
                     role="group"
                     aria-label="Filtrar los más escaneados"
-                    className="-mx-4 mt-2 flex snap-x scroll-px-4 [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-1 motion-safe:scroll-smooth [&::-webkit-scrollbar]:hidden"
+                    className="-mx-4 mt-2 flex snap-x scroll-px-4 [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-1 motion-safe:scroll-smooth md:mx-0 md:flex-wrap md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden"
                 >
                     {filters.map(({ id, label, icon }) => {
                         const on = id === filter
@@ -396,12 +391,12 @@ export function Popular() {
                                 key={id}
                                 variant={on ? 'default' : 'outline'}
                                 aria-pressed={on}
-                                className="max-w-[80vw] shrink-0 snap-start rounded-full! before:rounded-full!"
+                                className="max-w-[80vw] shrink-0 snap-center rounded-full! before:rounded-full!"
                                 onClick={(event) => {
                                     pick(id)
                                     event.currentTarget.scrollIntoView?.({
                                         block: 'nearest',
-                                        inline: 'nearest',
+                                        inline: 'center',
                                     })
                                 }}
                             >
@@ -413,9 +408,11 @@ export function Popular() {
                 </div>
             )}
             <p role="status" className="sr-only">
-                {moved && !stale && !failed && items
-                    ? `${items.length} ${items.length === 1 ? 'producto' : 'productos'}${filters.find(({ id }) => id === filter)?.of ?? ''}`
-                    : ''}
+                {!moved || failed
+                    ? ''
+                    : items
+                      ? `${items.length} ${items.length === 1 ? 'producto' : 'productos'}${chosen.of}`
+                      : 'Cargando…'}
             </p>
             {failed ? (
                 <Card role="alert" tone="soft" className="mt-2 p-4">
@@ -431,7 +428,7 @@ export function Popular() {
                     </Button>
                 </Card>
             ) : (
-                <div aria-busy={stale} className={`mt-2 ${stale ? 'opacity-50' : ''}`}>
+                <div className="mt-2">
                     {items?.length === 0 ? (
                         <Card tone="soft" className={`${small} p-4 text-muted`}>
                             {filter === 'todo' ? (
@@ -441,7 +438,13 @@ export function Popular() {
                                 </p>
                             ) : (
                                 <>
-                                    <p>Nadie ha escaneado de esto en los últimos 60 días.</p>
+                                    <p>
+                                        Nadie ha escaneado{' '}
+                                        {filter === 'cerca'
+                                            ? `en ${city}`
+                                            : `productos de ${chosen.label}`}{' '}
+                                        en los últimos 60 días.
+                                    </p>
                                     <Button
                                         variant="outline"
                                         className="mt-2 w-full"
@@ -466,7 +469,7 @@ export function Popular() {
                                 : [1, 2, 3, 4, 5].map((row) => (
                                       <Card
                                           key={row}
-                                          className="flex items-center gap-2 p-3"
+                                          className="flex min-h-38 items-center gap-2 p-3"
                                           render={<li aria-hidden />}
                                       >
                                           <Skeleton className="size-8 shrink-0 rounded-full!" />
@@ -486,16 +489,19 @@ export function Popular() {
     )
 }
 
+const capital = (text: string) => text.charAt(0).toLocaleUpperCase('es-MX') + text.slice(1)
+
 function PopularCard({ item, place, city }: { item: PopularItem; place: number; city: string }) {
     const { best, tickets } = item
     const art = artFor(item.name)
-    const details = [
-        tickets !== undefined && `En ${tickets} ${tickets === 1 ? 'ticket' : 'tickets'}`,
-        best && `precio de ${daysAgo(best.date)}`,
-        best && whereNote(best, city),
+    const seen = [
+        tickets !== undefined && `${tickets} ${tickets === 1 ? 'ticket' : 'tickets'}`,
+        best && `visto ${daysAgo(best.date)}`,
     ]
         .filter(Boolean)
         .join(' · ')
+    const where = best ? whereNote(best, city) : ''
+    const line = `${small} block text-muted`
     return (
         <Card
             press
@@ -524,21 +530,23 @@ function PopularCard({ item, place, city }: { item: PopularItem; place: number; 
                     <span className="line-clamp-3 font-semibold">{shortName(item.name)}</span>{' '}
                     {best ? (
                         <>
-                            <span className="block">
+                            <span className="flex flex-wrap items-center gap-x-2">
                                 <span className="text-lg font-bold text-success">
                                     {money(best.price)}
                                     {item.unit && ' por kilo'}
                                 </span>{' '}
-                                <span className={`${small} text-muted`}>en {best.store}</span>
+                                {best.offer && <Badge>En oferta</Badge>}
                             </span>{' '}
-                            {best.offer && <Badge className="my-0.5">En oferta</Badge>}{' '}
+                            <span className={line}>
+                                <span className="sr-only">en </span>
+                                {best.store}
+                            </span>
                         </>
                     ) : (
-                        <span className={`${small} block text-muted`}>Sin precio reciente</span>
+                        <span className={line}>Sin precio reciente</span>
                     )}{' '}
-                    <span className={`${small} block text-muted`}>
-                        {details.charAt(0).toLocaleUpperCase('es-MX') + details.slice(1)}
-                    </span>
+                    <span className={line}>{capital(seen)}</span>{' '}
+                    {where && <span className={line}>{capital(where)}</span>}
                 </span>
                 <ChevronRight aria-hidden className="size-5 shrink-0 text-edge" />
             </span>

@@ -373,7 +373,7 @@ describe('inicio', () => {
         down = false
         await user.click(within(section).getByRole('button', { name: 'Intentar de nuevo' }))
         const kiwi = await within(section).findByRole('link', {
-            name: /^Kiwi \$25\.00 en Ley Precio de /,
+            name: /^Kiwi \$25\.00 en Ley Visto /,
         })
         expect(
             within(section).getByRole('link', { name: 'Sandia Sin precio reciente' }),
@@ -674,7 +674,7 @@ describe('filtros de los más escaneados', () => {
         vi.stubGlobal('fetch', fetch)
         const user = userEvent.setup()
         show(<Popular />)
-        await screen.findByRole('link', { name: /^Pan \$25\.00 en Ley En 1 ticket/ })
+        await screen.findByRole('link', { name: /^Pan \$25\.00 en Ley 1 ticket · visto / })
         expect(screen.queryByRole('button', { name: /^En / })).toBeNull()
 
         await user.click(screen.getByRole('button', { name: 'Bebidas' }))
@@ -686,10 +686,37 @@ describe('filtros de los más escaneados', () => {
         expect(screen.getByRole('status')).toHaveTextContent('1 producto de Bebidas')
 
         await user.click(screen.getByRole('button', { name: 'Despensa' }))
-        await screen.findByText('Nadie ha escaneado de esto en los últimos 60 días.')
+        await screen.findByText('Nadie ha escaneado productos de Despensa en los últimos 60 días.')
         await user.click(screen.getByRole('button', { name: 'Ver todo' }))
         expect(screen.getByRole('button', { name: 'Todo' })).toHaveFocus()
         expect(await screen.findByRole('link', { name: /^Pan / })).toBeInTheDocument()
+    })
+
+    it('mientras carga otro filtro no deja los de antes, y nombra la ciudad si no hay', async () => {
+        localStorage.setItem('comprecio:ciudad:v1', 'Los Mochis, Sin.')
+        let answer!: (response: Response) => void
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string) =>
+                url.endsWith('near=1')
+                    ? new Promise<Response>((resolve) => (answer = resolve))
+                    : Promise.resolve(ok([popular('PAN')])),
+            ),
+        )
+        const user = userEvent.setup()
+        show(<Popular />)
+        await screen.findByRole('link', { name: /^Pan / })
+
+        await user.click(screen.getByRole('button', { name: 'En Los Mochis, Sin.' }))
+        expect(screen.queryByRole('link')).toBeNull()
+        expect(screen.getByRole('status')).toHaveTextContent('Cargando…')
+
+        await act(async () => answer(ok([])))
+        expect(
+            await screen.findByText(
+                'Nadie ha escaneado en Los Mochis, Sin. en los últimos 60 días.',
+            ),
+        ).toBeInTheDocument()
     })
 
     it('con un servidor anterior no ofrece filtros', async () => {
