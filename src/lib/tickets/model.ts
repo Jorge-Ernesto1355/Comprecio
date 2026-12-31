@@ -1,6 +1,15 @@
 /** Descarga los archivos del lector y los conserva en el navegador para las siguientes veces. */
 const CACHE = 'comprecio-lector-v1'
 
+/** Los tres archivos del lector ya están en este teléfono. */
+export async function readerSaved() {
+    try {
+        return (await (await caches.open(CACHE)).keys()).length >= 3
+    } catch {
+        return false
+    }
+}
+
 async function download(url: string, onBytes: (bytes: number) => void) {
     // Sin caché (por http, en modo privado o sin espacio) solo se vuelve a descargar.
     const cache = await globalThis.caches?.open(CACHE).catch(() => null)

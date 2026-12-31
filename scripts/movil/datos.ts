@@ -112,6 +112,17 @@ const report = {
     since: `${day(0)}T00:00:00Z`,
 }
 
+const ticketReview = {
+    products: 4,
+    compared: 3,
+    cheaper: {
+        store: 'Soriana',
+        saving: 38,
+        items: [{ productId: COCA, name: LONG, paid: 129.9, price: 91.9, date: day(5) }],
+    },
+    rises: [{ productId: COCA, name: 'COCA COLA 600ML', amount: 3, since: day(40) }],
+}
+
 export type Setup = {
     /** Con tickets y lista guardados. */
     full?: boolean
@@ -163,6 +174,13 @@ export async function prepare(context: BrowserContext, { full, signedIn, offline
             return reply(route, {
                 data: full || signedIn ? achievements : { weeks: 0, badges: [] },
             })
+        if (path === '/usual')
+            return reply(route, {
+                data: full
+                    ? list.map(({ productId, name }) => ({ productId, name, times: 3 }))
+                    : [],
+            })
+        if (/^\/tickets\/[\w-]+\/review$/.test(path)) return reply(route, { data: ticketReview })
         if (path === '/home') return reply(route, { data: full ? fullHome : emptyHome })
         if (path === '/products/cities')
             return reply(route, { data: [{ city: 'Los Mochis, Sin.', tickets: 4 }] })

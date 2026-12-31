@@ -270,6 +270,40 @@ describe('inicio', () => {
         ],
     })
 
+    it('pasa los productos más comprados con flechas, toque y teclado', async () => {
+        const [first] = full.mostBought
+        const names = ['LECHE', 'PAN', 'HUEVO', 'ARROZ', 'CAFE']
+        serve({
+            ...full,
+            mostBought: names.map((name, i) => ({ ...first, productId: `p${i}`, name })),
+        })
+        show(<HomeScreen />)
+        const user = userEvent.setup()
+        const section = within(await screen.findByRole('region', { name: 'Lo que más compras' }))
+        const status = (text: string) =>
+            expect(section.getByText(/^\d de 5/)).toHaveTextContent(text)
+        await user.click(await section.findByRole('button', { name: 'Producto siguiente' }))
+        status('2 de 5: Pan')
+        await user.click(section.getByRole('button', { name: 'Producto anterior' }))
+        await user.click(section.getByRole('button', { name: 'Producto anterior' }))
+        status('5 de 5: Cafe')
+
+        // Tocar una de atrás la trae al frente; solo la del frente abre el producto.
+        const milk = section.getByRole('link', { name: /Leche/ })
+        expect(fireEvent.click(milk, { detail: 1 })).toBe(false)
+        status('1 de 5: Leche')
+
+        act(() => section.getByRole('link', { name: /Huevo/ }).focus())
+        status('3 de 5: Huevo')
+    })
+
+    it('con un solo producto no hay flechas', async () => {
+        serve(full)
+        show(<HomeScreen />)
+        await screen.findByText('Subió $2.00')
+        expect(screen.queryByRole('button', { name: 'Producto siguiente' })).toBeNull()
+    })
+
     it('muestra las cifras y los textos, en orden', async () => {
         serve(full)
         show(<HomeScreen />)

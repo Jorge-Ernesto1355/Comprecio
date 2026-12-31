@@ -18,6 +18,19 @@ MIT, sin cuentas, llaves ni funciones de pago.
 | CSSBox (`css-box.tsx`)                                   | Fancy Components | [fancycomponents.dev](https://fancycomponents.dev)   | MIT      | Página 404                                       | Sin `motion`; una vuelta y se gira con el dedo                                                            |
 | TextHighlighter (clase `highlight`)                      | Fancy Components | [fancycomponents.dev](https://fancycomponents.dev)   | MIT      | «Ticket guardado»                                | Solo CSS                                                                                                  |
 
+### Hecho aquí: carrusel con profundidad
+
+`app/_ui/depth-carousel.tsx`, en «Lo que más compras» del inicio. Se buscó en las cinco librerías:
+
+- Fancy Components: `box-carousel` es un cubo y `simple-carousel` es plano.
+- ElevenLabs UI: su `carousel` es plano y pide otra dependencia.
+- bklit, Trophy UI y coss ui no tienen uno.
+
+Fuera de ellas, [React Bits](https://reactbits.dev/components/depth-carousel) y
+[Motion Brew](https://motion-brew.com/components/depth-carousel) tienen uno con ese nombre, pero es
+para fotos, no para tarjetas con precio y enlace. No se copió código de ninguno. El de aquí no agrega
+dependencias, no avanza solo y sin animaciones cambia de golpe.
+
 `ui.elevenlabs.io` rechazó la visita automática (error 429). Se leyó su código oficial en
 `github.com/elevenlabs/ui`, no la página.
 

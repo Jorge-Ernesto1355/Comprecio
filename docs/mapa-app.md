@@ -26,34 +26,36 @@ deshechas a mano. `Account` junta varios teléfonos y guarda el permiso. `PriceR
 
 `POST/GET /tickets`, `DELETE /tickets/:clientId`, `GET /home`, `GET /home/month`,
 `GET /products/popular | search | categories | categories/:slug | :id/prices`.
+`GET /tickets/:clientId/review` (qué estaba más barato y qué subió) y `GET /usual` (lo comprado seguido).
 `POST /tickets/check`, `/account` (crear, entrar, salir, recuperar, borrar), `POST /reports` y
 `/moderation` (reportes, acciones, deshacer, cuentas). Las de tickets, inicio, cuenta y reportes piden el
 token del teléfono. Las de moderación piden además el permiso. Las de productos son públicas.
 
 ## Funciones
 
-| Función                                             | Estado                                                     |
-| --------------------------------------------------- | ---------------------------------------------------------- |
-| Escanear, revisar, corregir y guardar               | Completa. No probada en un teléfono real.                  |
-| Guardar sin internet y sincronizar                  | Completa                                                   |
-| Búsqueda, categorías, ficha, comparación, historial | Completa                                                   |
-| Precio por litro, kilo o pieza                      | Completa cuando el nombre dice el tamaño                   |
-| Ofertas con su condición                            | Completa. Condiciones que no conoce salen como "En oferta" |
-| Tiendas cercanas                                    | Completa. Datos de OpenStreetMap: pueden faltar tiendas    |
-| Recuperar tickets en otro teléfono                  | Completa, con enlace privado                               |
-| Deshacer una unión                                  | A medias: por comando (`products:separar`), sin pantalla   |
-| Dos tickets en una foto                             | Completa lado a lado. Uno encima del otro: avisa           |
-| Tickets de más de 200 renglones                     | Completa hasta 1,000 renglones                             |
-| Foto del producto                                   | A medias: solo se ve en el teléfono que la puso            |
-| Ticket largo en varias fotos                        | Completa. Las fotos deben repetir unos renglones           |
-| Aviso de precios cambiados de lugar                 | A medias: hay que conocer el precio de uno de los dos      |
-| Cuenta, perfil y recuperar con código               | Completa. Es opcional y no pide correo                     |
-| Permisos USER, MODERATOR y ADMIN                    | Completa                                                   |
-| Reportar un precio y moderación                     | Completa. Todo se puede deshacer                           |
-| Precios por ciudad y en línea aparte                | Completa                                                   |
-| Mi lista: total en cada tienda                      | Completa. Se guarda solo en el teléfono                    |
-| Ticket a medias y foto sin señal                    | Completa                                                   |
-| Aviso de foto movida u oscura                       | Completa. Ajustada con 6 fotos                             |
-| Aviso de cadena que cambió su ticket                | Completa. Necesita 20 tickets por cadena                   |
-| Código de barras                                    | Faltante                                                   |
-| Funciones simuladas                                 | Ninguna encontrada                                         |
+| Función                                                 | Estado                                                     |
+| ------------------------------------------------------- | ---------------------------------------------------------- |
+| Revisa tu súper: resultado al guardar y lista propuesta | Completa. No probada en un teléfono real.                  |
+| Escanear, revisar, corregir y guardar                   | Completa. No probada en un teléfono real.                  |
+| Guardar sin internet y sincronizar                      | Completa                                                   |
+| Búsqueda, categorías, ficha, comparación, historial     | Completa                                                   |
+| Precio por litro, kilo o pieza                          | Completa cuando el nombre dice el tamaño                   |
+| Ofertas con su condición                                | Completa. Condiciones que no conoce salen como "En oferta" |
+| Tiendas cercanas                                        | Completa. Datos de OpenStreetMap: pueden faltar tiendas    |
+| Recuperar tickets en otro teléfono                      | Completa, con enlace privado                               |
+| Deshacer una unión                                      | A medias: por comando (`products:separar`), sin pantalla   |
+| Dos tickets en una foto                                 | Completa lado a lado. Uno encima del otro: avisa           |
+| Tickets de más de 200 renglones                         | Completa hasta 1,000 renglones                             |
+| Foto del producto                                       | A medias: solo se ve en el teléfono que la puso            |
+| Ticket largo en varias fotos                            | Completa. Las fotos deben repetir unos renglones           |
+| Aviso de precios cambiados de lugar                     | A medias: hay que conocer el precio de uno de los dos      |
+| Cuenta, perfil y recuperar con código                   | Completa. Es opcional y no pide correo                     |
+| Permisos USER, MODERATOR y ADMIN                        | Completa                                                   |
+| Reportar un precio y moderación                         | Completa. Todo se puede deshacer                           |
+| Precios por ciudad y en línea aparte                    | Completa                                                   |
+| Mi lista: total en cada tienda                          | Completa. Se guarda solo en el teléfono                    |
+| Ticket a medias y foto sin señal                        | Completa                                                   |
+| Aviso de foto movida u oscura                           | Completa. Ajustada con 6 fotos                             |
+| Aviso de cadena que cambió su ticket                    | Completa. Necesita 20 tickets por cadena                   |
+| Código de barras                                        | Faltante                                                   |
+| Funciones simuladas                                     | Ninguna encontrada                                         |

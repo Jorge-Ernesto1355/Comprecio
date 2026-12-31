@@ -132,7 +132,12 @@ async function scan({ file, force }: ScanRequest) {
     send({ type: 'done', reading })
 }
 
-self.onmessage = ({ data }: MessageEvent<ScanRequest>) => {
+self.onmessage = ({ data }: MessageEvent<ScanRequest | { prepare: true }>) => {
+    if ('prepare' in data) {
+        service ??= start()
+        service.catch(() => (service = null))
+        return
+    }
     scan(data).catch((error) => {
         if (!(error instanceof ScanError)) console.error(error)
         send({ type: 'error', code: error instanceof ScanError ? error.code : 'failed' })

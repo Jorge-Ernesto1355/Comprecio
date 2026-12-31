@@ -8,7 +8,7 @@ import { useObjectUrl, useThumbnail } from './ui'
 import { Button } from '../../_ui/button'
 import { Progress } from '../../_ui/progress'
 
-const MODEL_MB = 31
+export const MODEL_MB = 31
 const STEPS = ['Abrir la foto', 'Preparar el lector', 'Leer el ticket', 'Comprobar']
 const AT: Record<Step['stage'], number> = {
     open: 0,

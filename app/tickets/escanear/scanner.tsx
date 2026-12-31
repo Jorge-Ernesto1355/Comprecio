@@ -1,25 +1,34 @@
 'use client'
 
-import { Camera, Check, ImageUp, Lock } from 'lucide-react'
+import { Camera, ImageUp, Lock } from 'lucide-react'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { cancelScan, checkFile, ScanFailure, scanPhoto } from '@/src/lib/tickets/client'
-import { toDraft, type Draft } from '@/src/lib/tickets/draft'
+import { loadCity, saveCity } from '@/src/lib/city'
+import { isCertain } from '@/src/lib/tickets/certain'
+import {
+    cancelScan,
+    checkFile,
+    preloadReader,
+    ScanFailure,
+    scanPhoto,
+} from '@/src/lib/tickets/client'
+import { savedDraft, toDraft, toResult, type Draft } from '@/src/lib/tickets/draft'
 import type { ScanErrorCode } from '@/src/lib/tickets/errors'
 import { joinReadings } from '@/src/lib/tickets/join'
 import { KIND_NOTES } from '@/src/lib/tickets/kind'
 import { applyLearning } from '@/src/lib/tickets/learning'
 import type { Progress } from '@/src/lib/tickets/ocr.worker'
 import type { Reading as Read, Reason } from '@/src/lib/tickets/parse'
+import { readerSaved } from '@/src/lib/tickets/model'
 import { forgetPending, keepPending, loadPending, type Pending } from '@/src/lib/tickets/pending'
 import { applyShared, sharedNames } from '@/src/lib/tickets/shared-names'
-import { loadLearned, loadTickets } from '@/src/lib/tickets/storage'
+import { deleteTicket, loadLearned, loadTickets, saveTicket } from '@/src/lib/tickets/storage'
 import { findSwaps, type Swap } from '@/src/lib/tickets/swap'
 import { syncTickets } from '@/src/lib/tickets/sync'
 import { PhotoGuide } from './guide'
 import { Review, usePreloadedReview } from './lazy-review'
-import { Reading } from './reading'
+import { MODEL_MB, Reading } from './reading'
+import { Result, type Saved } from './result'
 import { SwapNotice } from './swap-notice'
-import { money } from '@/src/lib/tickets/problems'
 import { ActionBar } from '../../_home/ui'
 import { Button } from '../../_ui/button'
 import { Alert } from '../../_ui/alert'
@@ -42,7 +51,8 @@ type State =
     | {
           step: 'start'
           error?: string
-          saved?: { items: number; total: number | null }
+          saved?: Saved
+          note?: string
           /** Se volvió de otra pantalla: el foco necesita un lugar. */
           back?: boolean
           /** La foto que no se pudo leer: se puede volver a intentar. */
@@ -90,6 +100,9 @@ function useFileDrop(active: boolean, onDrop: (files: FileList) => void) {
 
 let opened = 0
 
+/** Estable: el foco llega al aparecer y no se roba en cada dibujo. */
+const focusNode = (node: HTMLElement | null) => node?.focus()
+
 const noNames = new Map<string, string>()
 
 function open(
@@ -130,8 +143,32 @@ export function Scanner() {
     const [pending, setPending] = useState<Pending | null>(null)
     const [dropping, setDropping] = useState(false)
     const saving = useRef<ReturnType<typeof setTimeout>>(undefined)
+    /** El ticket que se guardó solo y la persona abrió para corregir. */
+    const [correcting, setCorrecting] = useState<{
+        id: string
+        draft: Draft
+        store: string | null
+    } | null>(null)
+    const [photos, setPhotos] = useState<File[]>([])
+    const [firstTime, setFirstTime] = useState(false)
 
     useEffect(() => cancelScan, [])
+    useEffect(() => {
+        let gone = false
+        void readerSaved().then((saved) => {
+            if (gone || saved) return
+            setFirstTime(true)
+            // Solo se baja sin pedirlo cuando consta que no son datos del celular.
+            const { connection: net } = navigator as {
+                connection?: { type?: string; saveData?: boolean }
+            }
+            if (!net?.saveData && (net?.type === 'wifi' || net?.type === 'ethernet'))
+                preloadReader()
+        })
+        return () => {
+            gone = true
+        }
+    }, [])
     usePreloadedReview()
     useEffect(() => {
         let gone = false
@@ -186,11 +223,17 @@ export function Scanner() {
                 force,
             )
             if (mine !== turn.current) return
+            // Ya leyó: el lector está en el teléfono.
+            setFirstTime(false)
             const shared = await sharedNames(reading.ticket.store)
             if (mine !== turn.current) return
             if (!base) {
                 const note = reading.next && 'Hay más de un ticket en la foto. Este es el primero.'
-                return setState(open(reading, [file], { note }, shared))
+                const first = open(reading, [file], { note }, shared)
+                // Sin ninguna duda se guarda sola; una foto que hubo que forzar ya es una duda.
+                if (!force && isCertain(reading, first.draft, loadTickets()) && saveAlone(first))
+                    return
+                return setState(first)
             }
             const photos = [...base.photos, file]
             const joined = joinReadings(base.reading, reading)
@@ -230,10 +273,29 @@ export function Scanner() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [openKey])
 
-    function saved(
-        from: Open,
-        { id, ...totals }: { id: string; items: number; total: number | null },
-    ) {
+    /** false si no se pudo: la revisión de siempre lo explica al tocar «Guardar». */
+    function saveAlone(from: Open) {
+        const result = toResult(from.draft)
+        try {
+            // Nadie corrigió nada: no hay nada que aprender.
+            const { id } = saveTicket(result, {
+                keys: [],
+                readStore: null,
+                store: null,
+                names: [],
+            })
+            if (result.city && !loadCity()) saveCity(result.city)
+            setPhotos(from.photos)
+            saved(from, { id, items: result.items.length, total: result.total, auto: true })
+            return true
+        } catch (cause) {
+            console.error(cause)
+            return false
+        }
+    }
+
+    function saved(from: Open, totals: Saved) {
+        const { id } = totals
         window.scrollTo?.(0, 0)
         const next = following(from, 'Ticket guardado. Ahora revisa el otro de la foto.')
         if (!next) forget()
@@ -247,20 +309,65 @@ export function Scanner() {
             })
     }
 
+    /** El ticket se volvió a guardar con otro id. */
+    const replaced = (before: string, after: string) =>
+        setState((now) =>
+            now.step === 'start' && now.saved?.id === before
+                ? { ...now, saved: { ...now.saved, id: after } }
+                : now,
+        )
+
+    function correct(id: string) {
+        const ticket = loadTickets().find((one) => one.id === id)
+        if (!ticket) return
+        setSwapped(null)
+        setCorrecting({ id, draft: savedDraft(ticket), store: ticket.store })
+    }
+
+    /** Falla si no se pudo borrar; lo explica quien lo pidió. */
+    function erase(id: string) {
+        deleteTicket(id)
+        void syncTickets()
+        setSwapped(null)
+        window.scrollTo?.(0, 0)
+        setState({ step: 'start', note: 'Ticket borrado.' })
+    }
+
     const swapNotice = swapped && (
         <SwapNotice
             key={swapped.id}
             ticketId={swapped.id}
             swaps={swapped.swaps}
             onClose={() => setSwapped(null)}
+            onReplaced={replaced}
         />
     )
 
-    const dragging = useFileDrop(state.step === 'start', (files) => {
+    const dragging = useFileDrop(state.step === 'start' && !correcting, (files) => {
         if (files.length > 1)
             setState({ step: 'start', error: 'Suelta una sola foto a la vez.', back: true })
         else scan(files[0])
     })
+
+    if (correcting)
+        return (
+            <div className="flex flex-1 flex-col gap-3">
+                <Review
+                    savedId={correcting.id}
+                    initial={correcting.draft}
+                    photos={photos}
+                    readStore={correcting.store}
+                    storeKeys={[]}
+                    onSaved={(result) => {
+                        setCorrecting(null)
+                        window.scrollTo?.(0, 0)
+                        setState({ step: 'start', saved: result, note: 'Cambios guardados.' })
+                        void syncTickets()
+                    }}
+                    onDiscard={() => setCorrecting(null)}
+                />
+            </div>
+        )
 
     if (state.step === 'review')
         return (
@@ -371,49 +478,51 @@ export function Scanner() {
                     )}
                 </Card>
             )}
-            {state.saved && (
-                <Card
-                    tone="success"
-                    ref={(node) => node?.focus()}
+            {state.note && (
+                <Alert
+                    // Sin resultado, el aviso es lo que queda a la vista: ahí va el foco.
+                    ref={state.saved ? undefined : focusNode}
                     tabIndex={-1}
-                    role="status"
-                    className="flex flex-col items-center gap-2 p-4 text-center"
+                    variant="success"
+                    className="font-semibold"
                 >
-                    <span className="pop-late flex size-14 items-center justify-center rounded-full bg-success text-white">
-                        <Check aria-hidden className="size-8" />
-                    </span>
-                    <p className="font-semibold text-success">
-                        {/* Adaptado de Fancy Components (MIT), TextHighlighter: el marcatextos. */}
-                        <span className="highlight">Ticket guardado en este dispositivo.</span>
-                    </p>
-                    <p className="enter tabular-nums">
-                        {state.saved.items} {state.saved.items === 1 ? 'producto' : 'productos'}
-                        {state.saved.total !== null && ` · ${money(state.saved.total)}`}
-                    </p>
-                </Card>
+                    {state.note}
+                </Alert>
+            )}
+            {state.saved && (
+                <Result
+                    saved={state.saved}
+                    // Primero se contesta lo de los precios cambiados: los dos guardan el ticket.
+                    askCity={!swapped}
+                    onReplaced={replaced}
+                    onCorrect={correct}
+                    onDelete={erase}
+                />
             )}
             {swapNotice}
             {/* Recién guardado, el aviso ocupa su lugar y los botones siguen a la vista. */}
             {!state.saved && <PhotoGuide />}
-            <div className="flex flex-col gap-1.5 text-center text-balance">
-                <p className="text-[1.0625rem] leading-snug font-semibold">
-                    Toma la foto de frente, con buena luz y con todo el ticket dentro.
-                </p>
-                <p className="leading-snug text-muted">
-                    ¿Es muy largo? Empieza por arriba y luego agregas otra foto.
-                </p>
-                <p className="leading-snug text-muted">
-                    La foto se procesa en tu teléfono: no se envía a ningún lado.
-                </p>
-                <p className="mt-1 text-sm text-muted">
-                    <Lock aria-hidden className="mr-1.5 inline size-4 align-text-bottom" />
-                    Procesamiento 100% privado en tu dispositivo
-                </p>
-            </div>
-            <p className="flex items-center justify-center gap-2 pb-3 text-sm leading-snug text-muted">
-                <Lock aria-hidden className="size-4 shrink-0" />
-                Al guardar solo compartimos la tienda, su ciudad, la fecha, los productos y sus
-                precios, sin tu nombre.
+            {!state.saved && (
+                <div className="flex flex-col gap-1.5 text-center text-balance">
+                    <h2 className="font-display text-2xl font-bold">Revisa tu súper</h2>
+                    <p className="text-[1.0625rem] leading-snug font-semibold">
+                        Toma la foto y te decimos qué te subió y qué estaba más barato.
+                    </p>
+                    {firstTime && (
+                        <p className="leading-snug text-muted">
+                            La primera vez se descarga el lector ({MODEL_MB} MB).
+                        </p>
+                    )}
+                    <p className="leading-snug text-muted">
+                        De frente, con buena luz y con todo el ticket. Si es muy largo, empieza por
+                        arriba y luego agregas otra foto.
+                    </p>
+                </div>
+            )}
+            <p className="flex items-start gap-2 pb-3 text-sm leading-snug text-muted">
+                <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
+                La foto no sale de tu teléfono. Si la cuenta cuadra, se guarda sola y compartimos la
+                tienda, su ciudad, la fecha, los productos y sus precios, sin tu nombre.
             </p>
             {/* Se puede soltar en toda la página; en la barra se ve dónde cae. */}
             <ActionBar>

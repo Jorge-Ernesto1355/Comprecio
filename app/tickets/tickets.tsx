@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Camera, ChevronDown, Pencil, Share2, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { deviceToken } from '@/src/lib/api'
-import { toDraft } from '@/src/lib/tickets/draft'
+import { savedDraft } from '@/src/lib/tickets/draft'
 import { deleteTicket, loadTickets, type SavedTicket } from '@/src/lib/tickets/storage'
 import { syncTickets, uploadStates } from '@/src/lib/tickets/sync'
 import { RollingNumber } from '../_fx/rolling-number'
@@ -144,14 +144,7 @@ export function TicketsScreen() {
                     {correcting ? (
                         <Review
                             savedId={correcting.id}
-                            initial={{
-                                ...toDraft(correcting, correcting),
-                                city: correcting.city ?? '',
-                                online: correcting.online ?? false,
-                                readMatched: correcting.readMatched,
-                                // La suma ya se revisó al guardar: no hubo lectura de la que dudar.
-                                unmatched: false,
-                            }}
+                            initial={savedDraft(correcting)}
                             readStore={correcting.store}
                             storeKeys={[]}
                             onSaved={() => leave(true)}
