@@ -102,6 +102,18 @@ export function toDraft(
     }
 }
 
+/** Para corregir un ticket ya guardado. */
+export const savedDraft = (
+    ticket: ParsedTicket & Pick<Draft, 'city' | 'online' | 'readMatched'>,
+): Draft => ({
+    ...toDraft(ticket, ticket),
+    city: ticket.city ?? '',
+    online: ticket.online ?? false,
+    readMatched: ticket.readMatched,
+    // La suma ya se revisó al guardar: no hubo lectura de la que dudar.
+    unmatched: false,
+})
+
 export const emptyItem = (id: number): DraftItem => ({
     id,
     readName: null,

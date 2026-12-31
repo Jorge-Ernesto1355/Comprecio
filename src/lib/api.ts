@@ -283,3 +283,47 @@ export const getHome = async (signal: AbortSignal) => home.parse(await mine('/ho
 /** El resumen de un mes pasado (`AAAA-MM`). */
 export const getMonth = async (month: string, signal: AbortSignal) =>
     z.object({ data: monthSummary }).parse(await mine(`/home/month?month=${month}`, signal)).data
+
+const review = z.object({
+    data: z.object({
+        /** Productos del ticket que sirven para comparar. */
+        products: z.number(),
+        /** Cuántos tenían precio en otra tienda de su ciudad. */
+        compared: z.number(),
+        cheaper: z.nullable(
+            z.object({
+                store: z.string(),
+                saving: z.number(),
+                items: z.array(
+                    z.object({
+                        productId: z.string(),
+                        name: z.string(),
+                        paid: z.number(),
+                        price: z.number(),
+                        date: z.string(),
+                    }),
+                ),
+            }),
+        ),
+        rises: z.array(
+            z.object({
+                productId: z.string(),
+                name: z.string(),
+                amount: z.number(),
+                since: z.string(),
+            }),
+        ),
+    }),
+})
+export type TicketReview = z.infer<typeof review>['data']
+
+export const getReview = async (clientId: string, signal: AbortSignal) =>
+    review.parse(await mine(`/tickets/${encodeURIComponent(clientId)}/review`, signal)).data
+
+const usual = z.object({
+    data: z.array(z.object({ productId: z.string(), name: z.string(), times: z.number() })),
+})
+
+/** Lo que esta persona compra seguido. */
+export const getUsual = async (signal: AbortSignal) =>
+    usual.parse(await mine('/usual', signal)).data

@@ -49,7 +49,7 @@ import { findOddDate } from './odd-date'
 import { longDate } from '../../_home/format'
 import { useBack } from '../../_home/sheet'
 import { ActionBar } from '../../_home/ui'
-import { Suggestions, useObjectUrl, useThumbnail } from './ui'
+import { Choices, Suggestions, useObjectUrl, useThumbnail } from './ui'
 import { Button } from '../../_ui/button'
 import { Checkbox, Field } from '../../_ui/field'
 import { Alert } from '../../_ui/alert'
@@ -139,41 +139,6 @@ interface Undo {
     fromList?: boolean
     /** A dónde vuelve el foco al deshacer, si no es la tarjeta del producto. */
     back?: string
-}
-
-/** Una pregunta que se contesta con un toque; se puede dejar sin contestar. */
-function Choices({
-    label,
-    options,
-    onPick,
-    onOther,
-}: {
-    label: string
-    options: string[]
-    onPick: (value: string) => void
-    onOther?: () => void
-}) {
-    return (
-        <div
-            role="group"
-            aria-label={label}
-            className="flex flex-col gap-2 border-t border-line py-2"
-        >
-            <p className="text-sm">{label}</p>
-            <div className="flex flex-wrap gap-2">
-                {options.map((option) => (
-                    <Button key={option} onClick={() => onPick(option)} variant="outline">
-                        {option}
-                    </Button>
-                ))}
-                {onOther && (
-                    <Button onClick={onOther} variant="outline">
-                        {options.length ? 'En otra ciudad' : 'Escribir la ciudad'}
-                    </Button>
-                )}
-            </div>
-        </div>
-    )
 }
 
 const ALL: FieldName[] = ['name', 'quantity', 'unitPrice', 'total']

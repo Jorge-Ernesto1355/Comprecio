@@ -15,10 +15,12 @@ export function SwapNotice({
     ticketId,
     swaps,
     onClose,
+    onReplaced,
 }: {
     ticketId: string
     swaps: Swap[]
     onClose: () => void
+    onReplaced: (before: string, after: string) => void
 }) {
     const [id, setId] = useState(ticketId)
     const [done, setDone] = useState(false)
@@ -31,7 +33,9 @@ export function SwapNotice({
         try {
             // Al deshacer vuelve lo que había, también la oferta que el cambio quitó.
             const items = done ? before : swapItems(before, swaps)
-            setId(replaceTicket(id, { ...ticket!, items }).id)
+            const next = replaceTicket(id, { ...ticket!, items }).id
+            setId(next)
+            onReplaced(id, next)
             setDone(!done)
             setError('')
             void syncTickets()

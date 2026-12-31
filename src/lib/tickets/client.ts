@@ -16,6 +16,21 @@ export function checkFile(file: File): ScanErrorCode | null {
     return file.size > MAX_BYTES ? 'tooBig' : null
 }
 
+const startWorker = () =>
+    new Worker(new URL('./ocr.worker.ts', import.meta.url), { type: 'module' })
+
+/** Baja el lector antes de la foto. La lectura usa el mismo proceso: no se descarga dos veces. */
+export function preloadReader() {
+    // Con un proceso andando ya se bajó o se está bajando.
+    if (worker) return
+    try {
+        worker = startWorker()
+        worker.postMessage({ prepare: true })
+    } catch {
+        // Se intentará al tomar la foto.
+    }
+}
+
 export function cancelScan() {
     // Sin esto, el reloj de una lectura cancelada mataría la siguiente.
     clearTimeout(timer)
@@ -50,7 +65,7 @@ export function scanPhoto(
             timer = setTimeout(() => fail(downloading ? 'model' : 'failed'), SILENCE_MS)
         }
         try {
-            worker ??= new Worker(new URL('./ocr.worker.ts', import.meta.url), { type: 'module' })
+            worker ??= startWorker()
         } catch {
             return reject(new ScanFailure('unsupported'))
         }
