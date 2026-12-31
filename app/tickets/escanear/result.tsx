@@ -54,53 +54,68 @@ export function Result({
         }
     }
 
+    /** Van debajo del resultado; el error del borrado, junto a ellos. */
+    const actions = saved.auto && (
+        <>
+            {error && <Alert variant="error">{error}</Alert>}
+            {asking ? (
+                <Alert variant="error" role="group" aria-label="Borrar el ticket">
+                    <p role="alert">¿Borrar este ticket? Ya no contará en tu gasto.</p>
+                    <Button onClick={erase} variant="destructive-outline">
+                        Sí, borrar
+                    </Button>
+                    <Button autoFocus onClick={() => setAsking(false)} variant="outline">
+                        No
+                    </Button>
+                </Alert>
+            ) : (
+                <div className="flex flex-wrap gap-2 *:flex-auto">
+                    <Button onClick={() => onCorrect(saved.id)} variant="outline">
+                        <Pencil aria-hidden className="size-5 shrink-0" />
+                        Revisar o corregir
+                    </Button>
+                    <Button onClick={() => setAsking(true)} variant="destructive-outline">
+                        <Trash2 aria-hidden className="size-5 shrink-0" />
+                        Borrar
+                    </Button>
+                </div>
+            )}
+        </>
+    )
+
     return (
         <>
+            {/* Compacto: lo que se vino a ver es el resultado. */}
             <Card
                 tone="success"
                 ref={focus}
                 tabIndex={-1}
                 role="status"
-                className="flex flex-col items-center gap-2 p-4 text-center"
+                className="flex items-start gap-3 p-3"
             >
-                <span className="pop-late flex size-14 items-center justify-center rounded-full bg-success text-white">
-                    <Check aria-hidden className="size-8" />
+                <span className="pop-late flex size-8 shrink-0 items-center justify-center rounded-full bg-success text-white">
+                    <Check aria-hidden className="size-5" />
                 </span>
-                <p className="font-semibold text-success">
-                    {/* Adaptado de Fancy Components (MIT), TextHighlighter: el marcatextos. */}
-                    <span className="highlight">Ticket guardado en este dispositivo.</span>
-                </p>
-                <p className="enter tabular-nums">
-                    {saved.items} {saved.items === 1 ? 'producto' : 'productos'}
-                    {saved.total !== null && ` · ${money(saved.total)}`}
-                </p>
-                {saved.auto && <p>La cuenta cuadró y lo guardamos solo.</p>}
+                <div className="min-w-0 leading-snug">
+                    <p className="font-semibold text-success">
+                        {/* Adaptado de Fancy Components (MIT), TextHighlighter: el marcatextos. */}
+                        <span className="highlight">Ticket guardado en este dispositivo.</span>
+                    </p>
+                    <p className="enter tabular-nums">
+                        {saved.items} {saved.items === 1 ? 'producto' : 'productos'}
+                        {saved.total !== null && ` · ${money(saved.total)}`}
+                    </p>
+                    {saved.auto && <p>La cuenta cuadró y lo guardamos solo.</p>}
+                </div>
             </Card>
-            {error && <Alert variant="error">{error}</Alert>}
-            {saved.auto &&
-                (asking ? (
-                    <Alert variant="error" role="group" aria-label="Borrar el ticket">
-                        <p role="alert">¿Borrar este ticket? Ya no contará en tu gasto.</p>
-                        <Button onClick={erase} variant="destructive-outline">
-                            Sí, borrar
-                        </Button>
-                        <Button autoFocus onClick={() => setAsking(false)} variant="outline">
-                            No
-                        </Button>
-                    </Alert>
-                ) : (
-                    <div className="flex flex-wrap gap-2 *:flex-auto">
-                        <Button onClick={() => onCorrect(saved.id)} variant="outline">
-                            <Pencil aria-hidden className="size-5 shrink-0" />
-                            Revisar o corregir
-                        </Button>
-                        <Button onClick={() => setAsking(true)} variant="destructive-outline">
-                            <Trash2 aria-hidden className="size-5 shrink-0" />
-                            Borrar
-                        </Button>
-                    </div>
-                ))}
-            {ticket && <Comparison ticket={ticket} askCity={askCity} onReplaced={onReplaced} />}
+            {ticket && (
+                <Comparison
+                    ticket={ticket}
+                    askCity={askCity}
+                    onReplaced={onReplaced}
+                    actions={actions}
+                />
+            )}
         </>
     )
 }
@@ -109,10 +124,12 @@ function Comparison({
     ticket,
     askCity,
     onReplaced,
+    actions,
 }: {
     ticket: SavedTicket
     askCity: boolean
     onReplaced: (before: string, after: string) => void
+    actions: React.ReactNode
 }) {
     const { id } = ticket
     // Restaurante, gasolina o todo dudoso: no se promete comparar.
@@ -141,7 +158,12 @@ function Comparison({
     }, [id, key, comparable])
 
     if (!comparable)
-        return <p className="text-center">Este ticket quedó en tus gastos. No se compara.</p>
+        return (
+            <>
+                <p className="text-center">Este ticket quedó en tus gastos. No se compara.</p>
+                {actions}
+            </>
+        )
 
     const current = answer?.key === key ? answer : undefined
     const review = current?.review
@@ -173,6 +195,7 @@ function Comparison({
                 )}
                 {review && <Details review={review} />}
             </Card>
+            {actions}
             <Button render={<Link href="/canasta" />} variant="outline">
                 Ver mi lista
             </Button>

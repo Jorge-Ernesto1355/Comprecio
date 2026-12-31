@@ -100,6 +100,9 @@ function useFileDrop(active: boolean, onDrop: (files: FileList) => void) {
 
 let opened = 0
 
+/** Estable: el foco llega al aparecer y no se roba en cada dibujo. */
+const focusNode = (node: HTMLElement | null) => node?.focus()
+
 const noNames = new Map<string, string>()
 
 function open(
@@ -220,6 +223,8 @@ export function Scanner() {
                 force,
             )
             if (mine !== turn.current) return
+            // Ya leyó: el lector está en el teléfono.
+            setFirstTime(false)
             const shared = await sharedNames(reading.ticket.store)
             if (mine !== turn.current) return
             if (!base) {
@@ -324,7 +329,8 @@ export function Scanner() {
         deleteTicket(id)
         void syncTickets()
         setSwapped(null)
-        setState({ step: 'start', note: 'Ticket borrado.', back: true })
+        window.scrollTo?.(0, 0)
+        setState({ step: 'start', note: 'Ticket borrado.' })
     }
 
     const swapNotice = swapped && (
@@ -473,7 +479,13 @@ export function Scanner() {
                 </Card>
             )}
             {state.note && (
-                <Alert variant="success" className="font-semibold">
+                <Alert
+                    // Sin resultado, el aviso es lo que queda a la vista: ahí va el foco.
+                    ref={state.saved ? undefined : focusNode}
+                    tabIndex={-1}
+                    variant="success"
+                    className="font-semibold"
+                >
                     {state.note}
                 </Alert>
             )}
@@ -490,21 +502,23 @@ export function Scanner() {
             {swapNotice}
             {/* Recién guardado, el aviso ocupa su lugar y los botones siguen a la vista. */}
             {!state.saved && <PhotoGuide />}
-            <div className="flex flex-col gap-1.5 text-center text-balance">
-                <h2 className="font-display text-2xl font-bold">Revisa tu súper</h2>
-                <p className="text-[1.0625rem] leading-snug font-semibold">
-                    Toma la foto y te decimos qué te subió y qué estaba más barato.
-                </p>
-                {firstTime && (
-                    <p className="leading-snug text-muted">
-                        La primera vez se descarga el lector ({MODEL_MB} MB).
+            {!state.saved && (
+                <div className="flex flex-col gap-1.5 text-center text-balance">
+                    <h2 className="font-display text-2xl font-bold">Revisa tu súper</h2>
+                    <p className="text-[1.0625rem] leading-snug font-semibold">
+                        Toma la foto y te decimos qué te subió y qué estaba más barato.
                     </p>
-                )}
-                <p className="leading-snug text-muted">
-                    De frente, con buena luz y con todo el ticket. Si es muy largo, empieza por
-                    arriba y luego agregas otra foto.
-                </p>
-            </div>
+                    {firstTime && (
+                        <p className="leading-snug text-muted">
+                            La primera vez se descarga el lector ({MODEL_MB} MB).
+                        </p>
+                    )}
+                    <p className="leading-snug text-muted">
+                        De frente, con buena luz y con todo el ticket. Si es muy largo, empieza por
+                        arriba y luego agregas otra foto.
+                    </p>
+                </div>
+            )}
             <p className="flex items-start gap-2 pb-3 text-sm leading-snug text-muted">
                 <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
                 La foto no sale de tu teléfono. Si la cuenta cuadra, se guarda sola y compartimos la

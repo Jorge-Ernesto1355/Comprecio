@@ -105,6 +105,26 @@ describe('resultado al guardar', () => {
         )
     })
 
+    /** Que aparezcan en este orden en la pantalla. */
+    const inOrder = (...nodes: HTMLElement[]) =>
+        nodes.slice(1).forEach((node, i) => {
+            expect(nodes[i].compareDocumentPosition(node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        })
+
+    it('ordena aviso, ciudad, resultado y acciones, sin repetir la explicación', async () => {
+        await scan()
+        inOrder(
+            screen.getByText('Ticket guardado en este dispositivo.'),
+            screen.getByText('¿En qué ciudad compraste?'),
+            await screen.findByText('Sin la ciudad donde compraste no podemos comparar precios.'),
+            screen.getByRole('button', { name: 'Revisar o corregir' }),
+            screen.getByRole('link', { name: 'Ver mi lista' }),
+        )
+        expect(screen.queryByText('Revisa tu súper')).not.toBeInTheDocument()
+        expect(screen.queryByText(/De frente, con buena luz/)).not.toBeInTheDocument()
+        expect(screen.getByText(/La foto no sale de tu teléfono/)).toBeInTheDocument()
+    })
+
     it('dice cuánto se pudo pagar de menos, cuáles y qué subió', async () => {
         review = {
             products: 14,
@@ -210,7 +230,10 @@ describe('resultado al guardar', () => {
         await user.click(screen.getByRole('button', { name: 'Borrar' }))
         await user.click(screen.getByRole('button', { name: 'Sí, borrar' }))
         expect(loadTickets()).toEqual([])
-        expect(screen.getByText('Ticket borrado.')).toBeInTheDocument()
+        expect(screen.getByText('Ticket borrado.').closest('[role=status]')).toHaveFocus()
+        // Sin ticket guardado vuelve la explicación, ya sin el aviso de la descarga.
+        expect(screen.getByText('Revisa tu súper')).toBeInTheDocument()
+        expect(screen.queryByText(/La primera vez se descarga/)).not.toBeInTheDocument()
         await waitFor(() => expect(calls).toContain(`DELETE /tickets/${id}`))
     })
 })
