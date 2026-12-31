@@ -1,7 +1,7 @@
 /** Guardar solo, el resultado, la ciudad que falta y la lista propuesta, en pantalla. */
 import '@testing-library/jest-dom/vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BasketScreen } from '@/app/canasta/basket'
@@ -21,7 +21,32 @@ vi.mock('@/src/lib/tickets/client', async (original) => ({
 }))
 
 const today = new Intl.DateTimeFormat('en-CA').format(new Date())
-const nothing: TicketReview = { products: 1, compared: 0, cheaper: null, rises: [] }
+const nothing: TicketReview = {
+    products: 1,
+    compared: 0,
+    cheaper: null,
+    rises: [],
+    average: null,
+    elsewhere: [],
+}
+/** Un producto que en Ley estaba $8 más barato. */
+const found = (productId: string, extra = {}) => ({
+    productId,
+    name: `ARROZ ${productId}`,
+    store: 'Ley',
+    paid: 38,
+    price: 30,
+    saving: 8,
+    date: today,
+    ...extra,
+})
+const compared = (difference: number, stores: number, extra = {}): TicketReview => ({
+    ...nothing,
+    products: 4,
+    compared: 3,
+    average: { difference, stores },
+    ...extra,
+})
 let review: TicketReview = nothing
 let usual: unknown[] = []
 let calls: string[] = []
@@ -125,48 +150,75 @@ describe('resultado al guardar', () => {
         expect(screen.getByText(/La foto no sale de tu teléfono/)).toBeInTheDocument()
     })
 
-    it('dice cuánto se pudo pagar de menos, cuáles y qué subió', async () => {
-        review = {
-            products: 14,
-            compared: 9,
-            cheaper: {
-                store: 'Ley',
-                saving: 38,
-                items: ['a', 'b', 'c'].map((productId) => ({
-                    productId,
-                    name: 'ARROZ 1KG',
-                    paid: 40,
-                    price: 30,
-                    date: today,
-                })),
-            },
-            rises: [{ productId: 'd', name: 'ACEITE 1L', amount: 6, since: '2026-10-03' }],
-        }
-        await scan()
-        expect(await screen.findByText('Pudiste pagar $38.00 menos')).toBeInTheDocument()
-        expect(
-            screen.getByText('3 de tus 14 productos estaban más baratos en Ley.'),
-        ).toBeInTheDocument()
-        expect(screen.getByText('Pudimos comparar 9 de 14.')).toBeInTheDocument()
-        expect(screen.getByText(/También te subió Aceite 1L: \$6\.00/)).toBeInTheDocument()
-        expect(screen.getByText('Ver cuáles')).toBeInTheDocument()
-        expect(screen.getAllByText('Pagaste $40.00. Allá $30.00, visto hoy.')).toHaveLength(3)
-    })
-
-    it.each<[string, TicketReview, string]>([
-        [
-            'subió',
-            {
-                ...nothing,
-                rises: [{ productId: 'd', name: 'ACEITE 1L', amount: 6, since: '2026-10-03' }],
-            },
-            'Aceite 1L te subió $6.00',
-        ],
-        ['buena compra', { ...nothing, products: 9, compared: 9 }, '¡Buena compra!'],
-    ])('si %s, ese es el resultado', async (_, answer, title) => {
-        review = answer
+    it.each<[number, number, string, string]>([
+        [25, 3, 'Te ahorraste $25.00', 'contra el promedio de otras 3 tiendas de tu ciudad.'],
+        [1, 1, 'Te ahorraste $1.00', 'comparado con otra tienda de tu ciudad.'],
+        [-25, 3, 'Pagaste $25.00 más', 'que el promedio de otras 3 tiendas de tu ciudad.'],
+        [-1, 1, 'Pagaste $1.00 más', 'que en otra tienda de tu ciudad.'],
+        [0.5, 2, 'Pagaste casi lo mismo', 'que el promedio de otras 2 tiendas de tu ciudad.'],
+        [-0.5, 1, 'Pagaste casi lo mismo', 'que en otra tienda de tu ciudad.'],
+    ])('con diferencia %s en %s tiendas dice «%s»', async (difference, stores, title, sentence) => {
+        review = compared(difference, stores)
         await scan()
         expect(await screen.findByText(title)).toBeInTheDocument()
+        expect(screen.getByText(sentence)).toBeInTheDocument()
+        expect(screen.getByText('Pudimos comparar 3 de 4 productos.')).toBeInTheDocument()
+        expect(
+            screen.getByText('Ninguno estaba más barato en otra tienda de tu ciudad.'),
+        ).toBeInTheDocument()
+    })
+
+    it('enseña tres más baratos, el resto plegado, y en cuál tienda conviene', async () => {
+        review = compared(25, 2, {
+            elsewhere: [found('a', { saving: 16 }), ...['b', 'c', 'd', 'e'].map((id) => found(id))],
+            cheaper: { store: 'Ley', saving: 12, items: ['b', 'c'].map((id) => found(id)) },
+            rises: [{ productId: 'z', name: 'ACEITE 1L', amount: 6, since: '2026-10-03' }],
+        })
+        await scan()
+        const list = await screen.findByRole('region', { name: 'Más baratos en otra tienda' })
+        const rows = within(list).getAllByRole('listitem')
+        expect(rows).toHaveLength(5)
+        const more = screen.getByText('Ver 2 más').closest('details')!
+        expect(rows.filter((row) => more.contains(row))).toEqual(rows.slice(3))
+        expect(more).not.toHaveAttribute('open')
+        expect(rows[0]).toHaveTextContent('En Ley $30.00 cada uno · pagaste $38.00 cada uno')
+        expect(rows[0]).toHaveTextContent('Te ahorrabas $16.00 en total.')
+        expect(rows[1]).toHaveTextContent('En Ley $30.00 · pagaste $38.00visto hoy')
+        expect(rows[1]).toHaveTextContent('Te ahorrabas $8.00.')
+        expect(
+            screen.getByText(
+                'Si compras en una sola, te conviene Ley: $12.00 menos en 2 productos.',
+            ),
+        ).toBeInTheDocument()
+        expect(screen.getByText(/También te subió Aceite 1L: \$6\.00/)).toBeInTheDocument()
+    })
+
+    it('con un solo producto en esa tienda no la recomienda ni pliega nada', async () => {
+        review = compared(8, 1, {
+            products: 1,
+            compared: 1,
+            elsewhere: [found('a')],
+            cheaper: { store: 'Ley', saving: 8, items: [found('a')] },
+        })
+        await scan()
+        expect(await screen.findByText('Pudimos comparar tu producto.')).toBeInTheDocument()
+        expect(screen.queryByText(/Si compras en una sola/)).not.toBeInTheDocument()
+        expect(screen.queryByText(/^Ver \d/)).not.toBeInTheDocument()
+    })
+
+    it('sin comparación, lo que subió es el resultado', async () => {
+        const rise = (productId: string, name: string) => ({
+            productId,
+            name,
+            amount: 6,
+            since: '2026-10-03',
+        })
+        review = { ...nothing, rises: [rise('d', 'ACEITE 1L'), rise('e', 'PAN')] }
+        await scan()
+        expect(await screen.findByText('Aceite 1L te subió $6.00')).toBeInTheDocument()
+        expect(screen.getByText('Ver qué más subió')).toBeInTheDocument()
+        expect(screen.queryByText('Más baratos en otra tienda')).not.toBeInTheDocument()
+        expect(screen.queryByText(/Ninguno estaba/)).not.toBeInTheDocument()
     })
 
     it('pregunta la ciudad, corrige el ticket y vuelve a revisar', async () => {

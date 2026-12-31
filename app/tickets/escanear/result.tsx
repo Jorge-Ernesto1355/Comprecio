@@ -205,28 +205,32 @@ function Comparison({
 
 const big = 'font-display text-2xl leading-tight font-bold'
 
-const noneCheaper = (compared: number) =>
-    compared === 1
-        ? 'El producto que pudimos comparar no estaba más barato en tu ciudad.'
-        : `De los ${compared} productos que pudimos comparar, ninguno estaba más barato en tu ciudad.`
-
 /** Un solo resultado, el primero que aplique. */
 function Headline({ review, ticket }: { review: TicketReview; ticket: SavedTicket }) {
-    const { products, compared, cheaper, rises } = review
+    const { products, compared, rises, average } = review
     const [first] = rises
-    if (cheaper) {
-        const n = cheaper.items.length
+    if (average) {
+        const { difference, stores } = average
+        const saved = difference >= 1
+        const others = `el promedio de otras ${stores} tiendas de tu ciudad.`
         return (
             <>
-                <p className={big}>Pudiste pagar {money(cheaper.saving)} menos</p>
+                <p className={big}>
+                    {saved
+                        ? `Te ahorraste ${money(difference)}`
+                        : difference <= -1
+                          ? `Pagaste ${money(-difference)} más`
+                          : 'Pagaste casi lo mismo'}
+                </p>
                 <p>
-                    {products === 1
-                        ? 'Tu producto estaba más barato'
-                        : `${n} de tus ${products} productos ${n === 1 ? 'estaba más barato' : 'estaban más baratos'}`}{' '}
-                    en {cheaper.store}.
+                    {stores === 1
+                        ? `${saved ? 'comparado con' : 'que en'} otra tienda de tu ciudad.`
+                        : `${saved ? 'contra' : 'que'} ${others}`}
                 </p>
                 <p className="text-sm text-muted">
-                    Pudimos comparar {compared} de {products}.
+                    {products === 1
+                        ? 'Pudimos comparar tu producto.'
+                        : `Pudimos comparar ${compared} de ${products} productos.`}
                 </p>
                 {first && (
                     <p>
@@ -245,17 +249,8 @@ function Headline({ review, ticket }: { review: TicketReview; ticket: SavedTicke
                 </p>
                 <p>Desde el {longDate(first.since)}, en la misma tienda.</p>
                 <p className="text-sm text-muted">
-                    {compared
-                        ? noneCheaper(compared)
-                        : 'Todavía no hay precios de otras tiendas para comparar.'}
+                    Todavía no hay precios de otras tiendas para comparar.
                 </p>
-            </>
-        )
-    if (compared)
-        return (
-            <>
-                <p className={big}>¡Buena compra!</p>
-                <p>{noneCheaper(compared)}</p>
             </>
         )
     if (!products) return <p>Este ticket no trae productos para comparar.</p>
@@ -273,37 +268,92 @@ function Headline({ review, ticket }: { review: TicketReview; ticket: SavedTicke
     )
 }
 
-function Details({ review: { cheaper, rises } }: { review: TicketReview }) {
-    const rows = cheaper
-        ? cheaper.items.map((item) => ({
-              id: item.productId,
-              name: item.name,
-              text: `Pagaste ${money(item.paid)}. Allá ${money(item.price)}, visto ${daysAgo(item.date)}.`,
-          }))
-        : rises.slice(1).map((rise) => ({
-              id: rise.productId,
-              name: rise.name,
-              text: `Subió ${money(rise.amount)} desde el ${longDate(rise.since)}.`,
-          }))
-    if (!rows.length) return null
+type Row = { id: string; name: string; lines: string[] }
+
+function Rows({ rows }: { rows: Row[] }) {
     return (
-        <details className="group text-left">
+        <ul className="divide-y divide-line">
+            {rows.map((row) => (
+                <li key={row.id} className="py-2">
+                    <span className="block font-semibold">{readable(row.name)}</span>
+                    {row.lines.map((line) => (
+                        <span key={line} className="block">
+                            {line}
+                        </span>
+                    ))}
+                </li>
+            ))}
+        </ul>
+    )
+}
+
+function More({ label, rows }: { label: string; rows: Row[] }) {
+    return (
+        <details className="group">
             <summary className="flex min-h-12 cursor-pointer items-center justify-center gap-2 font-semibold text-primary-deep focus-visible:outline-2 focus-visible:outline-primary">
-                {cheaper ? 'Ver cuáles' : 'Ver qué más subió'}
+                {label}
                 <ChevronDown
                     aria-hidden
                     className="size-5 transition-transform group-open:rotate-180 motion-reduce:transition-none"
                 />
             </summary>
-            <ul className="divide-y divide-line">
-                {rows.map((row) => (
-                    <li key={row.id} className="py-2">
-                        <span className="block font-semibold">{readable(row.name)}</span>
-                        <span className="block">{row.text}</span>
-                    </li>
-                ))}
-            </ul>
+            <Rows rows={rows} />
         </details>
+    )
+}
+
+/** Cuántos productos más baratos se ven sin desplegar. */
+const SHOWN = 3
+
+function Details({ review: { average, elsewhere, cheaper, rises } }: { review: TicketReview }) {
+    if (!average) {
+        const rows = rises.slice(1).map((rise) => ({
+            id: rise.productId,
+            name: rise.name,
+            lines: [`Subió ${money(rise.amount)} desde el ${longDate(rise.since)}.`],
+        }))
+        return rows.length ? (
+            <div className="text-left">
+                <More label="Ver qué más subió" rows={rows} />
+            </div>
+        ) : null
+    }
+    const rows = elsewhere.map((item) => {
+        // Si el ahorro no es la diferencia de un precio, compró más de uno.
+        const several = Math.abs(item.saving - (item.paid - item.price)) > 0.005
+        const each = several ? ' cada uno' : ''
+        return {
+            id: item.productId,
+            name: item.name,
+            lines: [
+                `En ${item.store} ${money(item.price)}${each} · pagaste ${money(item.paid)}${each}`,
+                `visto ${daysAgo(item.date)}`,
+                `Te ahorrabas ${money(item.saving)}${several ? ' en total' : ''}.`,
+            ],
+        }
+    })
+    return (
+        <>
+            {rows.length ? (
+                <section aria-labelledby="mas-baratos" className="text-left">
+                    <h2 id="mas-baratos" className="font-semibold">
+                        Más baratos en otra tienda
+                    </h2>
+                    <Rows rows={rows.slice(0, SHOWN)} />
+                    {rows.length > SHOWN && (
+                        <More label={`Ver ${rows.length - SHOWN} más`} rows={rows.slice(SHOWN)} />
+                    )}
+                </section>
+            ) : (
+                <p>Ninguno estaba más barato en otra tienda de tu ciudad.</p>
+            )}
+            {cheaper && cheaper.items.length >= 2 && (
+                <p>
+                    Si compras en una sola, te conviene {cheaper.store}: {money(cheaper.saving)}{' '}
+                    menos en {cheaper.items.length} productos.
+                </p>
+            )}
+        </>
     )
 }
 

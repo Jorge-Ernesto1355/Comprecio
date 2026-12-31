@@ -112,15 +112,28 @@ const report = {
     since: `${day(0)}T00:00:00Z`,
 }
 
+const elsewhere = [LONG, 'COCA COLA 600ML', 'ARROZ SOS 900G', 'LECHE LALA 1L', 'PAN'].map(
+    (name, i) => ({
+        productId: `e${i}`,
+        name,
+        store: i % 2 ? 'Ley' : 'Soriana',
+        paid: 38,
+        price: 30 + i,
+        saving: (8 - i) * (i ? 1 : 2),
+        date: day(3),
+    }),
+)
 const ticketReview = {
-    products: 4,
-    compared: 3,
+    products: 6,
+    compared: 5,
     cheaper: {
         store: 'Soriana',
-        saving: 38,
-        items: [{ productId: COCA, name: LONG, paid: 129.9, price: 91.9, date: day(5) }],
+        saving: 22,
+        items: elsewhere.filter((one) => one.store === 'Soriana'),
     },
     rises: [{ productId: COCA, name: 'COCA COLA 600ML', amount: 3, since: day(40) }],
+    average: { difference: 25, stores: 3 },
+    elsewhere,
 }
 
 export type Setup = {

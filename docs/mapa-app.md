@@ -26,7 +26,7 @@ deshechas a mano. `Account` junta varios teléfonos y guarda el permiso. `PriceR
 
 `POST/GET /tickets`, `DELETE /tickets/:clientId`, `GET /home`, `GET /home/month`,
 `GET /products/popular | search | categories | categories/:slug | :id/prices`.
-`GET /tickets/:clientId/review` (qué estaba más barato y qué subió) y `GET /usual` (lo comprado seguido).
+`GET /tickets/:clientId/review` (ahorro contra el promedio de la ciudad, qué estaba más barato y qué subió) y `GET /usual` (lo comprado seguido).
 `POST /tickets/check`, `/account` (crear, entrar, salir, recuperar, borrar), `POST /reports` y
 `/moderation` (reportes, acciones, deshacer, cuentas). Las de tickets, inicio, cuenta y reportes piden el
 token del teléfono. Las de moderación piden además el permiso. Las de productos son públicas.
