@@ -501,7 +501,7 @@ function PopularCard({ item, place, city }: { item: PopularItem; place: number; 
         .filter(Boolean)
         .join(' · ')
     const where = best ? whereNote(best, city) : ''
-    const line = `${small} block text-muted`
+    const line = `${small} block text-balance text-muted`
     return (
         <Card
             press
