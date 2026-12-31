@@ -2,11 +2,14 @@ import {
     ArrowDown,
     ArrowUp,
     Camera,
+    Check,
     ChevronLeft,
     ChevronRight,
     CreditCard,
+    LayoutGrid,
     Lightbulb,
     ListChecks,
+    MapPin,
     PiggyBank,
     Search,
     ShoppingBasket,
@@ -15,13 +18,13 @@ import {
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import Link from 'next/link'
-import { useState } from 'react'
+import { createElement, useRef, useState } from 'react'
 import { getMonth, getPopular, type Home } from '@/src/lib/api'
 import { useCity } from '@/src/lib/city'
 import { RollingNumber } from '../_fx/rolling-number'
-import { AppleArt, artFor, BreadArt, EggArt, MilkArt } from './art'
+import { AppleArt, artFor, BreadArt, EggArt, MilkArt, PopularArt } from './art'
+import { CategoryIcon } from './category-icon'
 import {
-    bestPrice,
     daysAgo,
     longDate,
     money,
@@ -30,6 +33,7 @@ import {
     monthTitle,
     shiftMonth,
     shortName,
+    whereNote,
 } from './format'
 import { heading, useFailed } from './ui'
 import { Button } from '../_ui/button'
@@ -294,24 +298,127 @@ const samples = [
 const fourTiles = 'mt-3 grid grid-cols-[repeat(auto-fit,minmax(4rem,1fr))] gap-2'
 const productPage = (id: string) => `/productos/${encodeURIComponent(id)}`
 
+const categoryFilters = [
+    ['bebidas', 'Bebidas'],
+    ['lacteos-huevo', 'Lácteos y huevo'],
+    ['frutas-verduras', 'Frutas y verduras'],
+    ['despensa', 'Despensa'],
+    ['limpieza-hogar', 'Limpieza'],
+] as const
+
+type PopularItem = Awaited<ReturnType<typeof getPopular>>[number]
+
 /** Lo que más se escanea entre todos; ocupa el lugar de la invitación al primer ticket. */
 export function Popular() {
-    // La misma consulta del buscador: no se pide dos veces.
     const city = useCity()
+    const [picked, setPicked] = useState('todo')
+    const [moved, setMoved] = useState(false)
+    const pills = useRef<HTMLDivElement>(null)
+    // Sin ciudad ya no hay filtro de ciudad, y no regresa solo al elegir otra.
+    if (picked === 'cerca' && !city) setPicked('todo')
+    const filter = picked === 'cerca' && !city ? 'todo' : picked
+    const filters = [
+        { id: 'todo', label: 'Todo', of: '', icon: <LayoutGrid aria-hidden className="size-5" /> },
+        ...(city
+            ? [
+                  {
+                      id: 'cerca',
+                      label: `En ${city}`,
+                      of: ` en ${city}`,
+                      icon: <MapPin aria-hidden className="size-5" />,
+                  },
+              ]
+            : []),
+        ...categoryFilters.map(([id, label]) => ({
+            id,
+            label,
+            of: ` de ${label}`,
+            icon: <CategoryIcon slug={id} className="size-5" />,
+        })),
+    ]
     const popular = useQuery({
-        queryKey: ['popular', city],
-        queryFn: ({ signal }) => getPopular(city, signal),
+        // «Todo» es la misma consulta del buscador: no se pide dos veces.
+        queryKey: filter === 'todo' ? ['popular', city] : ['popular', city, filter],
+        queryFn: ({ signal }) =>
+            getPopular(
+                city,
+                signal,
+                filter === 'cerca'
+                    ? { near: true }
+                    : { category: filter === 'todo' ? undefined : filter },
+            ),
+        // Mientras llega el otro filtro se conserva la lista, atenuada.
+        placeholderData: (previous) => previous,
     })
     const items = popular.data
-    const failed = useFailed(popular)
+    const failed = useFailed(
+        { ...popular, data: popular.isPlaceholderData ? undefined : popular.data },
+        `${city}/${filter}`,
+    )
+    const stale = popular.isPlaceholderData && !failed
+    // Un servidor anterior no filtra: sin categorías no se ofrece lo que no puede cumplir.
+    const old = !!items?.some((item) => item.category === undefined)
+
+    function pick(id: string) {
+        setMoved(true)
+        setPicked(id)
+    }
+
     return (
         <section aria-labelledby="populares">
-            <h2 id="populares" className={heading}>
-                Lo que más se está escaneando
-            </h2>
-            <p className={`${small} mt-0.5 text-muted`}>Entre todos los que usan Comprecio</p>
+            <div className="flex flex-wrap items-center gap-3">
+                <PopularArt className="size-24 shrink-0" />
+                <div className="min-w-0 flex-1 basis-44">
+                    <h2
+                        id="populares"
+                        className="text-2xl leading-tight font-bold tracking-tight text-balance"
+                    >
+                        Los más escaneados
+                    </h2>
+                    <p className={`${small} mt-1 leading-snug text-balance text-muted`}>
+                        {old
+                            ? 'Entre todos los que usan Comprecio'
+                            : 'Últimos 60 días · entre todos los que usan Comprecio'}
+                    </p>
+                </div>
+            </div>
+            {!old && (
+                <div
+                    ref={pills}
+                    role="group"
+                    aria-label="Filtrar los más escaneados"
+                    className="-mx-4 mt-2 flex snap-x scroll-px-4 [scrollbar-width:none] gap-2 overflow-x-auto px-4 py-1 motion-safe:scroll-smooth [&::-webkit-scrollbar]:hidden"
+                >
+                    {filters.map(({ id, label, icon }) => {
+                        const on = id === filter
+                        return (
+                            <Button
+                                key={id}
+                                variant={on ? 'default' : 'outline'}
+                                aria-pressed={on}
+                                className="max-w-[80vw] shrink-0 snap-start rounded-full! before:rounded-full!"
+                                onClick={(event) => {
+                                    pick(id)
+                                    event.currentTarget.scrollIntoView?.({
+                                        block: 'nearest',
+                                        inline: 'nearest',
+                                    })
+                                }}
+                            >
+                                {on ? <Check aria-hidden className="size-5" /> : icon}
+                                {label}
+                            </Button>
+                        )
+                    })}
+                </div>
+            )}
+            <p role="status" className="sr-only">
+                {moved && !stale && !failed && items
+                    ? `${items.length} ${items.length === 1 ? 'producto' : 'productos'}${filters.find(({ id }) => id === filter)?.of ?? ''}`
+                    : ''}
+            </p>
             {failed ? (
-                <Card role="alert" tone="soft" className="mt-3 p-4">
+                <Card role="alert" tone="soft" className="mt-2 p-4">
                     <p>No pudimos cargar los productos.</p>
                     <Button
                         data-sound
@@ -323,50 +430,119 @@ export function Popular() {
                         {popular.isFetching ? 'Reintentando…' : 'Intentar de nuevo'}
                     </Button>
                 </Card>
-            ) : items?.length === 0 ? (
-                <Card tone="soft" className={`${small} mt-3 p-4 text-muted`} render={<p />}>
-                    Todavía no hay productos. Aparecerán cuando se escaneen más tickets.
-                </Card>
             ) : (
-                <ol className="stagger mt-3 grid grid-cols-1 gap-2 md:grid-cols-2">
-                    {items
-                        ? items.map((item, i) => (
-                              <li key={item.id}>
-                                  <Card
-                                      press
-                                      className="flex min-h-16 w-full items-center gap-3 p-3 text-left"
-                                      render={<Link href={productPage(item.id)} />}
-                                  >
-                                      <span
-                                          aria-hidden
-                                          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-soft text-lg font-bold text-success"
+                <div aria-busy={stale} className={`mt-2 ${stale ? 'opacity-50' : ''}`}>
+                    {items?.length === 0 ? (
+                        <Card tone="soft" className={`${small} p-4 text-muted`}>
+                            {filter === 'todo' ? (
+                                <p>
+                                    Todavía no hay productos. Aparecerán cuando se escaneen más
+                                    tickets.
+                                </p>
+                            ) : (
+                                <>
+                                    <p>Nadie ha escaneado de esto en los últimos 60 días.</p>
+                                    <Button
+                                        variant="outline"
+                                        className="mt-2 w-full"
+                                        onClick={() => {
+                                            pick('todo')
+                                            pills.current?.querySelector('button')?.focus()
+                                        }}
+                                    >
+                                        Ver todo
+                                    </Button>
+                                </>
+                            )}
+                        </Card>
+                    ) : (
+                        <ol className="stagger grid grid-cols-1 gap-2 md:grid-cols-2">
+                            {items
+                                ? items.map((item, i) => (
+                                      <li key={item.id} className="flex">
+                                          <PopularCard item={item} place={i + 1} city={city} />
+                                      </li>
+                                  ))
+                                : [1, 2, 3, 4, 5].map((row) => (
+                                      <Card
+                                          key={row}
+                                          className="flex items-center gap-2 p-3"
+                                          render={<li aria-hidden />}
                                       >
-                                          {i + 1}
-                                      </span>
-                                      <span className="min-w-0 flex-1 leading-snug">
-                                          <span className="line-clamp-3 font-semibold">
-                                              {shortName(item.name)}
-                                          </span>{' '}
-                                          <span className={`${small} block text-muted`}>
-                                              {bestPrice(item, city) ?? 'Sin precio reciente'}
+                                          <Skeleton className="size-8 shrink-0 rounded-full!" />
+                                          <Skeleton className="size-16 shrink-0" />
+                                          <span className="min-w-0 flex-1">
+                                              <Skeleton className="h-5 w-3/4" />
+                                              <Skeleton className="mt-2 h-6 w-1/2" />
+                                              <Skeleton className="mt-2 h-4 w-2/3" />
                                           </span>
-                                      </span>
-                                      <ChevronRight
-                                          aria-hidden
-                                          className="size-5 shrink-0 text-edge"
-                                      />
-                                  </Card>
-                              </li>
-                          ))
-                        : [0, 1, 2, 3, 4].map((row) => (
-                              <Card key={row} className="min-h-16 p-3" render={<li aria-hidden />}>
-                                  <Skeleton className="h-5 w-1/2" />
-                                  <Skeleton className="mt-2 h-4 w-3/4" />
-                              </Card>
-                          ))}
-                </ol>
+                                      </Card>
+                                  ))}
+                        </ol>
+                    )}
+                </div>
             )}
         </section>
+    )
+}
+
+function PopularCard({ item, place, city }: { item: PopularItem; place: number; city: string }) {
+    const { best, tickets } = item
+    const art = artFor(item.name)
+    const details = [
+        tickets !== undefined && `En ${tickets} ${tickets === 1 ? 'ticket' : 'tickets'}`,
+        best && `precio de ${daysAgo(best.date)}`,
+        best && whereNote(best, city),
+    ]
+        .filter(Boolean)
+        .join(' · ')
+    return (
+        <Card
+            press
+            className="flex w-full flex-wrap items-center gap-2 p-3 text-left"
+            render={<Link href={productPage(item.id)} />}
+        >
+            <span
+                aria-hidden
+                className={`flex size-8 shrink-0 items-center justify-center rounded-full text-lg font-bold ${place === 1 ? 'bg-primary text-white' : 'bg-primary-soft text-success'}`}
+            >
+                {place}
+            </span>
+            <span
+                aria-hidden
+                className={`${iconBox} size-16 shrink-0 border border-line ${art ? 'bg-surface' : 'bg-primary-soft text-success'}`}
+            >
+                {art ? (
+                    createElement(art, { className: 'blur-up size-14' })
+                ) : (
+                    <CategoryIcon slug={item.category} className="size-9" />
+                )}
+            </span>
+            {/* Con letra muy grande el texto baja completo, debajo del dibujo. */}
+            <span className="flex min-w-0 flex-1 basis-44 items-center gap-2">
+                <span className="min-w-0 flex-1 leading-snug">
+                    <span className="line-clamp-3 font-semibold">{shortName(item.name)}</span>{' '}
+                    {best ? (
+                        <>
+                            <span className="block">
+                                <span className="text-lg font-bold text-success">
+                                    {money(best.price)}
+                                    {item.unit && ' por kilo'}
+                                </span>{' '}
+                                <span className={`${small} text-muted`}>en {best.store}</span>
+                            </span>{' '}
+                            {best.offer && <Badge className="my-0.5">En oferta</Badge>}{' '}
+                        </>
+                    ) : (
+                        <span className={`${small} block text-muted`}>Sin precio reciente</span>
+                    )}{' '}
+                    <span className={`${small} block text-muted`}>
+                        {details.charAt(0).toLocaleUpperCase('es-MX') + details.slice(1)}
+                    </span>
+                </span>
+                <ChevronRight aria-hidden className="size-5 shrink-0 text-edge" />
+            </span>
+        </Card>
     )
 }
 

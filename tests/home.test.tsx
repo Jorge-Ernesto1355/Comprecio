@@ -12,9 +12,11 @@ import {
     shortName,
     shiftMonth,
 } from '@/app/_home/format'
+import { artFor, DetergentArt, OilArt, SackArt, SodaArt } from '@/app/_home/art'
 import { BottomNav } from '@/app/_home/chrome'
 import { HomeScreen } from '@/app/_home/home'
 import { ProductSearch } from '@/app/_home/search'
+import { Popular } from '@/app/_home/summary'
 import ErrorScreen from '@/app/error'
 
 const push = vi.fn()
@@ -319,7 +321,7 @@ describe('inicio', () => {
         expect(screen.getByText('En Ley cuesta $30.00. Ahorras $4.00.')).toBeInTheDocument()
         expect(screen.getByText('Precio del 1 de marzo')).toBeInTheDocument()
         // Con tickets, el gasto va primero: la barra de abajo no debe taparlo al abrir.
-        const [search, title, popular, month, ...rest] = titles('Lo que más se está escaneando')
+        const [search, title, popular, month, ...rest] = titles('Los más escaneados')
         expect(headings()).toEqual([search, title, month, popular, ...rest])
         expect(screen.queryByRole('button', { name: /Buscar precio de/ })).not.toBeInTheDocument()
     })
@@ -364,14 +366,14 @@ describe('inicio', () => {
         )
         const user = userEvent.setup()
         show(<HomeScreen />)
-        const section = await screen.findByRole('region', { name: 'Lo que más se está escaneando' })
+        const section = await screen.findByRole('region', { name: 'Los más escaneados' })
         expect(screen.queryByText('Sube tu ticket de compra')).not.toBeInTheDocument()
         expect(screen.queryByText('Cómo funciona')).not.toBeInTheDocument()
         await within(section).findByText('No pudimos cargar los productos.')
         down = false
         await user.click(within(section).getByRole('button', { name: 'Intentar de nuevo' }))
         const kiwi = await within(section).findByRole('link', {
-            name: 'Kiwi Desde $25.00 en Ley',
+            name: /^Kiwi \$25\.00 en Ley Precio de /,
         })
         expect(
             within(section).getByRole('link', { name: 'Sandia Sin precio reciente' }),
@@ -634,4 +636,74 @@ describe('pantalla de error', () => {
         expect(screen.queryByText(/automático/)).not.toBeInTheDocument()
         expect(screen.getByRole('link', { name: 'Volver al inicio' })).toHaveAttribute('href', '/')
     })
+})
+
+describe('dibujo del producto', () => {
+    it.each([
+        ['COCA COLA 3L', SodaArt],
+        ['REFRESCO PEPSI 600ML', SodaArt],
+        ['ACEITE NUTRIOLI 850ML', OilArt],
+        ['DETERGENTE ARIEL 900G', DetergentArt],
+        ['JABON EN POLVO ROMA', DetergentArt],
+        ['ARROZ VERDE VALLE 900G', SackArt],
+        ['FRIJOL PINTO', SackArt],
+        ['AZUCAR ESTANDAR 1KG', SackArt],
+        ['ACEITE DE BEBE', undefined],
+        ['ACEITE JOHNSON BABY', undefined],
+        ['ACEITE PARA MOTOR', undefined],
+        ['JABON DE TOCADOR', undefined],
+        ['DETERGENTE LIQUIDO', undefined],
+        ['ARROZ CON LECHE', undefined],
+        ['FRIJOLES REFRITOS', undefined],
+        ['REFRESCO EN POLVO', undefined],
+        ['COCO RALLADO', undefined],
+    ])('%s', (name, art) => expect(artFor(name)).toBe(art))
+})
+
+describe('filtros de los más escaneados', () => {
+    const popular = (name: string) => ({ ...product(name, name), category: 'bebidas', tickets: 1 })
+
+    it('pide cada filtro, lo anuncia y del vacío regresa a todo', async () => {
+        const fetch = vi.fn(async (url: string) =>
+            ok(
+                url.endsWith('category=despensa')
+                    ? []
+                    : [popular(url.endsWith('category=bebidas') ? 'COCA' : 'PAN')],
+            ),
+        )
+        vi.stubGlobal('fetch', fetch)
+        const user = userEvent.setup()
+        show(<Popular />)
+        await screen.findByRole('link', { name: /^Pan \$25\.00 en Ley En 1 ticket/ })
+        expect(screen.queryByRole('button', { name: /^En / })).toBeNull()
+
+        await user.click(screen.getByRole('button', { name: 'Bebidas' }))
+        expect(await screen.findByRole('link', { name: /^Coca / })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Bebidas' })).toHaveAttribute(
+            'aria-pressed',
+            'true',
+        )
+        expect(screen.getByRole('status')).toHaveTextContent('1 producto de Bebidas')
+
+        await user.click(screen.getByRole('button', { name: 'Despensa' }))
+        await screen.findByText('Nadie ha escaneado de esto en los últimos 60 días.')
+        await user.click(screen.getByRole('button', { name: 'Ver todo' }))
+        expect(screen.getByRole('button', { name: 'Todo' })).toHaveFocus()
+        expect(await screen.findByRole('link', { name: /^Pan / })).toBeInTheDocument()
+    })
+
+    it('con un servidor anterior no ofrece filtros', async () => {
+        serve([product('1', 'PAN')])
+        show(<Popular />)
+        await screen.findByRole('link', { name: /^Pan / })
+        expect(screen.queryByRole('group')).toBeNull()
+        expect(screen.getByText('Entre todos los que usan Comprecio')).toBeInTheDocument()
+    })
+
+    function serve(data: unknown) {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => ok(data)),
+        )
+    }
 })

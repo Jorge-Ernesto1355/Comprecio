@@ -114,6 +114,13 @@ export const categoryList = z.object({
 const products = z.object({ data: z.array(product) })
 export type Product = z.infer<typeof product>
 
+const popularProducts = z.object({
+    data: z.array(
+        // Opcionales: la app puede actualizarse antes que el servidor.
+        z.extend(product, { category: z.optional(z.string()), tickets: z.optional(z.number()) }),
+    ),
+})
+
 const history = z.object({
     store: z.string(),
     city: z.optional(z.string()),
@@ -191,8 +198,16 @@ export type Home = z.infer<typeof home>['data']
 const inCity = (city: string, start: '?' | '&' = '?') =>
     city ? `${start}city=${encodeURIComponent(city)}` : ''
 
-export const getPopular = async (city: string, signal: AbortSignal) =>
-    products.parse(await request(`/products/popular${inCity(city)}`, { signal })).data
+/** `near` cuenta solo los tickets de `city`. */
+export const getPopular = async (
+    city: string,
+    signal: AbortSignal,
+    { category, near }: { category?: string; near?: boolean } = {},
+) => {
+    const only = near ? 'near=1' : category ? `category=${category}` : ''
+    const path = `/products/popular${inCity(city)}${only && `${city ? '&' : '?'}${only}`}`
+    return popularProducts.parse(await request(path, { signal })).data
+}
 
 export const getCities = async (signal: AbortSignal) =>
     cityList.parse(await request('/products/cities', { signal })).data
