@@ -112,15 +112,38 @@ const report = {
     since: `${day(0)}T00:00:00Z`,
 }
 
+const cents = (value: number) => Math.round(value * 100) / 100
+// De mayor a menor ahorro, como responde la API; la sandía va a granel.
+const elsewhere = (
+    [
+        ['SANDIA', 'Soriana', 13.54, 15.9, 12.9],
+        [LONG, 'Ley', 2, 129.9, 119.9],
+        ['ARROZ SOS 900G', 'Soriana', 1, 38, 30],
+        ['COCA COLA 600ML', 'Ley', 1, 21, 16],
+        ['LECHE LALA ENTERA 1L', 'Soriana', 1, 29.5, 26.5],
+    ] as const
+).map(([name, store, quantity, paid, price], i) => ({
+    productId: `e${i}`,
+    name,
+    store,
+    quantity,
+    paid,
+    price,
+    saving: cents((paid - price) * quantity),
+    date: day(3),
+}))
+const inSoriana = elsewhere.filter((one) => one.store === 'Soriana')
 const ticketReview = {
-    products: 4,
-    compared: 3,
+    products: 6,
+    compared: 5,
     cheaper: {
         store: 'Soriana',
-        saving: 38,
-        items: [{ productId: COCA, name: LONG, paid: 129.9, price: 91.9, date: day(5) }],
+        saving: cents(inSoriana.reduce((sum, one) => sum + one.saving, 0)),
+        items: inSoriana,
     },
     rises: [{ productId: COCA, name: 'COCA COLA 600ML', amount: 3, since: day(40) }],
+    average: { difference: 25, stores: 3 },
+    elsewhere,
 }
 
 export type Setup = {

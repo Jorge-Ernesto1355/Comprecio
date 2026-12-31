@@ -313,6 +313,22 @@ const review = z.object({
                 since: z.string(),
             }),
         ),
+        /** Contra el promedio de otras tiendas de la ciudad: positivo es ahorro. */
+        average: z.nullable(z.object({ difference: z.number(), stores: z.number() })),
+        elsewhere: z.array(
+            z.object({
+                productId: z.string(),
+                name: z.string(),
+                store: z.string(),
+                /** Piezas o kilos comprados. */
+                quantity: z.number(),
+                paid: z.number(),
+                price: z.number(),
+                /** Del total comprado, no por pieza. */
+                saving: z.number(),
+                date: z.string(),
+            }),
+        ),
     }),
 })
 export type TicketReview = z.infer<typeof review>['data']
