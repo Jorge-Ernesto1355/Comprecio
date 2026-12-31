@@ -34,6 +34,7 @@ const found = (productId: string, extra = {}) => ({
     productId,
     name: `ARROZ ${productId}`,
     store: 'Ley',
+    quantity: 1,
     paid: 38,
     price: 30,
     saving: 8,
@@ -151,26 +152,33 @@ describe('resultado al guardar', () => {
     })
 
     it.each<[number, number, string, string]>([
-        [25, 3, 'Te ahorraste $25.00', 'contra el promedio de otras 3 tiendas de tu ciudad.'],
+        [25, 3, 'Te ahorraste $25.00', 'contra el precio promedio en otras tiendas de tu ciudad.'],
         [1, 1, 'Te ahorraste $1.00', 'comparado con otra tienda de tu ciudad.'],
-        [-25, 3, 'Pagaste $25.00 más', 'que el promedio de otras 3 tiendas de tu ciudad.'],
+        [-25, 3, 'Pagaste $25.00 más', 'que el precio promedio en otras tiendas de tu ciudad.'],
         [-1, 1, 'Pagaste $1.00 más', 'que en otra tienda de tu ciudad.'],
-        [0.5, 2, 'Pagaste casi lo mismo', 'que el promedio de otras 2 tiendas de tu ciudad.'],
+        [0.5, 2, 'Pagaste casi lo mismo', 'que el precio promedio en otras tiendas de tu ciudad.'],
         [-0.5, 1, 'Pagaste casi lo mismo', 'que en otra tienda de tu ciudad.'],
     ])('con diferencia %s en %s tiendas dice «%s»', async (difference, stores, title, sentence) => {
         review = compared(difference, stores)
         await scan()
         expect(await screen.findByText(title)).toBeInTheDocument()
         expect(screen.getByText(sentence)).toBeInTheDocument()
-        expect(screen.getByText('Pudimos comparar 3 de 4 productos.')).toBeInTheDocument()
+        const where = stores === 1 ? '1 tienda' : `${stores} tiendas`
         expect(
-            screen.getByText('Ninguno estaba más barato en otra tienda de tu ciudad.'),
+            screen.getByText(`Pudimos comparar 3 de 4 productos en ${where}.`),
+        ).toBeInTheDocument()
+        expect(
+            screen.getByText('En ninguno te ahorrabas $1 o más en otra tienda de tu ciudad.'),
         ).toBeInTheDocument()
     })
 
     it('enseña tres más baratos, el resto plegado, y en cuál tienda conviene', async () => {
         review = compared(25, 2, {
-            elsewhere: [found('a', { saving: 16 }), ...['b', 'c', 'd', 'e'].map((id) => found(id))],
+            elsewhere: [
+                found('a', { quantity: 2, saving: 16 }),
+                found('b', { quantity: 0.455, saving: 3.64 }),
+                ...['c', 'd', 'e'].map((id) => found(id)),
+            ],
             cheaper: { store: 'Ley', saving: 12, items: ['b', 'c'].map((id) => found(id)) },
             rises: [{ productId: 'z', name: 'ACEITE 1L', amount: 6, since: '2026-10-03' }],
         })
@@ -181,10 +189,16 @@ describe('resultado al guardar', () => {
         const more = screen.getByText('Ver 2 más').closest('details')!
         expect(rows.filter((row) => more.contains(row))).toEqual(rows.slice(3))
         expect(more).not.toHaveAttribute('open')
-        expect(rows[0]).toHaveTextContent('En Ley $30.00 cada uno · pagaste $38.00 cada uno')
-        expect(rows[0]).toHaveTextContent('Te ahorrabas $16.00 en total.')
-        expect(rows[1]).toHaveTextContent('En Ley $30.00 · pagaste $38.00visto hoy')
-        expect(rows[1]).toHaveTextContent('Te ahorrabas $8.00.')
+        expect(rows[0]).toHaveTextContent('$16.00 menos en total')
+        expect(rows[0]).toHaveTextContent(
+            'En Ley a $30.00 cada uno, visto hoy.Pagaste $38.00 cada uno.',
+        )
+        expect(rows[1]).toHaveTextContent('$3.64 menos en total')
+        expect(rows[1]).toHaveTextContent('En Ley a $30.00 el kilo, visto hoy.')
+        expect(rows[1]).toHaveTextContent('Pagaste $38.00 el kilo.')
+        expect(rows[2]).toHaveTextContent('$8.00 menos')
+        expect(rows[2]).not.toHaveTextContent('en total')
+        expect(rows[2]).toHaveTextContent('En Ley a $30.00, visto hoy.Pagaste $38.00.')
         expect(
             screen.getByText(
                 'Si compras en una sola, te conviene Ley: $12.00 menos en 2 productos.',
@@ -201,7 +215,9 @@ describe('resultado al guardar', () => {
             cheaper: { store: 'Ley', saving: 8, items: [found('a')] },
         })
         await scan()
-        expect(await screen.findByText('Pudimos comparar tu producto.')).toBeInTheDocument()
+        expect(
+            await screen.findByText('Pudimos comparar tu producto en 1 tienda.'),
+        ).toBeInTheDocument()
         expect(screen.queryByText(/Si compras en una sola/)).not.toBeInTheDocument()
         expect(screen.queryByText(/^Ver \d/)).not.toBeInTheDocument()
     })

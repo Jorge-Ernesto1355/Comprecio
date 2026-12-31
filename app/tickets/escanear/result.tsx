@@ -212,7 +212,9 @@ function Headline({ review, ticket }: { review: TicketReview; ticket: SavedTicke
     if (average) {
         const { difference, stores } = average
         const saved = difference >= 1
-        const others = `el promedio de otras ${stores} tiendas de tu ciudad.`
+        // El promedio es por producto: no todas las tiendas tienen todo.
+        const others = 'el precio promedio en otras tiendas de tu ciudad.'
+        const inStores = stores === 1 ? 'en 1 tienda' : `en ${stores} tiendas`
         return (
             <>
                 <p className={big}>
@@ -228,9 +230,9 @@ function Headline({ review, ticket }: { review: TicketReview; ticket: SavedTicke
                         : `${saved ? 'contra' : 'que'} ${others}`}
                 </p>
                 <p className="text-sm text-muted">
-                    {products === 1
-                        ? 'Pudimos comparar tu producto.'
-                        : `Pudimos comparar ${compared} de ${products} productos.`}
+                    Pudimos comparar{' '}
+                    {products === 1 ? 'tu producto' : `${compared} de ${products} productos`}{' '}
+                    {inStores}.
                 </p>
                 {first && (
                     <p>
@@ -268,14 +270,23 @@ function Headline({ review, ticket }: { review: TicketReview; ticket: SavedTicke
     )
 }
 
-type Row = { id: string; name: string; lines: string[] }
+type Row = { id: string; name: string; aside?: React.ReactNode; lines: string[] }
 
 function Rows({ rows }: { rows: Row[] }) {
     return (
         <ul className="divide-y divide-line">
             {rows.map((row) => (
                 <li key={row.id} className="py-2">
-                    <span className="block font-semibold">{readable(row.name)}</span>
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+                        <span className="min-w-0 flex-1 basis-32 font-semibold break-words">
+                            {readable(row.name)}
+                        </span>
+                        {row.aside && (
+                            <span className="ml-auto text-right font-semibold text-success tabular-nums">
+                                {row.aside}
+                            </span>
+                        )}
+                    </span>
                     {row.lines.map((line) => (
                         <span key={line} className="block">
                             {line}
@@ -319,16 +330,21 @@ function Details({ review: { average, elsewhere, cheaper, rises } }: { review: T
         ) : null
     }
     const rows = elsewhere.map((item) => {
-        // Si el ahorro no es la diferencia de un precio, compró más de uno.
-        const several = Math.abs(item.saving - (item.paid - item.price)) > 0.005
-        const each = several ? ' cada uno' : ''
+        const { quantity } = item
+        // Con fracción es a granel.
+        const unit = !Number.isInteger(quantity) ? ' el kilo' : quantity > 1 ? ' cada uno' : ''
         return {
             id: item.productId,
             name: item.name,
+            aside: (
+                <>
+                    <span className="whitespace-nowrap">{money(item.saving)} menos</span>
+                    {unit && ' en total'}
+                </>
+            ),
             lines: [
-                `En ${item.store} ${money(item.price)}${each} · pagaste ${money(item.paid)}${each}`,
-                `visto ${daysAgo(item.date)}`,
-                `Te ahorrabas ${money(item.saving)}${several ? ' en total' : ''}.`,
+                `En ${item.store} a ${money(item.price)}${unit}, visto ${daysAgo(item.date)}.`,
+                `Pagaste ${money(item.paid)}${unit}.`,
             ],
         }
     })
@@ -345,7 +361,7 @@ function Details({ review: { average, elsewhere, cheaper, rises } }: { review: T
                     )}
                 </section>
             ) : (
-                <p>Ninguno estaba más barato en otra tienda de tu ciudad.</p>
+                <p>En ninguno te ahorrabas $1 o más en otra tienda de tu ciudad.</p>
             )}
             {cheaper && cheaper.items.length >= 2 && (
                 <p>

@@ -320,6 +320,8 @@ const review = z.object({
                 productId: z.string(),
                 name: z.string(),
                 store: z.string(),
+                /** Piezas o kilos comprados. */
+                quantity: z.number(),
                 paid: z.number(),
                 price: z.number(),
                 /** Del total comprado, no por pieza. */
