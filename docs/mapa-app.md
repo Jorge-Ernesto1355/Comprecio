@@ -25,7 +25,8 @@ deshechas a mano. `Account` junta varios teléfonos y guarda el permiso. `PriceR
 ## Rutas de la API
 
 `POST/GET /tickets`, `DELETE /tickets/:clientId`, `GET /home`, `GET /home/month`,
-`GET /products/popular | search | categories | categories/:slug | :id/prices`.
+`GET /products/popular | search | categories | categories/:slug | :id/prices`. `popular` alimenta «Los más
+escaneados» del inicio: 60 días, con `category` o `near=1&city=`.
 `GET /tickets/:clientId/review` (ahorro contra el promedio de la ciudad, qué estaba más barato y qué subió) y `GET /usual` (lo comprado seguido).
 `POST /tickets/check`, `/account` (crear, entrar, salir, recuperar, borrar), `POST /reports` y
 `/moderation` (reportes, acciones, deshacer, cuentas). Las de tickets, inicio, cuenta y reportes piden el

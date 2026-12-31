@@ -70,18 +70,22 @@ export const perUnit = (price: number, content: { amount: number; unit: string }
 export const placeOf = ({ city, online }: { city?: string; online?: boolean }) =>
     online ? 'Precio en línea' : (city ?? 'Ciudad sin confirmar')
 
+/** Lo que hay que saber de la ciudad de un precio, o '' si es la de la persona. */
+export const whereNote = ({ online, city: of }: { online?: boolean; city?: string }, city = '') =>
+    online
+        ? 'en línea'
+        : of && !(city && sameCity(of, city))
+          ? of
+          : city && !of
+            ? 'ciudad sin confirmar'
+            : ''
+
 /** «Desde $20.00 en Ley», o null si no hay precio. Si es de otra ciudad que `city`, lo dice. */
-export const bestPrice = ({ best, unit }: Pick<Product, 'best' | 'unit'>, city = '') =>
-    best &&
-    `Desde ${money(best.price)}${unit ? ' por kilo' : ''} en ${best.store}${best.offer ? ', en oferta' : ''}${
-        best.online
-            ? ' · en línea'
-            : best.city && !(city && sameCity(best.city, city))
-              ? ` · ${best.city}`
-              : city && !best.city
-                ? ' · ciudad sin confirmar'
-                : ''
-    }`
+export function bestPrice({ best, unit }: Pick<Product, 'best' | 'unit'>, city = '') {
+    if (!best) return null
+    const note = whereNote(best, city)
+    return `Desde ${money(best.price)}${unit ? ' por kilo' : ''} en ${best.store}${best.offer ? ', en oferta' : ''}${note && ` · ${note}`}`
+}
 
 /** Los nombres del ticket vienen en mayúsculas; solo cambia cómo se ven. */
 export function readable(name: string) {

@@ -37,6 +37,7 @@ Dudas que resolví con la opción más segura. Cambia la que no te guste.
 | Qué subió                         | Misma tienda y ciudad que la compra anterior (dos tickets sin ciudad cuentan como el mismo lugar); 5 % y $2 como mínimo; nunca con ofertas.                                                                            | Igual que el resto de la app                                     |
 | Bajar el lector antes             | Solo si el navegador dice wifi o cable y sin ahorro de datos. Donde no lo dice (iPhone), se baja al tomar la foto.                                                                                                     | No gastar datos sin permiso                                      |
 | Cuánto se ahorró con el ticket    | Neto contra el promedio simple (un precio por tienda) de las otras tiendas de su ciudad: lo pagado de más resta. El «ahorro del mes» del inicio usa otra regla y suma solo lo ganado, así que no tienen que coincidir. | Una sola cifra honesta por compra                                |
+| Los más escaneados                | Tickets distintos subidos en 60 días (hora del servidor, no la fecha impresa). Los filtros de ciudad y categoría se cuentan en el servidor.                                                                            | La lista debe ser de lo que se compra ahora                      |
 
 ## Rendimiento
 

@@ -37,6 +37,13 @@ dependencias, no avanza solo y sin animaciones cambia de golpe.
 Dependencias nuevas: `@base-ui/react`, `class-variance-authority`, `motion`, `d3-array`, `d3-scale`
 y `d3-shape`. Las últimas cuatro solo se descargan con las gráficas.
 
+### Filtros en píldora: se reutilizó `Button`
+
+En «Los más escaneados» del inicio. No hay grupo de píldoras en `app/_ui`; `Button` con `aria-pressed`,
+redondo y en una fila que se desliza (desde `md`, en varias filas), hace lo necesario. De las librerías, coss ui tiene `Toggle Group`,
+que no hace falta copiar para elegir un filtro. bklit, Trophy UI, ElevenLabs UI y Fancy Components no
+tienen uno.
+
 ## Oportunidades
 
 El peso es comprimido, sin contar React.
