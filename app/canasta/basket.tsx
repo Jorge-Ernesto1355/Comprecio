@@ -1,10 +1,10 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { ListChecks, Minus, Plus, Trash2, Undo2 } from 'lucide-react'
+import { ListChecks, Minus, Plus, Share2, Trash2, Undo2 } from 'lucide-react'
 import Link from 'next/link'
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { ApiError, compareBasket, type Basket } from '@/src/lib/api'
+import { ApiError, compareBasket, getUsual, type Basket } from '@/src/lib/api'
 import { useCity } from '@/src/lib/city'
 import { MAX_LIST, saveList, useList, type ListItem } from '@/src/lib/list'
 import { PROMOS } from '@/src/lib/promos'
@@ -45,11 +45,59 @@ export function BasketScreen() {
         placeholderData: (previous) => previous,
     })
     const none = query.error instanceof ApiError && query.error.status === 404
+    // Si falla, la pantalla queda como siempre.
+    const usual = useQuery({ queryKey: ['usual'], queryFn: ({ signal }) => getUsual(signal) })
+    const extra = (usual.data ?? [])
+        .filter((one) => !list.some((item) => item.productId === one.productId))
+        .slice(0, Math.max(0, MAX_LIST - list.length))
+    const addUsual = () =>
+        saveList([
+            ...list,
+            ...extra.map(({ productId, name }) => ({ productId, name, quantity: 1 })),
+        ])
+
+    /** Solo productos, cantidades y dónde sale mejor: nada de gasto ni de tickets. */
+    async function send() {
+        // Lo anterior que se muestra mientras carga puede ser de otra lista u otra ciudad.
+        const data = query.isPlaceholderData || query.isError ? undefined : query.data
+        const best = data && data.cheapest !== null ? data.stores[data.cheapest] : undefined
+        const text = [
+            'Lista del súper:',
+            ...list.map((item) => `${item.quantity} × ${readable(item.name)}`),
+            ...(best ? [`Sale mejor en ${best.store}.`] : []),
+            location.origin,
+        ].join('\n')
+        if (navigator.share) {
+            try {
+                return await navigator.share({ text })
+            } catch (error) {
+                // Cerrar la hoja de compartir no es una falla.
+                if ((error as Error).name === 'AbortError') return
+            }
+        }
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
+    }
     return (
         <Screen title="Mi lista">
             <CityPicker />
             {!list.length && undo}
-            {!list.length ? (
+            {!list.length && extra.length > 0 ? (
+                <Card
+                    tone="accent"
+                    className="flex flex-col gap-3 p-4"
+                    render={<section aria-labelledby="proxima" />}
+                >
+                    <h2 id="proxima" className={heading}>
+                        Tu próxima compra: la hicimos con lo que compras seguido
+                    </h2>
+                    <ul className="list-disc pl-5">
+                        {extra.map((one) => (
+                            <li key={one.productId}>{readable(one.name)}</li>
+                        ))}
+                    </ul>
+                    <Button onClick={addUsual}>Usar esta lista</Button>
+                </Card>
+            ) : !list.length ? (
                 <Empty
                     className="mt-auto"
                     icon={<ListChecks />}
@@ -66,6 +114,15 @@ export function BasketScreen() {
             ) : (
                 <>
                     <List list={list} at={removed?.at} undo={undo} onRemove={setRemoved} />
+                    {extra.length > 0 && (
+                        <Button variant="link" onClick={addUsual}>
+                            Agregar lo que compras seguido ({extra.length})
+                        </Button>
+                    )}
+                    <Button variant="outline" onClick={() => void send()}>
+                        <Share2 aria-hidden className="size-5 shrink-0" />
+                        Mandar lista
+                    </Button>
                     {none ? (
                         <Alert>
                             Ya no hay precios de estos productos. Quítalos y agrega otros.
