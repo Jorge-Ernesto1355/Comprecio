@@ -495,15 +495,15 @@ export function Scanner() {
                 <p className="text-[1.0625rem] leading-snug font-semibold">
                     Toma la foto y te decimos qué te subió y qué estaba más barato.
                 </p>
-                <p className="leading-snug text-muted">
-                    De frente, con buena luz y con todo el ticket. Si es muy largo, empieza por
-                    arriba y luego agregas otra foto.
-                </p>
                 {firstTime && (
                     <p className="leading-snug text-muted">
                         La primera vez se descarga el lector ({MODEL_MB} MB).
                     </p>
                 )}
+                <p className="leading-snug text-muted">
+                    De frente, con buena luz y con todo el ticket. Si es muy largo, empieza por
+                    arriba y luego agregas otra foto.
+                </p>
             </div>
             <p className="flex items-start gap-2 pb-3 text-sm leading-snug text-muted">
                 <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
